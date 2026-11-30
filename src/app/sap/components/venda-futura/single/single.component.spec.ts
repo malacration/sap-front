@@ -38,6 +38,7 @@ describe('VendaFuturaSingleComponent - status do boleto', () => {
   describe('com StatusPagamento do backend', () => {
     const casos: [BoletoVf['StatusPagamento'], string, string][] = [
       ['DEVOLVIDO', 'Devolvido', 'badge-danger'],
+      ['CREDITO_DEVOLUCAO', 'Crédito de devolução', 'badge-primary'],
       ['PAGO', 'Pago', 'badge-success'],
       ['PARCIAL', 'Parcialmente pago', 'badge-info'],
       ['ABERTO', 'Aberto', 'badge-warning'],
@@ -49,6 +50,17 @@ describe('VendaFuturaSingleComponent - status do boleto', () => {
         expect(c.statusBoletoLabel(b)).toBe(label);
         expect(c.statusBoletoClass(b)).toBe(cls);
       });
+    });
+
+    it('CREDITO_DEVOLUCAO (boleto fechado) nao oferece geracao de PIX', () => {
+      const cc = Object.create(VendaFuturaSingleComponent.prototype) as VendaFuturaSingleComponent;
+      cc.boletos = [boleto({ StatusPagamento: 'CREDITO_DEVOLUCAO', DocStatus: 'C' })];
+      expect(cc.podeGerarPix).toBe(false);
+    });
+
+    it('CREDITO_DEVOLUCAO esconde PIX antigo; aberto com PIX continua exibindo', () => {
+      expect(c.possuiPix(boleto({ StatusPagamento: 'CREDITO_DEVOLUCAO', U_pix_reference: 'ref' }))).toBe(false);
+      expect(c.possuiPix(boleto({ StatusPagamento: 'ABERTO', DocStatus: 'O', U_pix_reference: 'ref' }))).toBe(true);
     });
 
     it('null cai no comportamento legado', () => {

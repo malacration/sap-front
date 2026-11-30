@@ -184,7 +184,8 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   possuiPix(boleto: BoletoVf): boolean {
-    return Boolean(boleto.U_pix_reference);
+    // Quitado por credito de devolucao: nao ha o que pagar, esconde PIX antigo (QR, copia e cola, link).
+    return boleto.StatusPagamento !== 'CREDITO_DEVOLUCAO' && Boolean(boleto.U_pix_reference);
   }
 
   gerarPixContrato(comJuros: boolean = true): void {
@@ -268,6 +269,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   statusBoletoLabel(boleto: BoletoVf): string {
     switch (boleto.StatusPagamento) {
       case 'DEVOLVIDO': return 'Devolvido';
+      case 'CREDITO_DEVOLUCAO': return 'Crédito de devolução';
       case 'PAGO': return 'Pago';
       case 'PARCIAL': return 'Parcialmente pago';
       case 'ABERTO': return 'Aberto';
@@ -281,6 +283,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   statusBoletoClass(boleto: BoletoVf): string {
     switch (boleto.StatusPagamento) {
       case 'DEVOLVIDO': return 'badge-danger';
+      case 'CREDITO_DEVOLUCAO': return 'badge-primary';
       case 'PAGO': return 'badge-success';
       case 'PARCIAL': return 'badge-info';
       case 'ABERTO': return 'badge-warning';
