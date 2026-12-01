@@ -184,7 +184,8 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   possuiPix(boleto: BoletoVf): boolean {
-    return Boolean(boleto.U_pix_reference);
+    // Quitado por credito de devolucao: nao ha o que pagar, esconde PIX antigo (QR, copia e cola, link).
+    return boleto.StatusPagamento !== 'CREDITO_DEVOLUCAO' && Boolean(boleto.U_pix_reference);
   }
 
   gerarPixContrato(comJuros: boolean = true): void {
@@ -266,7 +267,30 @@ export class VendaFuturaSingleComponent implements OnInit {
   // ── Boletos ──────────────────────────────────────────────────────────────
 
   statusBoletoLabel(boleto: BoletoVf): string {
-    return boleto.DocStatus === 'O' ? 'Aberto' : 'Pago/Cancelado';
+    switch (boleto.StatusPagamento) {
+      case 'DEVOLVIDO': return 'Devolvido';
+      case 'CREDITO_DEVOLUCAO': return 'Crédito de devolução';
+      case 'PAGO': return 'Pago';
+      case 'PARCIAL': return 'Parcialmente pago';
+      case 'ABERTO': return 'Aberto';
+    }
+    // API antiga / sem dado: StatusPagamento null ou ausente
+    if (boleto.Devolucao) return 'Cancelado (devolvido)';
+    if (boleto.DocStatus === 'O') return 'Aberto';
+    return boleto.Recebimento ? 'Pago' : 'Fechado';
+  }
+
+  statusBoletoClass(boleto: BoletoVf): string {
+    switch (boleto.StatusPagamento) {
+      case 'DEVOLVIDO': return 'badge-danger';
+      case 'CREDITO_DEVOLUCAO': return 'badge-primary';
+      case 'PAGO': return 'badge-success';
+      case 'PARCIAL': return 'badge-info';
+      case 'ABERTO': return 'badge-warning';
+    }
+    if (boleto.Devolucao) return 'badge-danger';
+    if (boleto.DocStatus === 'O') return 'badge-warning';
+    return boleto.Recebimento ? 'badge-success' : 'badge-secondary';
   }
 
   // ── Emitir boletos ───────────────────────────────────────────────────────
