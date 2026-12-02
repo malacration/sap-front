@@ -2,13 +2,21 @@ import { Observable, Subscription } from "rxjs"
 
 export type EstadoAutosave = 'ocioso' | 'salvando' | 'salvo' | 'erro'
 
-export interface OpcoesAutosave {
+/**
+ * `T` e o valor do campo (o que o usuario digitou, como o campo entrega); `string` e o que vai e volta do
+ * backend. As duas pontas sao separadas: o formato do servidor so e aceito em `doServidor`, e o valor do
+ * campo so vira envio depois de passar em `validar` - texto digitado nunca e "consertado" para algo valido.
+ */
+export interface OpcoesAutosave<T = string> {
   // Manda o valor para o backend e devolve o valor como ficou gravado.
   salvar : (valor : string) => Observable<string>
-  // Mesmo formato que o backend grava (ex.: lote aparado), para comparar com o ultimo salvo.
-  normalizar? : (valor : string) => string
-  // Mensagem de erro se o valor nao pode ir para o backend; null se pode.
-  validar? : (valor : string) => string | null
+  // Valor do servidor (o inicial e o de cada resposta) -> valor do campo.
+  doServidor? : (valor : string) => T
+  // Valor do campo, ja validado -> o que vai para o backend, no formato que ele grava (ex.: lote aparado).
+  // Tambem e o que se compara com o ultimo salvo.
+  paraEnvio? : (valor : T) => string
+  // Mensagem de erro se o valor do campo nao pode ir para o backend; null se pode. Roda antes de paraEnvio.
+  validar? : (valor : T) => string | null
   // Pausa depois da ultima digitacao antes de salvar (ms).
   espera? : number
   // Quanto tempo o "salvo" fica na tela antes de voltar ao normal (ms).
@@ -28,29 +36,32 @@ export interface OpcoesAutosave {
  * andamento fica guardado e e atendido quando ela termina - deu certo ou deu erro - se o valor mudou desde
  * o envio. O valor que falhou nao e reenviado sozinho: so quando o usuario mexe ou sai do campo de novo.
  */
-export class CampoAutosave {
+export class CampoAutosave<T = string> {
 
-  valor : string
+  valor : T
   estado : EstadoAutosave = 'ocioso'
   erro : string = null
 
-  private salvo : string
+  // Ultimo valor confirmado pelo servidor, no formato de envio (null: nenhum valor valido gravado).
+  private salvo : string | null
   private emAndamento : Subscription = null
   // Alguem pediu para gravar enquanto a requisicao rodava: atende quando ela terminar.
   private pendente = false
   private destruido = false
   private temporizador : any = null
   private temporizadorAviso : any = null
-  private readonly normalizar : (valor : string) => string
+  private readonly doServidor : (valor : string) => T
+  private readonly paraEnvio : (valor : T) => string
   private readonly espera : number
   private readonly avisoSalvo : number
 
-  constructor(inicial : string, private opcoes : OpcoesAutosave) {
-    this.normalizar = opcoes.normalizar ?? (it => it ?? '')
+  constructor(inicial : string, private opcoes : OpcoesAutosave<T>) {
+    this.doServidor = opcoes.doServidor ?? (it => (it ?? '') as unknown as T)
+    this.paraEnvio = opcoes.paraEnvio ?? (it => (it ?? '') as unknown as string)
     this.espera = opcoes.espera ?? 800
     this.avisoSalvo = opcoes.avisoSalvo ?? 2500
-    this.valor = inicial ?? ''
-    this.salvo = this.normalizar(this.valor)
+    this.valor = this.doServidor(inicial)
+    this.salvo = this.envioDe(this.valor)
   }
 
   get salvando() : boolean {
@@ -58,8 +69,8 @@ export class CampoAutosave {
   }
 
   /** Digitacao: (re)comeca a espera. */
-  mudou(valor : string) {
-    this.valor = valor ?? ''
+  mudou(valor : T) {
+    this.valor = valor
     this.pararTemporizador()
     this.temporizador = setTimeout(() => {
       this.temporizador = null
@@ -98,27 +109,28 @@ export class CampoAutosave {
       this.pendente = true
       return
     }
-    const enviado = this.normalizar(this.valor)
+    // Valida o que esta no campo, do jeito que esta: so depois disso ele vira valor de envio.
+    const invalido = this.opcoes.validar?.(this.valor)
+    if(invalido) {
+      this.falhou(invalido)
+      return
+    }
+    const enviado = this.paraEnvio(this.valor)
     if(enviado === this.salvo) {
       if(this.estado != 'salvo')
         this.estado = 'ocioso'
       this.erro = null
       return
     }
-    const invalido = this.opcoes.validar?.(enviado)
-    if(invalido) {
-      this.falhou(invalido)
-      return
-    }
     clearTimeout(this.temporizadorAviso)
     this.estado = 'salvando'
     this.erro = null
-    let gravado = enviado
+    let gravado : T = this.valor
     // Registrada antes do subscribe: resposta sincrona (teste) ja encontra a requisicao em andamento.
     const requisicao = new Subscription()
     this.emAndamento = requisicao
     requisicao.add(this.opcoes.salvar(enviado).subscribe({
-      next: valor => gravado = this.normalizar(valor),
+      next: valor => gravado = this.doServidor(valor),
       error: erro => {
         const pendente = this.terminou()
         // Sem parar o temporizador: o que foi digitado depois ainda sai quando a espera vencer.
@@ -129,8 +141,8 @@ export class CampoAutosave {
       },
       complete: () => {
         const pendente = this.terminou()
-        this.salvo = gravado
-        const digitouDurante = this.normalizar(this.valor) !== enviado
+        this.salvo = this.envioDe(gravado)
+        const digitouDurante = this.envioDe(this.valor) !== enviado
         // O SAP gravou diferente do enviado (ex.: aparou): sem digitacao nova, a tela mostra o gravado.
         // Sem isso o valor nunca bateria com o salvo e cada blur gravaria de novo.
         if(!digitouDurante)
@@ -158,10 +170,15 @@ export class CampoAutosave {
    * agora com o valor mais novo. Se o usuario voltou a digitar depois do pedido, quem manda e a espera nova.
    */
   private atenderPendente(pendente : boolean, enviado : string) : boolean {
-    if(!pendente || this.temporizador != null || this.normalizar(this.valor) === enviado)
+    if(!pendente || this.temporizador != null || this.envioDe(this.valor) === enviado)
       return false
     this.salvar()
     return true
+  }
+
+  /** O que esse valor do campo mandaria para o backend; null se ele nao pode ir (invalido). */
+  private envioDe(valor : T) : string | null {
+    return this.opcoes.validar?.(valor) ? null : this.paraEnvio(valor)
   }
 
   /** A requisicao acabou: libera o campo e devolve se havia pedido de gravacao esperando por ela. */

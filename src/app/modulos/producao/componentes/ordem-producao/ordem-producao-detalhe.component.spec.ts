@@ -6,11 +6,32 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BsDatepickerModule } from 'ngx-bootstrap/datepicker';
 import { Subject, of } from 'rxjs';
-import { CampoDataComponent } from '../../../../shared/components/campo-data/campo-data.component';
+import { CampoDataComponent, DataInvalida } from '../../../../shared/components/campo-data/campo-data.component';
 import { OrdemProducaoService } from '../../_services/ordem-producao.service';
 import { OrdemProducaoPdfService } from '../../_services/ordem-producao-pdf.service';
 import { OrdemProducao } from '../../_model/ordem-producao';
-import { OrdemProducaoDetalheComponent } from './ordem-producao-detalhe.component';
+import { OrdemProducaoDetalheComponent, validadeDoServidor, validadeInvalida } from './ordem-producao-detalhe.component';
+
+describe('validade da ordem: servidor x digitado', () => {
+  it('so o valor do servidor tem o formato do SAP normalizado', () => {
+    expect(validadeDoServidor('2027-03-27T00:00:00Z')).toBe('2027-03-27')
+    expect(validadeDoServidor('2027-03-27')).toBe('2027-03-27')
+    expect(validadeDoServidor(null)).toBe('')
+    expect(validadeDoServidor('2027-03-27Tlixo')).toBe('')
+    expect(validadeDoServidor('2027-02-31')).toBe('')
+  })
+
+  it('valor do campo: so vazio ou AAAA-MM-DD exato e existente, nada e cortado para virar data', () => {
+    expect(validadeInvalida(null)).toBeNull()
+    expect(validadeInvalida('')).toBeNull()
+    expect(validadeInvalida('2027-03-27')).toBeNull()
+    expect(validadeInvalida('2028-02-29')).toBeNull()
+    for (const invalido of ['2027-03-27Tgarbage', '2027-03-27T00:00:00Z', '2027-02-31', '2027-02-29', '2027-04-31',
+      '0202-03-27', '3000-01-01', '31/02/2027', ' 2027-03-27'])
+      expect(validadeInvalida(invalido)).withContext(invalido).toBe('Data de validade inválida. Use DD/MM/AAAA.')
+    expect(validadeInvalida(new DataInvalida('2027-03-27'))).toBe('Data de validade inválida. Use DD/MM/AAAA.')
+  })
+})
 
 describe('OrdemProducaoDetalheComponent (lote e validade)', () => {
   let service : any
@@ -93,6 +114,22 @@ describe('OrdemProducaoDetalheComponent (lote e validade)', () => {
     expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
   }))
 
+  for (const invalido of ['2027-03-27Tgarbage', '2027-02-31', new DataInvalida('31/02/2027'), new DataInvalida('2027-03-27')]) {
+    it(`validade ${JSON.stringify(invalido)} nao vai para o SAP nem para o PDF`, fakeAsync(() => {
+      componente.validade.mudou(invalido)
+      tick(800)
+      componente.validade.sair()
+      componente.pdfOrdemProducao()
+
+      expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
+      expect(componente.validade.erro).toBe('Data de validade inválida. Use DD/MM/AAAA.')
+      expect(componente.validade.valor).toBe(invalido)
+      const impressa : OrdemProducao = pdf.ordemProducao.calls.mostRecent().args[0][0]
+      expect(impressa.U_validade_producao).toBeNull()
+      expect(impressa.validade).toBe('07/03/2027')
+    }))
+  }
+
   it('sair da tela grava o que estava esperando a pausa', fakeAsync(() => {
     componente.lote.mudou('L1')
     componente.ngOnDestroy()
@@ -165,7 +202,15 @@ describe('OrdemProducaoDetalheComponent (validade digitada no campo de data)', (
     return (fixture.nativeElement.querySelector('small.text-danger') as HTMLElement)?.textContent?.trim()
   }
 
-  for (const texto of ['27/03/20', '27/03', '31/02/2027', '2/3/2027', 'amanha']) {
+  function pdfImpresso(fixture : ComponentFixture<any>, botao : 'pdfOrdemProducao' | 'pdfOrdemEmbalagem' = 'pdfOrdemProducao') : OrdemProducao {
+    const pdf : any = TestBed.inject(OrdemProducaoPdfService)
+    fixture.componentInstance[botao]()
+    const metodo = botao == 'pdfOrdemProducao' ? pdf.ordemProducao : pdf.ordemEmbalagem
+    return metodo.calls.mostRecent().args[0][0]
+  }
+
+  for (const texto of ['27/03/20', '27/03', '31/02/2027', '29/02/2027', '2/3/2027', 'amanha',
+    '2027-03-27Tgarbage', '2027-03-27T00:00:00Z', '2027-02-31', '2027-03-28']) {
     it(`texto invalido ou pela metade ("${texto}") nao apaga a validade gravada: fica no campo com erro`, fakeAsync(() => {
       const { fixture, componente, input } = criar()
       expect(input.value).toBe('27/03/2027')
@@ -183,6 +228,14 @@ describe('OrdemProducaoDetalheComponent (validade digitada no campo de data)', (
       expect(input.classList).toContain('is-invalid')
       expect(componente.ordem.U_validade_producao).toBe('2027-03-27T00:00:00Z')
 
+      // o PDF sai com a validade gravada, nunca com o texto invalido (nem "consertado")
+      const impressa = pdfImpresso(fixture)
+      expect(impressa.U_validade_producao).toBe('2027-03-27T00:00:00Z')
+      expect(impressa.validade).toBe('27/03/2027')
+      expect(pdfImpresso(fixture, 'pdfOrdemEmbalagem').validade).toBe('27/03/2027')
+      expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
+      expect(input.value).toBe(texto)
+
       // corrigindo para uma data valida, grava (com a pausa, sem precisar sair do campo)
       digitar(fixture, input, '28/03/2027')
       tick(800)
@@ -196,6 +249,43 @@ describe('OrdemProducaoDetalheComponent (validade digitada no campo de data)', (
       fixture.destroy()
     }))
   }
+
+  it('data inexistente depois de uma gravada: o PDF usa a ultima valida que o SAP confirmou', fakeAsync(() => {
+    const { fixture, input } = criar()
+    digitar(fixture, input, '15/04/2027')
+    tick(800)
+    respostas[0].next(OrdemProducao.from({ U_validade_producao: '2027-04-15T00:00:00Z' }))
+    respostas[0].complete()
+    tick(2500)
+
+    digitar(fixture, input, '2027-02-31')
+    sair(fixture, input)
+    tick(1000)
+
+    expect(service.atualizarLoteValidade).toHaveBeenCalledTimes(1)
+    expect(pdfImpresso(fixture).validade).toBe('15/04/2027')
+    expect(service.atualizarLoteValidade).toHaveBeenCalledTimes(1)
+    fixture.destroy()
+  }))
+
+  it('sem validade gravada e texto inexistente digitado: o PDF usa a calculada', fakeAsync(() => {
+    service.detalhe.and.returnValue(of(OrdemProducao.from({
+      AbsoluteEntry: 39140, DocumentNumber: 14835, ItemNo: 'PDC*40', StartDate: '2026-11-27',
+      U_validade_producao: null, Produto: { ValidadeDias: 100 }, ProductionOrderLines: [],
+    })))
+    const { fixture, input } = criar()
+    for (const texto of ['31/02/2027', '2027-03-27Tgarbage']) {
+      digitar(fixture, input, texto)
+      tick(800)
+      sair(fixture, input)
+      const impressa = pdfImpresso(fixture)
+      expect(impressa.U_validade_producao).toBeNull()
+      expect(impressa.validade).toBe('07/03/2027')
+    }
+    tick(1000)
+    expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
+    fixture.destroy()
+  }))
 
   it('data valida digitada grava depois da pausa, sem esperar o change', fakeAsync(() => {
     const { fixture, input } = criar()

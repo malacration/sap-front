@@ -1,4 +1,4 @@
-import { OrdemProducao, somaDiasBr } from './ordem-producao';
+import { OrdemProducao, dataDoServiceLayer, isoDataValida, somaDiasBr } from './ordem-producao';
 
 describe('OrdemProducao', () => {
 
@@ -43,6 +43,28 @@ describe('OrdemProducao', () => {
     expect(OrdemProducao.from({ ...base, U_validade_producao: '2027-03-27' }).validade).toBe('27/03/2027')
     expect(OrdemProducao.from({ ...base, U_validade_producao: null }).validade).toBe('25/01/2027')
     expect(OrdemProducao.from({ ...base, U_validade_producao: '2027-03-27' }).validadeCalculada).toBe('25/01/2027')
+  })
+
+  it('data do Service Layer: so AAAA-MM-DD ou AAAA-MM-DDThh:mm:ss[Z], e que exista no calendario', () => {
+    expect(dataDoServiceLayer('2027-03-27')).toBe('2027-03-27')
+    expect(dataDoServiceLayer('2027-03-27T00:00:00Z')).toBe('2027-03-27')
+    expect(dataDoServiceLayer('2027-03-27T00:00:00.000-03:00')).toBe('2027-03-27')
+    expect(dataDoServiceLayer('2028-02-29')).toBe('2028-02-29')
+    for (const invalida of ['2027-03-27Tgarbage', '2027-03-27T', '2027-03-27 lixo', '2027-02-31', '2027-02-29',
+      '2027-13-01', '2027-00-10', '27/03/2027', '2027-3-27', '', null, undefined])
+      expect(dataDoServiceLayer(invalida)).withContext(String(invalida)).toBeNull()
+
+    expect(isoDataValida('2027-02-28')).toBeTrue()
+    expect(isoDataValida('2027-02-31')).toBeFalse()
+    expect(isoDataValida('2027-04-31')).toBeFalse()
+    expect(isoDataValida('2027-03-27T00:00:00Z')).toBeFalse()
+  })
+
+  it('validade gravada que nao e data de verdade nao vai para o papel: cai na calculada', () => {
+    const base = { StartDate: '2026-10-27T00:00:00Z', Produto: { ValidadeDias: 90 } }
+
+    for (const invalida of ['2027-02-31', '2027-03-27Tgarbage', '31/02/2027', 'amanha'])
+      expect(OrdemProducao.from({ ...base, U_validade_producao: invalida }).validade).withContext(invalida).toBe('25/01/2027')
   })
 
   it('copia com o lote e a validade digitados, sem mexer na original', () => {

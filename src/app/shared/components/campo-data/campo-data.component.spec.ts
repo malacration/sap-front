@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { BsDatepickerDirective, BsDatepickerModule } from 'ngx-bootstrap/datepicker';
-import { CampoDataComponent } from './campo-data.component';
+import { CampoDataComponent, DataInvalida } from './campo-data.component';
 
 @Component({
     template: `<app-campo-data inputId="campo" [hora]="hora" [estrito]="estrito" [(ngModel)]="valor"
@@ -13,7 +13,7 @@ import { CampoDataComponent } from './campo-data.component';
     standalone: false
 })
 class HostComponent {
-  valor: string | null = null;
+  valor: string | DataInvalida | null = null;
   hora = false;
   estrito = false;
   desabilitado = false;
@@ -132,11 +132,39 @@ describe('CampoDataComponent', () => {
   }));
 
   describe('estrito', () => {
-    it('texto pela metade chega como o proprio texto e continua no campo (nao vira null nem data adivinhada)', fakeAsync(() => {
+    it('texto pela metade chega como DataInvalida e continua no campo (nao vira null nem data adivinhada)', fakeAsync(() => {
       const { host, input, fixture } = criar('2026-09-18', false, true);
       confirmarTexto(fixture, input, '18/09');
-      expect(host.valor).toBe('18/09');
+      expect(host.valor).toEqual(new DataInvalida('18/09'));
       expect(input.value).toBe('18/09');
+      fixture.destroy();
+    }));
+
+    // Texto com cara de ISO nunca chega como string: nao da para confundir com a data valida que o campo entrega.
+    for (const texto of ['2027-03-27Tlixo', '2027-03-27', '2027-02-31', '31/02/2027', '29/02/2027']) {
+      it(`"${texto}" digitado chega como DataInvalida, a cada tecla e no change`, fakeAsync(() => {
+        const { host, input, fixture } = criar('2026-09-18', false, true);
+        input.value = texto;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(host.valor).toEqual(new DataInvalida(texto));
+        confirmarTexto(fixture, input, texto);
+        expect(host.valor).toEqual(new DataInvalida(texto));
+        expect(input.value).toBe(texto);
+        fixture.destroy();
+      }));
+    }
+
+    it('29/02 de ano bissexto e data valida', fakeAsync(() => {
+      const { host, input, fixture } = criar(null, false, true);
+      confirmarTexto(fixture, input, '29/02/2028');
+      expect(host.valor).toBe('2028-02-29');
+      fixture.destroy();
+    }));
+
+    it('valor do formulario que nao e data de verdade nao aparece "consertado" no campo', fakeAsync(() => {
+      const { host, input, fixture } = criar('2027-02-31', false, true);
+      expect(input.value).toBe('');
+      expect(host.mudancas).toBe(0);
       fixture.destroy();
     }));
 

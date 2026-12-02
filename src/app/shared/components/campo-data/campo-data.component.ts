@@ -8,6 +8,15 @@ import { ptBrLocale } from 'ngx-bootstrap/locale';
 defineLocale('pt-br', ptBrLocale);
 
 /**
+ * Texto digitado que nao e uma data DD/MM/AAAA de verdade (modo estrito). Nunca e uma string: assim
+ * "2027-02-31" ou "2027-03-27Tlixo" digitados nao se confundem com o ISO que o campo entrega quando a
+ * data e valida, e quem recebe nao tem como gravar isso por engano.
+ */
+export class DataInvalida {
+  constructor(readonly texto: string) {}
+}
+
+/**
  * Campo de data padrao do projeto: bsDatepicker em pt-BR.
  *
  * Fala **string ISO** com o formulario (`YYYY-MM-DD`, ou `YYYY-MM-DDTHH:mm:00`
@@ -16,10 +25,12 @@ defineLocale('pt-br', ptBrLocale);
  *
  * Por padrao, texto digitado que nao e data vira `null` (igual ao input nativo).
  * Com `estrito` (so data, sem hora) - para quem grava sozinho, como autosave -
- * texto invalido ou pela metade nunca vira `null` nem e corrigido pelo
- * datepicker: chega ao formulario como o proprio texto (nao ISO, a tela decide
- * o erro) e continua no campo. `null` so quando o campo fica vazio (apagado ou
- * botao limpar). E avisa a cada tecla (evento `input`), nao so no `change`.
+ * o campo entrega so tres coisas: ISO de uma data DD/MM/AAAA que existe no
+ * calendario, `null` quando o campo fica vazio (apagado ou botao limpar), e
+ * `DataInvalida` para qualquer outro texto (pela metade, 31/02/2027, 2027-03-27...).
+ * Texto invalido nunca vira `null` nem e corrigido pelo datepicker: continua no
+ * campo e a tela mostra o erro. E avisa a cada tecla (evento `input`), nao so no
+ * `change`.
  */
 @Component({
     selector: 'app-campo-data',
@@ -54,7 +65,7 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
 
   private comHora = false;
   /** Ultimo valor visto pelo formulario - o bsDatepicker reemite o que recebe. */
-  private ultimo: string | null = null;
+  private ultimo: string | DataInvalida | null = null;
   /**
    * Texto do `change` que o datepicker esta processando (modo estrito). O datepicker interpreta o texto
    * sem rigor ("27/03" vira 27/03 do ano atual, "27/03/20" vira 2020) e reescreve o campo; enquanto isso
@@ -63,7 +74,7 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
   private textoConfirmado: string | null = null;
   @ViewChild('caixa', { static: true }) private caixa!: ElementRef<HTMLElement>;
   @ViewChild('campo', { static: true }) private campo!: ElementRef<HTMLInputElement>;
-  private onChange: (valor: string | null) => void = () => {};
+  private onChange: (valor: string | DataInvalida | null) => void = () => {};
   private onTouched: () => void = () => {};
 
   constructor(localeService: BsLocaleService) {
@@ -86,15 +97,20 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
 
   writeValue(valor: unknown): void {
     // Modo estrito: o formulario devolvendo o texto invalido que o proprio campo emitiu nao apaga o campo.
-    if (this.modoEstrito && typeof valor === 'string' && valor && !this.paraData(valor)) {
+    if (this.modoEstrito && valor instanceof DataInvalida) {
       this.ultimo = valor;
+      return;
+    }
+    // Modo estrito: string que nao e data de verdade (ex.: 2027-02-31) nao e mostrada "consertada".
+    if (this.modoEstrito && typeof valor === 'string' && valor && !this.paraData(valor)) {
+      this.ultimo = new DataInvalida(valor);
       return;
     }
     this.valor = this.paraData(valor);
     this.ultimo = this.valor ? this.paraIso(this.valor) : null;
   }
 
-  registerOnChange(fn: (valor: string | null) => void): void {
+  registerOnChange(fn: (valor: string | DataInvalida | null) => void): void {
     this.onChange = fn;
   }
 
@@ -159,8 +175,8 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
     return this.estrito && !this.comHora;
   }
 
-  /** Vazio = null; DD/MM/AAAA de verdade = ISO; qualquer outra coisa = o proprio texto. */
-  private lerTexto(texto: string): { data: Date | null; resultado: string | null } {
+  /** Vazio = null; DD/MM/AAAA de verdade = ISO; qualquer outra coisa = DataInvalida com o proprio texto. */
+  private lerTexto(texto: string): { data: Date | null; resultado: string | DataInvalida | null } {
     const limpo = (texto ?? '').trim();
     if (!limpo) return { data: null, resultado: null };
     const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(limpo);
@@ -171,11 +187,11 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
       if (data.getFullYear() === +a && data.getMonth() === +m - 1 && data.getDate() === +d)
         return { data, resultado: this.paraIso(data) };
     }
-    return { data: null, resultado: texto };
+    return { data: null, resultado: new DataInvalida(texto) };
   }
 
-  private emitir(valor: string | null): void {
-    if (valor === this.ultimo) return;
+  private emitir(valor: string | DataInvalida | null): void {
+    if (mesmoValor(valor, this.ultimo)) return;
     this.ultimo = valor;
     this.onChange(valor);
   }
@@ -201,7 +217,11 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
     const data = this.comHora
       ? new Date(+a, +m - 1, +d, +(h || 0), +(min || 0), +(s || 0))
       : new Date(+a, +m - 1, +d);
-    return Number.isNaN(data.getTime()) ? null : data;
+    if (Number.isNaN(data.getTime())) return null;
+    // Estrito: 2027-02-31 nao vira 03/03/2027 (new Date "conserta" o dia), e AAAA-MM-DD com lixo depois nao e data.
+    if (this.modoEstrito && (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || data.getMonth() !== +m - 1 || data.getDate() !== +d))
+      return null;
+    return data;
   }
 
   private paraIso(data: Date): string {
@@ -212,4 +232,10 @@ export class CampoDataComponent implements ControlValueAccessor, AfterViewInit, 
   private dois(valor: number): string {
     return valor < 10 ? `0${valor}` : String(valor);
   }
+}
+
+function mesmoValor(a: string | DataInvalida | null, b: string | DataInvalida | null): boolean {
+  if (a instanceof DataInvalida || b instanceof DataInvalida)
+    return a instanceof DataInvalida && b instanceof DataInvalida && a.texto === b.texto;
+  return a === b;
 }

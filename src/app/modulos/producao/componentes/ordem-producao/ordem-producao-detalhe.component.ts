@@ -3,7 +3,8 @@ import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Column } from '../../../../shared/components/table/column.model';
 import { map } from 'rxjs';
-import { OrdemProducao, numeroBr } from '../../_model/ordem-producao';
+import { OrdemProducao, dataDoServiceLayer, isoDataValida, numeroBr } from '../../_model/ordem-producao';
+import { DataInvalida } from '../../../../shared/components/campo-data/campo-data.component';
 import { CampoAutosave, OpcoesAutosave } from '../../_model/campo-autosave';
 import { OrdemProducaoService } from '../../_services/ordem-producao.service';
 import { OrdemProducaoPdfService } from '../../_services/ordem-producao-pdf.service';
@@ -11,21 +12,34 @@ import { OrdemProducaoPdfService } from '../../_services/ordem-producao-pdf.serv
 // Mesmo tamanho do UDF U_lote_producao (ProducaoFieldsConfiguration no sap-rovema).
 export const LOTE_TAMANHO_MAXIMO = 20
 
-// O campo de data (modo estrito) entrega AAAA-MM-DD quando a data digitada e valida e o proprio texto
-// quando nao e (pela metade, 31/02...): esse texto fica no campo com o erro e nunca vai para o SAP.
-// Ano fora disso o backend recusa tambem.
-export function validadeInvalida(valor : string) : string | null {
-  if(!valor)
-    return null
-  const ano = Number(/^(\d{4})-\d{2}-\d{2}$/.exec(valor)?.[1])
-  return ano >= 1900 && ano <= 2999 ? null : 'Data de validade inválida. Use DD/MM/AAAA.'
+export function loteInvalido(valor : string) : string | null {
+  return (valor ?? '').trim().length > LOTE_TAMANHO_MAXIMO ? `Lote com mais de ${LOTE_TAMANHO_MAXIMO} caracteres.` : null
 }
 
-// O Service Layer pode devolver "2027-03-27T00:00:00Z"; a tela e o PATCH usam AAAA-MM-DD. Texto que nao
-// e data fica como esta, para o erro mostrar o que foi digitado.
-export function normalizarValidade(valor : string) : string {
-  const texto = (valor ?? '').trim()
-  return /^\d{4}-\d{2}-\d{2}T/.test(texto) ? texto.substring(0, 10) : texto
+/**
+ * Valor do campo de validade (app-campo-data estrito): vazio (`null`/''), AAAA-MM-DD de uma data valida, ou
+ * `DataInvalida` com o texto digitado (pela metade, 31/02/2027, 2027-03-27Tlixo...). Texto digitado nunca e
+ * string aqui, entao nao se confunde com data valida.
+ */
+export type ValorValidade = string | DataInvalida | null
+
+export const VALIDADE_INVALIDA = 'Data de validade inválida. Use DD/MM/AAAA.'
+
+// So passa vazio (limpar) ou AAAA-MM-DD exato que exista no calendario, com ano 1900-2999 (o backend
+// recusa o resto tambem). Nada e aparado nem cortado: o valor vai para o SAP do jeito que esta.
+export function validadeInvalida(valor : ValorValidade) : string | null {
+  if(valor == null || valor === '')
+    return null
+  if(typeof valor !== 'string' || !isoDataValida(valor))
+    return VALIDADE_INVALIDA
+  const ano = Number(valor.substring(0, 4))
+  return ano >= 1900 && ano <= 2999 ? null : VALIDADE_INVALIDA
+}
+
+// Valor do Service Layer ("2027-03-27" ou "2027-03-27T00:00:00Z") -> valor do campo. So para o que vem do
+// servidor; o que nao for data vira vazio (cai na validade calculada).
+export function validadeDoServidor(valor : string) : ValorValidade {
+  return dataDoServiceLayer(valor) ?? ''
 }
 
 @Component({
@@ -42,8 +56,8 @@ export class OrdemProducaoDetalheComponent implements OnInit, OnDestroy {
   numeroBr = numeroBr
   loteMaximo = LOTE_TAMANHO_MAXIMO
   // Lote e validade digitados: autosave por campo, cada um com o proprio indicador.
-  lote : CampoAutosave
-  validade : CampoAutosave
+  lote : CampoAutosave<string>
+  validade : CampoAutosave<ValorValidade>
 
   definition : Column[] = [
     new Column('Código', 'ItemNo'),
@@ -66,12 +80,15 @@ export class OrdemProducaoDetalheComponent implements OnInit, OnDestroy {
     this.service.detalhe(Number(this.route.snapshot.paramMap.get('id'))).subscribe({
       next: ordem => {
         this.ordem = ordem
-        this.lote = this.autosave(ordem.U_lote_producao, 'U_lote_producao', {
-          normalizar: (valor : string) => (valor ?? '').trim(),
-          validar: (valor : string) => valor.length > LOTE_TAMANHO_MAXIMO ? `Lote com mais de ${LOTE_TAMANHO_MAXIMO} caracteres.` : null,
+        this.lote = this.autosave<string>(ordem.U_lote_producao, 'U_lote_producao', {
+          doServidor: valor => valor ?? '',
+          paraEnvio: valor => (valor ?? '').trim(),
+          validar: valor => loteInvalido(valor),
         })
-        this.validade = this.autosave(ordem.U_validade_producao, 'U_validade_producao', {
-          normalizar: normalizarValidade,
+        this.validade = this.autosave<ValorValidade>(ordem.U_validade_producao, 'U_validade_producao', {
+          doServidor: validadeDoServidor,
+          // So chega aqui depois de validadeInvalida: vazio ou AAAA-MM-DD valido.
+          paraEnvio: valor => (valor as string) ?? '',
           validar: validadeInvalida,
         })
         this.linhas = ordem.materiasPrimas.map(linha => ({
@@ -125,16 +142,16 @@ export class OrdemProducaoDetalheComponent implements OnInit, OnDestroy {
   ordemParaImpressao() : OrdemProducao {
     this.lote.sair()
     this.validade.sair()
-    // Valor que o backend recusaria (lote longo, data pela metade) nao vai para o papel: fica o gravado.
-    const lote = (this.lote.valor ?? '').trim()
-    const validade = normalizarValidade(this.validade.valor) || null
-    return this.ordem.comLoteValidade(
-      lote.length > LOTE_TAMANHO_MAXIMO ? this.ordem.U_lote_producao : lote,
-      validadeInvalida(validade) ? this.ordem.U_validade_producao : validade)
+    // Valor invalido (lote longo, data pela metade ou inexistente) nao vai para o papel: fica o ultimo
+    // confirmado pelo SAP (this.ordem so muda com a resposta dele) e, sem ele, a validade calculada.
+    const lote = loteInvalido(this.lote.valor) ? this.ordem.U_lote_producao : (this.lote.valor ?? '').trim()
+    const validade = validadeInvalida(this.validade.valor) ? this.ordem.U_validade_producao : (this.validade.valor as string) || null
+    return this.ordem.comLoteValidade(lote, validade)
   }
 
-  private autosave(inicial : string, campo : 'U_lote_producao' | 'U_validade_producao', opcoes : Partial<OpcoesAutosave>) : CampoAutosave {
-    return new CampoAutosave(inicial, {
+  private autosave<T>(inicial : string, campo : 'U_lote_producao' | 'U_validade_producao',
+                      opcoes : Omit<OpcoesAutosave<T>, 'salvar'>) : CampoAutosave<T> {
+    return new CampoAutosave<T>(inicial, {
       ...opcoes,
       salvar: valor => this.service.atualizarLoteValidade(this.ordem.AbsoluteEntry, { [campo]: valor || null }).pipe(
         map(atualizada => {

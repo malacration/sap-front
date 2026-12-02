@@ -31,7 +31,7 @@ describe('CampoAutosave', () => {
   let backend : Backend
 
   function campo(inicial = '', opcoes : Partial<OpcoesAutosave> = {}) {
-    return new CampoAutosave(inicial, { salvar: backend.salvar, normalizar: it => (it ?? '').trim(), ...opcoes })
+    return new CampoAutosave(inicial, { salvar: backend.salvar, paraEnvio: it => (it ?? '').trim(), ...opcoes })
   }
 
   beforeEach(() => backend = new Backend())
@@ -278,7 +278,7 @@ describe('CampoAutosave', () => {
   }))
 
   it('o SAP gravando diferente (ex.: data com hora) vira o valor da tela e nao regrava a cada saida', fakeAsync(() => {
-    const validade = new CampoAutosave('', { salvar: backend.salvar, normalizar: it => (it ?? '').substring(0, 10) })
+    const validade = new CampoAutosave('', { salvar: backend.salvar, doServidor: it => (it ?? '').substring(0, 10) })
     validade.mudou('2027-03-27')
     validade.sair()
     backend.responder(0, '2027-03-27T00:00:00Z')
@@ -286,6 +286,34 @@ describe('CampoAutosave', () => {
     expect(validade.valor).toBe('2027-03-27')
     validade.sair()
     expect(backend.chamadas.length).toBe(1)
+    tick(2500)
+  }))
+
+  it('o formato do servidor so e aceito do servidor: valor digitado e validado como esta, sem ser cortado', fakeAsync(() => {
+    const validade = new CampoAutosave('2027-03-27T00:00:00Z', {
+      salvar: backend.salvar,
+      doServidor: it => /^(\d{4}-\d{2}-\d{2})(T00:00:00Z)?$/.exec(it ?? '')?.[1] ?? '',
+      validar: it => !it || /^\d{4}-\d{2}-\d{2}$/.test(it) ? null : 'invalida',
+    })
+    expect(validade.valor).toBe('2027-03-27')
+
+    validade.mudou('2027-03-28Tlixo')
+    tick(800)
+    validade.sair()
+    expect(backend.chamadas.length).toBe(0)
+    expect(validade.erro).toBe('invalida')
+    expect(validade.valor).toBe('2027-03-28Tlixo')
+
+    // o salvo continua o do servidor: voltar a ele nao grava, outra data valida grava
+    validade.mudou('2027-03-27')
+    validade.sair()
+    expect(backend.chamadas.length).toBe(0)
+    expect(validade.erro).toBeNull()
+    validade.mudou('2027-03-28')
+    validade.sair()
+    expect(backend.valores).toEqual(['2027-03-28'])
+    backend.responder(0, '2027-03-28T00:00:00Z')
+    expect(validade.valor).toBe('2027-03-28')
     tick(2500)
   }))
 

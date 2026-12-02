@@ -21,6 +21,23 @@ export function dataBr(valor : string) : string {
     return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : (valor ?? '')
 }
 
+// AAAA-MM-DD que existe no calendario (2027-02-31 nao existe; new Date "conserta" para 03/03, entao confere).
+export function isoDataValida(texto : string) : boolean {
+    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto ?? '')
+    if(!partes)
+        return false
+    const [ano, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])]
+    const data = new Date(Date.UTC(ano, mes - 1, dia))
+    return data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+}
+
+// Data que veio do Service Layer ("2027-03-27" ou "2027-03-27T00:00:00Z") -> AAAA-MM-DD; qualquer outra
+// coisa -> null. So para valor do servidor: texto digitado pelo usuario nao passa por aqui.
+export function dataDoServiceLayer(valor : string) : string | null {
+    const partes = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec((valor ?? '').trim())
+    return partes && isoDataValida(partes[1]) ? partes[1] : null
+}
+
 export function numeroBr(valor : number, casas = 2) : string {
     if(valor == null || isNaN(valor))
         return ''
@@ -108,9 +125,11 @@ export class OrdemProducao {
         return this.StartDate || this.PostingDate
     }
 
-    // Validade impressa: a digitada na ordem; sem ela, a calculada pelo cadastro do produto.
+    // Validade impressa: a digitada na ordem; sem ela (ou se nao for uma data de verdade), a calculada
+    // pelo cadastro do produto.
     get validade() : string {
-        return this.U_validade_producao ? dataBr(this.U_validade_producao) : this.validadeCalculada
+        const gravada = dataDoServiceLayer(this.U_validade_producao)
+        return gravada ? dataBr(gravada) : this.validadeCalculada
     }
 
     // Fabricacao + dias de validade do cadastro (U_ValidadeProduto do item).
