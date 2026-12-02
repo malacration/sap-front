@@ -32,9 +32,13 @@ export function isoDataValida(texto : string) : boolean {
 }
 
 // Data que veio do Service Layer ("2027-03-27" ou "2027-03-27T00:00:00Z") -> AAAA-MM-DD; qualquer outra
-// coisa -> null. So para valor do servidor: texto digitado pelo usuario nao passa por aqui.
+// coisa -> null. O timestamp inteiro tem de ser valido (hora 00-23, minuto/segundo 00-59, fuso Z ou
+// +-hh:mm ate 14:59), senao um valor corrompido como 2027-03-27T99:99:99+99:99 viraria uma validade "boa".
+// So para valor do servidor: texto digitado pelo usuario nao passa por aqui.
+const DATA_DO_SERVICE_LAYER = /^(\d{4}-\d{2}-\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)?)?$/
+
 export function dataDoServiceLayer(valor : string) : string | null {
-    const partes = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec((valor ?? '').trim())
+    const partes = DATA_DO_SERVICE_LAYER.exec((valor ?? '').trim())
     return partes && isoDataValida(partes[1]) ? partes[1] : null
 }
 

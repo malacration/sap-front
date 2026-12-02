@@ -19,6 +19,8 @@ describe('validade da ordem: servidor x digitado', () => {
     expect(validadeDoServidor(null)).toBe('')
     expect(validadeDoServidor('2027-03-27Tlixo')).toBe('')
     expect(validadeDoServidor('2027-02-31')).toBe('')
+    expect(validadeDoServidor('2027-03-27T99:99:99+99:99')).toBe('')
+    expect(validadeDoServidor('2027-03-27T00:00:00+15:00')).toBe('')
   })
 
   it('valor do campo: so vazio ou AAAA-MM-DD exato e existente, nada e cortado para virar data', () => {
@@ -246,6 +248,31 @@ describe('OrdemProducaoDetalheComponent (validade digitada no campo de data)', (
       expect(erroNaTela(fixture)).toBeUndefined()
       expect(input.value).toBe('28/03/2027')
       tick(2500)
+      fixture.destroy()
+    }))
+  }
+
+  for (const corrompida of ['2027-03-27T99:99:99+99:99', '2027-03-27T24:00:00Z', '2027-03-27T23:60:00Z',
+    '2027-03-27T00:00:00+15:00', '2027-03-27T00:00:00-03:60']) {
+    it(`validade do servidor com hora ou fuso invalido ("${corrompida}") nao vira data gravada nem vai para o PDF`, fakeAsync(() => {
+      service.detalhe.and.returnValue(of(OrdemProducao.from({
+        AbsoluteEntry: 39140, DocumentNumber: 14835, ItemNo: 'PDC*40', StartDate: '2026-11-27',
+        U_validade_producao: corrompida, Produto: { ValidadeDias: 100 }, ProductionOrderLines: [],
+      })))
+      const { fixture, componente, input } = criar()
+
+      // o campo nao trata o valor corrompido como data gravada: fica vazio (sem erro, nada a gravar)
+      expect(input.value).toBe('')
+      expect(componente.validade.valor).toBe('')
+      expect(erroNaTela(fixture)).toBeUndefined()
+
+      // o PDF sai com a validade calculada, nunca com 27/03/2027
+      const impressa = pdfImpresso(fixture)
+      expect(impressa.validade).toBe('07/03/2027')
+      expect(pdfImpresso(fixture, 'pdfOrdemEmbalagem').validade).toBe('07/03/2027')
+      expect(componente.ordem.validade).toBe('07/03/2027')
+      tick(1000)
+      expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
       fixture.destroy()
     }))
   }

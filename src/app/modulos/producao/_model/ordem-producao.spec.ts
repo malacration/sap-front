@@ -54,6 +54,16 @@ describe('OrdemProducao', () => {
       '2027-13-01', '2027-00-10', '27/03/2027', '2027-3-27', '', null, undefined])
       expect(dataDoServiceLayer(invalida)).withContext(String(invalida)).toBeNull()
 
+    // o timestamp inteiro e validado: hora 00-23, minuto/segundo 00-59, fuso Z ou +-hh:mm (hh 00-14, mm 00-59)
+    for (const valida of ['2027-03-27T23:59:59Z', '2027-03-27T00:00:00', '2027-03-27T12:30:45.123456Z',
+      '2027-03-27T00:00:00+14:00', '2027-03-27T00:00:00-14:59', '2027-03-27T00:00:00+00:00'])
+      expect(dataDoServiceLayer(valida)).withContext(valida).toBe('2027-03-27')
+    for (const invalida of ['2027-03-27T99:99:99+99:99', '2027-03-27T24:00:00Z', '2027-03-27T23:60:00Z',
+      '2027-03-27T23:59:60Z', '2027-03-27T00:00:00+15:00', '2027-03-27T00:00:00-03:60', '2027-03-27T00:00:00+99:99',
+      '2027-03-27T00:00:00-0300', '2027-03-27T00:00:00+03', '2027-03-27T00:00:00.Z', '2027-03-27T0:00:00Z',
+      '2027-03-27T00:00Z', '2027-03-27T00:00:00z', '2027-03-27T00:00:00ZZ'])
+      expect(dataDoServiceLayer(invalida)).withContext(invalida).toBeNull()
+
     expect(isoDataValida('2027-02-28')).toBeTrue()
     expect(isoDataValida('2027-02-31')).toBeFalse()
     expect(isoDataValida('2027-04-31')).toBeFalse()
@@ -63,7 +73,8 @@ describe('OrdemProducao', () => {
   it('validade gravada que nao e data de verdade nao vai para o papel: cai na calculada', () => {
     const base = { StartDate: '2026-10-27T00:00:00Z', Produto: { ValidadeDias: 90 } }
 
-    for (const invalida of ['2027-02-31', '2027-03-27Tgarbage', '31/02/2027', 'amanha'])
+    for (const invalida of ['2027-02-31', '2027-03-27Tgarbage', '31/02/2027', 'amanha', '2027-03-27T99:99:99+99:99',
+      '2027-03-27T24:00:00Z', '2027-03-27T00:00:00+15:00'])
       expect(OrdemProducao.from({ ...base, U_validade_producao: invalida }).validade).withContext(invalida).toBe('25/01/2027')
   })
 
