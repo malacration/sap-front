@@ -75,7 +75,7 @@
           <div class="col-md-3 col-6 mb-2">
             <label class="small text-muted d-block mb-0" for="validadeProducao">Validade</label>
             <div class="d-flex align-items-center" (focusout)="sairValidade($event)">
-              <app-campo-data class="flex-grow-1" inputId="validadeProducao"
+              <app-campo-data class="flex-grow-1" inputId="validadeProducao" [estrito]="true"
                 [placeholder]="ordem.validadeCalculada || 'DD/MM/AAAA'"
                 [invalido]="validade.estado == 'erro'"
                 [ngModel]="validade.valor" (ngModelChange)="validade.mudou($event)"></app-campo-data>

@@ -23,6 +23,10 @@ export interface OpcoesAutosave {
  * e vai em seguida. Assim duas gravacoes do mesmo campo nunca correm juntas no SAP (a mais velha nao
  * chega depois e sobrescreve a nova) e a resposta de uma gravacao velha nao mexe no que esta digitado -
  * `valor` e sempre o que o usuario digitou, inclusive depois de erro.
+ *
+ * Pedido de gravacao (saida do campo, espera vencida, saida da tela) que chega com a requisicao em
+ * andamento fica guardado e e atendido quando ela termina - deu certo ou deu erro - se o valor mudou desde
+ * o envio. O valor que falhou nao e reenviado sozinho: so quando o usuario mexe ou sai do campo de novo.
  */
 export class CampoAutosave {
 
@@ -32,6 +36,9 @@ export class CampoAutosave {
 
   private salvo : string
   private emAndamento : Subscription = null
+  // Alguem pediu para gravar enquanto a requisicao rodava: atende quando ela terminar.
+  private pendente = false
+  private destruido = false
   private temporizador : any = null
   private temporizadorAviso : any = null
   private readonly normalizar : (valor : string) => string
@@ -80,14 +87,17 @@ export class CampoAutosave {
    * Requisicao HTTP termina sozinha, entao nada fica inscrito.
    */
   destruir() {
+    this.destruido = true
     clearTimeout(this.temporizadorAviso)
     this.sair()
   }
 
   private salvar() {
-    // Uma por vez: quando a atual responder, salvar() roda de novo com o valor mais novo.
-    if(this.salvando)
+    // Uma por vez: quando a atual terminar, o pedido guardado sai com o valor mais novo.
+    if(this.salvando) {
+      this.pendente = true
       return
+    }
     const enviado = this.normalizar(this.valor)
     if(enviado === this.salvo) {
       if(this.estado != 'salvo')
@@ -110,31 +120,56 @@ export class CampoAutosave {
     requisicao.add(this.opcoes.salvar(enviado).subscribe({
       next: valor => gravado = this.normalizar(valor),
       error: erro => {
-        this.emAndamento = null
-        this.falhou(mensagemDeErro(erro))
+        const pendente = this.terminou()
+        // Sem parar o temporizador: o que foi digitado depois ainda sai quando a espera vencer.
+        this.estado = 'erro'
+        this.erro = mensagemDeErro(erro)
+        // O valor que falhou nao vai de novo sozinho; o mais novo, se ja foi pedido, vai agora.
+        this.atenderPendente(pendente, enviado)
       },
       complete: () => {
-        this.emAndamento = null
+        const pendente = this.terminou()
         this.salvo = gravado
         const digitouDurante = this.normalizar(this.valor) !== enviado
         // O SAP gravou diferente do enviado (ex.: aparou): sem digitacao nova, a tela mostra o gravado.
         // Sem isso o valor nunca bateria com o salvo e cada blur gravaria de novo.
         if(!digitouDurante)
           this.valor = gravado
-        if(this.temporizador != null) {
+        if(this.atenderPendente(pendente, enviado))
+          return
+        if(digitouDurante) {
           // Ainda digitando: a proxima gravacao sai quando a espera vencer.
           this.estado = 'ocioso'
           return
         }
-        if(digitouDurante)
-          return this.salvar()
         this.estado = 'salvo'
+        if(this.destruido)
+          return
         this.temporizadorAviso = setTimeout(() => {
           if(this.estado == 'salvo')
             this.estado = 'ocioso'
         }, this.avisoSalvo)
       },
     }))
+  }
+
+  /**
+   * Pedido de gravacao que chegou durante a requisicao (saida do campo, espera vencida, saida da tela) sai
+   * agora com o valor mais novo. Se o usuario voltou a digitar depois do pedido, quem manda e a espera nova.
+   */
+  private atenderPendente(pendente : boolean, enviado : string) : boolean {
+    if(!pendente || this.temporizador != null || this.normalizar(this.valor) === enviado)
+      return false
+    this.salvar()
+    return true
+  }
+
+  /** A requisicao acabou: libera o campo e devolve se havia pedido de gravacao esperando por ela. */
+  private terminou() : boolean {
+    this.emAndamento = null
+    const pendente = this.pendente
+    this.pendente = false
+    return pendente
   }
 
   private pararTemporizador() {

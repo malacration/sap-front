@@ -7,7 +7,7 @@ import { BsDatepickerDirective, BsDatepickerModule } from 'ngx-bootstrap/datepic
 import { CampoDataComponent } from './campo-data.component';
 
 @Component({
-    template: `<app-campo-data inputId="campo" [hora]="hora" [(ngModel)]="valor"
+    template: `<app-campo-data inputId="campo" [hora]="hora" [estrito]="estrito" [(ngModel)]="valor"
                (ngModelChange)="mudancas = mudancas + 1" [disabled]="desabilitado"></app-campo-data>`,
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
@@ -15,6 +15,7 @@ import { CampoDataComponent } from './campo-data.component';
 class HostComponent {
   valor: string | null = null;
   hora = false;
+  estrito = false;
   desabilitado = false;
   mudancas = 0;
 }
@@ -27,10 +28,11 @@ describe('CampoDataComponent', () => {
     }).compileComponents();
   });
 
-  function criar(valor: string | null, hora = false) {
+  function criar(valor: string | null, hora = false, estrito = false) {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.valor = valor;
     fixture.componentInstance.hora = hora;
+    fixture.componentInstance.estrito = estrito;
     fixture.detectChanges();
     tick();
     fixture.detectChanges();
@@ -112,4 +114,61 @@ describe('CampoDataComponent', () => {
     fixture.destroy();
     tick(500);
   }));
+
+  function confirmarTexto(fixture: any, input: HTMLInputElement, texto: string) {
+    input.value = texto;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+  }
+
+  it('padrao (sem estrito): texto que nao e data continua virando null', fakeAsync(() => {
+    const { host, input, fixture } = criar('2026-09-18');
+    confirmarTexto(fixture, input, 'xx');
+    expect(host.valor).toBeNull();
+    fixture.destroy();
+  }));
+
+  describe('estrito', () => {
+    it('texto pela metade chega como o proprio texto e continua no campo (nao vira null nem data adivinhada)', fakeAsync(() => {
+      const { host, input, fixture } = criar('2026-09-18', false, true);
+      confirmarTexto(fixture, input, '18/09');
+      expect(host.valor).toBe('18/09');
+      expect(input.value).toBe('18/09');
+      fixture.destroy();
+    }));
+
+    it('data completa vira ISO a cada tecla, sem esperar o change', fakeAsync(() => {
+      const { host, input, fixture } = criar('2026-09-18', false, true);
+      input.value = '19/09/2026';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(host.valor).toBe('2026-09-19');
+      expect(host.mudancas).toBe(1);
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      fixture.detectChanges();
+      tick();
+      expect(host.valor).toBe('2026-09-19');
+      expect(host.mudancas).toBe(1);
+      expect(input.value).toBe('19/09/2026');
+      fixture.destroy();
+    }));
+
+    it('campo apagado e null', fakeAsync(() => {
+      const { host, input, fixture } = criar('2026-09-18', false, true);
+      confirmarTexto(fixture, input, '');
+      expect(host.valor).toBeNull();
+      fixture.destroy();
+    }));
+
+    it('escolher no calendario continua devolvendo ISO', fakeAsync(() => {
+      const { host, picker, fixture } = criar(null, false, true);
+      picker.bsValue = new Date(2026, 8, 18);
+      fixture.detectChanges();
+      tick();
+      expect(host.valor).toBe('2026-09-18');
+      fixture.destroy();
+    }));
+  });
 });

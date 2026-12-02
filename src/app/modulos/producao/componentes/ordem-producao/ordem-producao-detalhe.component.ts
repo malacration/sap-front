@@ -11,12 +11,21 @@ import { OrdemProducaoPdfService } from '../../_services/ordem-producao-pdf.serv
 // Mesmo tamanho do UDF U_lote_producao (ProducaoFieldsConfiguration no sap-rovema).
 export const LOTE_TAMANHO_MAXIMO = 20
 
-// Validade com ano fora disso e digitacao pela metade (o backend recusa tambem).
+// O campo de data (modo estrito) entrega AAAA-MM-DD quando a data digitada e valida e o proprio texto
+// quando nao e (pela metade, 31/02...): esse texto fica no campo com o erro e nunca vai para o SAP.
+// Ano fora disso o backend recusa tambem.
 export function validadeInvalida(valor : string) : string | null {
   if(!valor)
     return null
   const ano = Number(/^(\d{4})-\d{2}-\d{2}$/.exec(valor)?.[1])
-  return ano >= 1900 && ano <= 2999 ? null : 'Data de validade inválida.'
+  return ano >= 1900 && ano <= 2999 ? null : 'Data de validade inválida. Use DD/MM/AAAA.'
+}
+
+// O Service Layer pode devolver "2027-03-27T00:00:00Z"; a tela e o PATCH usam AAAA-MM-DD. Texto que nao
+// e data fica como esta, para o erro mostrar o que foi digitado.
+export function normalizarValidade(valor : string) : string {
+  const texto = (valor ?? '').trim()
+  return /^\d{4}-\d{2}-\d{2}T/.test(texto) ? texto.substring(0, 10) : texto
 }
 
 @Component({
@@ -62,8 +71,7 @@ export class OrdemProducaoDetalheComponent implements OnInit, OnDestroy {
           validar: (valor : string) => valor.length > LOTE_TAMANHO_MAXIMO ? `Lote com mais de ${LOTE_TAMANHO_MAXIMO} caracteres.` : null,
         })
         this.validade = this.autosave(ordem.U_validade_producao, 'U_validade_producao', {
-          // O Service Layer pode devolver "2027-03-27T00:00:00Z"; a tela e o PATCH usam AAAA-MM-DD.
-          normalizar: (valor : string) => (valor ?? '').substring(0, 10),
+          normalizar: normalizarValidade,
           validar: validadeInvalida,
         })
         this.linhas = ordem.materiasPrimas.map(linha => ({
@@ -119,7 +127,7 @@ export class OrdemProducaoDetalheComponent implements OnInit, OnDestroy {
     this.validade.sair()
     // Valor que o backend recusaria (lote longo, data pela metade) nao vai para o papel: fica o gravado.
     const lote = (this.lote.valor ?? '').trim()
-    const validade = this.validade.valor || null
+    const validade = normalizarValidade(this.validade.valor) || null
     return this.ordem.comLoteValidade(
       lote.length > LOTE_TAMANHO_MAXIMO ? this.ordem.U_lote_producao : lote,
       validadeInvalida(validade) ? this.ordem.U_validade_producao : validade)

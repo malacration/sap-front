@@ -1,5 +1,14 @@
-import { fakeAsync, tick } from '@angular/core/testing';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { Location } from '@angular/common';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { ActivatedRoute, Router } from '@angular/router';
+import { BsDatepickerModule } from 'ngx-bootstrap/datepicker';
 import { Subject, of } from 'rxjs';
+import { CampoDataComponent } from '../../../../shared/components/campo-data/campo-data.component';
+import { OrdemProducaoService } from '../../_services/ordem-producao.service';
+import { OrdemProducaoPdfService } from '../../_services/ordem-producao-pdf.service';
 import { OrdemProducao } from '../../_model/ordem-producao';
 import { OrdemProducaoDetalheComponent } from './ordem-producao-detalhe.component';
 
@@ -80,7 +89,7 @@ describe('OrdemProducaoDetalheComponent (lote e validade)', () => {
 
     const impressa : OrdemProducao = pdf.ordemEmbalagem.calls.mostRecent().args[0][0]
     expect(impressa.validade).toBe('07/03/2027')
-    expect(componente.validade.erro).toBe('Data de validade inválida.')
+    expect(componente.validade.erro).toBe('Data de validade inválida. Use DD/MM/AAAA.')
     expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
   }))
 
@@ -91,5 +100,154 @@ describe('OrdemProducaoDetalheComponent (lote e validade)', () => {
     expect(service.atualizarLoteValidade).toHaveBeenCalledOnceWith(39140, { U_lote_producao: 'L1' })
     tick(1000)
     expect(service.atualizarLoteValidade).toHaveBeenCalledTimes(1)
+  }))
+})
+
+// Integracao com o campo de data de verdade (app-campo-data + bsDatepicker) e eventos nativos do navegador.
+describe('OrdemProducaoDetalheComponent (validade digitada no campo de data)', () => {
+  let respostas : Array<Subject<any>>
+  let service : any
+
+  beforeEach(async () => {
+    respostas = []
+    service = {
+      detalhe: jasmine.createSpy('detalhe').and.returnValue(of(OrdemProducao.from({
+        AbsoluteEntry: 39140, DocumentNumber: 14835, ItemNo: 'PDC*40', StartDate: '2026-11-27',
+        U_validade_producao: '2027-03-27T00:00:00Z', Produto: { ValidadeDias: 100 }, ProductionOrderLines: [],
+      }))),
+      atualizarLoteValidade: jasmine.createSpy('atualizarLoteValidade').and.callFake(() => {
+        const resposta = new Subject<any>()
+        respostas.push(resposta)
+        return resposta
+      }),
+    }
+    await TestBed.configureTestingModule({
+      declarations: [OrdemProducaoDetalheComponent, CampoDataComponent],
+      imports: [FormsModule, NoopAnimationsModule, BsDatepickerModule],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '39140' } } } },
+        { provide: Router, useValue: {} },
+        { provide: Location, useValue: {} },
+        { provide: OrdemProducaoService, useValue: service },
+        { provide: OrdemProducaoPdfService, useValue: jasmine.createSpyObj('pdf', ['ordemProducao', 'ordemEmbalagem', 'abrir']) },
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents()
+  })
+
+  function criar() {
+    const fixture = TestBed.createComponent(OrdemProducaoDetalheComponent)
+    fixture.detectChanges()
+    tick()
+    fixture.detectChanges()
+    tick()
+    const input = fixture.nativeElement.querySelector('#validadeProducao') as HTMLInputElement
+    return { fixture, componente: fixture.componentInstance, input }
+  }
+
+  // Como o navegador: cada tecla dispara input; ao confirmar (Enter/sair) dispara change; ao sair, blur e focusout.
+  function digitar(fixture : ComponentFixture<any>, input : HTMLInputElement, texto : string) {
+    input.value = texto
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    fixture.detectChanges()
+  }
+
+  function sair(fixture : ComponentFixture<any>, input : HTMLInputElement) {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    input.dispatchEvent(new FocusEvent('blur'))
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    fixture.detectChanges()
+    tick()
+    fixture.detectChanges()
+  }
+
+  function erroNaTela(fixture : ComponentFixture<any>) : string {
+    return (fixture.nativeElement.querySelector('small.text-danger') as HTMLElement)?.textContent?.trim()
+  }
+
+  for (const texto of ['27/03/20', '27/03', '31/02/2027', '2/3/2027', 'amanha']) {
+    it(`texto invalido ou pela metade ("${texto}") nao apaga a validade gravada: fica no campo com erro`, fakeAsync(() => {
+      const { fixture, componente, input } = criar()
+      expect(input.value).toBe('27/03/2027')
+
+      digitar(fixture, input, texto)
+      tick(800)
+      fixture.detectChanges()
+      sair(fixture, input)
+      tick(1000)
+
+      expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
+      expect(input.value).toBe(texto)
+      expect(componente.validade.estado).toBe('erro')
+      expect(erroNaTela(fixture)).toBe('Data de validade inválida. Use DD/MM/AAAA.')
+      expect(input.classList).toContain('is-invalid')
+      expect(componente.ordem.U_validade_producao).toBe('2027-03-27T00:00:00Z')
+
+      // corrigindo para uma data valida, grava (com a pausa, sem precisar sair do campo)
+      digitar(fixture, input, '28/03/2027')
+      tick(800)
+      expect(service.atualizarLoteValidade).toHaveBeenCalledOnceWith(39140, { U_validade_producao: '2027-03-28' })
+      respostas[0].next(OrdemProducao.from({ U_validade_producao: '2027-03-28T00:00:00Z' }))
+      respostas[0].complete()
+      fixture.detectChanges()
+      expect(erroNaTela(fixture)).toBeUndefined()
+      expect(input.value).toBe('28/03/2027')
+      tick(2500)
+      fixture.destroy()
+    }))
+  }
+
+  it('data valida digitada grava depois da pausa, sem esperar o change', fakeAsync(() => {
+    const { fixture, input } = criar()
+    digitar(fixture, input, '15/04/2027')
+    tick(799)
+    expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
+    tick(1)
+    expect(service.atualizarLoteValidade).toHaveBeenCalledOnceWith(39140, { U_validade_producao: '2027-04-15' })
+    respostas[0].next(OrdemProducao.from({ U_validade_producao: '2027-04-15' }))
+    respostas[0].complete()
+
+    // o change/blur depois nao grava de novo
+    sair(fixture, input)
+    tick(1000)
+    expect(service.atualizarLoteValidade).toHaveBeenCalledTimes(1)
+    expect(input.value).toBe('15/04/2027')
+    tick(2500)
+    fixture.destroy()
+  }))
+
+  it('apagar o texto e sair limpa de proposito: manda null', fakeAsync(() => {
+    const { fixture, input } = criar()
+    digitar(fixture, input, '')
+    sair(fixture, input)
+
+    expect(service.atualizarLoteValidade).toHaveBeenCalledOnceWith(39140, { U_validade_producao: null })
+    respostas[0].next(OrdemProducao.from({ U_validade_producao: null }))
+    respostas[0].complete()
+    tick(2500)
+    fixture.destroy()
+  }))
+
+  it('botao limpar do campo manda null', fakeAsync(() => {
+    const { fixture, input } = criar()
+    const limpar = fixture.nativeElement.querySelector('button[aria-label="Limpar data"]') as HTMLButtonElement
+    limpar.click()
+    fixture.detectChanges()
+    tick(800)
+
+    expect(service.atualizarLoteValidade).toHaveBeenCalledOnceWith(39140, { U_validade_producao: null })
+    expect(input.value).toBe('')
+    respostas[0].next(OrdemProducao.from({ U_validade_producao: null }))
+    respostas[0].complete()
+    tick(2500)
+    fixture.destroy()
+  }))
+
+  it('texto invalido e a tela fechada: nada vai para o SAP', fakeAsync(() => {
+    const { fixture, input } = criar()
+    digitar(fixture, input, '27/03/20')
+    fixture.destroy()
+    tick(1000)
+    expect(service.atualizarLoteValidade).not.toHaveBeenCalled()
   }))
 })

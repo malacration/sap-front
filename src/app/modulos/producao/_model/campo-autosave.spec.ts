@@ -141,6 +141,117 @@ describe('CampoAutosave', () => {
     tick(2500)
   }))
 
+  describe('erro de uma gravacao velha com valor mais novo na fila', () => {
+    const erroSap = { status: 422, error: { mensagem: 'SAP: falhou' } }
+
+    it('antes da espera do novo vencer: o novo sai quando a espera vencer', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.mudou('AB')
+      tick(300)
+      backend.falhar(0, erroSap)
+
+      expect(lote.valor).toBe('AB')
+      expect(lote.estado).toBe('erro')
+      expect(lote.erro).toBe('SAP: falhou')
+      expect(backend.valores).toEqual(['A'])
+
+      tick(500)
+      expect(backend.valores).toEqual(['A', 'AB'])
+      backend.responder(1)
+      expect(lote.estado).toBe('salvo')
+      expect(lote.erro).toBeNull()
+      tick(2500)
+      expect(backend.valores).toEqual(['A', 'AB'])
+    }))
+
+    it('depois da espera do novo vencer: o novo sai assim que a velha falha', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.mudou('AB')
+      tick(800)
+      expect(backend.valores).toEqual(['A'])
+
+      backend.falhar(0, erroSap)
+      expect(backend.valores).toEqual(['A', 'AB'])
+      expect(lote.estado).toBe('salvando')
+      backend.responder(1)
+      expect(lote.estado).toBe('salvo')
+      tick(2500)
+    }))
+
+    it('saiu do campo durante a velha: o novo sai assim que a velha falha', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.mudou('AB')
+      lote.sair()
+      backend.falhar(0, erroSap)
+
+      expect(backend.valores).toEqual(['A', 'AB'])
+      backend.responder(1)
+      tick(2500)
+    }))
+
+    it('saiu da tela durante a velha: o novo sai assim que a velha falha, sem deixar temporizador', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.mudou('AB')
+      lote.destruir()
+      expect(backend.valores).toEqual(['A'])
+
+      backend.falhar(0, erroSap)
+      expect(backend.valores).toEqual(['A', 'AB'])
+      backend.responder(1)
+      expect(lote.estado).toBe('salvo')
+      // fakeAsync falha se sobrar temporizador (aviso de salvo) depois da tela fechada
+    }))
+
+    it('o valor que falhou nao e reenviado sozinho', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.sair()
+      tick(800)
+      backend.falhar(0, erroSap)
+      tick(10000)
+      expect(backend.valores).toEqual(['A'])
+      expect(lote.estado).toBe('erro')
+    }))
+
+    it('o novo tambem falhando para ai', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.mudou('AB')
+      lote.sair()
+      backend.falhar(0, erroSap)
+      backend.falhar(1, { status: 422, error: { mensagem: 'SAP: falhou de novo' } })
+      tick(10000)
+      expect(backend.valores).toEqual(['A', 'AB'])
+      expect(lote.erro).toBe('SAP: falhou de novo')
+      expect(lote.valor).toBe('AB')
+    }))
+
+    it('voltou a digitar depois de sair do campo: espera a pausa nova, nao manda o intermediario', fakeAsync(() => {
+      const lote = campo()
+      lote.mudou('A')
+      lote.sair()
+      lote.mudou('AB')
+      lote.sair()
+      lote.mudou('ABC')
+      backend.falhar(0, erroSap)
+      expect(backend.valores).toEqual(['A'])
+      tick(800)
+      expect(backend.valores).toEqual(['A', 'ABC'])
+      backend.responder(1)
+      tick(2500)
+    }))
+  })
+
   it('erro sem corpo vira mensagem generica pelo status', fakeAsync(() => {
     const lote = campo()
     lote.mudou('X')

@@ -1,9 +1,10 @@
-<div class="input-group flex-nowrap">
+<div class="input-group flex-nowrap" #caixa (change)="depoisDoChange()">
   <input type="text" class="form-control" autocomplete="off"
-    bsDatepicker #calendario="bsDatepicker" container="body"
+    bsDatepicker #calendario="bsDatepicker" #campo container="body"
     [bsConfig]="config"
     [bsValue]="valor"
     (bsValueChange)="aoMudar($event)"
+    (input)="digitou($any($event.target).value)"
     (blur)="tocado()"
     [placeholder]="textoPlaceholder"
     [class.is-invalid]="invalido"
