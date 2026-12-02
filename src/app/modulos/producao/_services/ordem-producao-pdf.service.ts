@@ -53,7 +53,8 @@ const valor = (content : any, extra : any = {}) : CellInput =>
 /**
  * Formularios impressos da producao, no layout da planilha "ORDEM DE PRODUÇÃO SAP.xlsx" (abas
  * PRODUÇÃO e EMBALAGEM). O que o SAP tem sai preenchido; o resto fica em branco para o operador
- * escrever na maquina (lote, validade, realizado, sobras, equipe, horarios, assinaturas).
+ * escrever na maquina (realizado, sobras, equipe, horarios, assinaturas). Lote e validade vem do que foi
+ * digitado no detalhe da ordem; sem lote, a lacuna fica em branco, e sem validade sai a calculada.
  */
 @Injectable({
   providedIn: 'root'
@@ -121,16 +122,24 @@ export class OrdemProducaoPdfService {
     const espaco = densidade.apertado ? 1 : 2
     let y = this.titulo(doc, 'ORDEM DE PRODUÇÃO')
 
+    // Cabecalho no layout da planilha: Data / Produto / Lote (grande, no canto) na primeira linha e
+    // Validade / Formula / SysFeed / Cod SAP na segunda. Celula de rotulo cinza, lacuna em branco.
+    const lote = ordem.U_lote_producao ?? ''
     y = this.tabela(doc, y, {
       body: [
-        linhaFabricacao(ordem, 6),
-        [rotulo('Produto:'), { content: ordem.produtoComCodigo, colSpan: 3, styles: { fontStyle: 'bold' } },
-          rotulo('Lote:'), valor(ordem.U_lote_producao, { fontStyle: 'bold' })],
-        [rotulo('Validade:'), valor(ordem.validade), rotulo('Fórmula:'), valor(ordem.Produto?.Formula),
-          rotulo('SysFeed:'), valor(ordem.U_sysfeed_numero)],
+        [rotulo('Data:'), valor(dataBr(ordem.dataFabricacao), { fontStyle: 'bold', fontSize: 12, halign: 'center' }),
+          rotulo('Produto:'),
+          { content: ordem.ProductDescription || ordem.produtoComCodigo, colSpan: 3, styles: { fontStyle: 'bold', fontSize: 10, halign: 'center' } },
+          rotulo('Lote:', { halign: 'center' }),
+          // Lote em destaque (o "007654" da planilha). Lote comprido encolhe para nao quebrar linha.
+          valor(lote, { fontStyle: 'bold', fontSize: lote.length > 10 ? 12 : 18, halign: 'center', minCellHeight: 12 })],
+        [rotulo('Validade:'), valor(ordem.validade, { fontStyle: 'bold', fontSize: 10, halign: 'center' }),
+          rotulo('Fórmula:'), valor(ordem.Produto?.Formula, { halign: 'center' }),
+          rotulo('SysFeed:'), valor(ordem.U_sysfeed_numero, { halign: 'center' }),
+          rotulo('Cód SAP:', { halign: 'center' }), valor(ordem.ItemNo, { halign: 'center' })],
       ],
       bodyStyles: { minCellHeight: 9 },
-      columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 32 }, 2: { cellWidth: 20 }, 4: { cellWidth: 18 }, 5: { cellWidth: 36 } },
+      columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 26 }, 2: { cellWidth: 19 }, 4: { cellWidth: 18 }, 5: { cellWidth: 20 }, 6: { cellWidth: 20 }, 7: { cellWidth: 42 } },
     })
 
     y = this.tabela(doc, y + espaco, {

@@ -35,4 +35,29 @@ describe('OrdemProducao', () => {
     expect(ordem.pesoSaco).toBeNull()
     expect(ordem.tamanhoSacaria).toBe('')
   })
+
+  it('validade digitada na ordem vale mais que a calculada; sem ela, cai na calculada', () => {
+    const base = { StartDate: '2026-10-27T00:00:00Z', Produto: { ValidadeDias: 90 } }
+
+    expect(OrdemProducao.from({ ...base, U_validade_producao: '2027-03-27T00:00:00Z' }).validade).toBe('27/03/2027')
+    expect(OrdemProducao.from({ ...base, U_validade_producao: '2027-03-27' }).validade).toBe('27/03/2027')
+    expect(OrdemProducao.from({ ...base, U_validade_producao: null }).validade).toBe('25/01/2027')
+    expect(OrdemProducao.from({ ...base, U_validade_producao: '2027-03-27' }).validadeCalculada).toBe('25/01/2027')
+  })
+
+  it('copia com o lote e a validade digitados, sem mexer na original', () => {
+    const ordem = OrdemProducao.from({ ItemNo: 'PDC*40', StartDate: '2026-11-27', U_lote_producao: 'VELHO',
+      Produto: { ValidadeDias: 100 }, ProductionOrderLines: [{ ItemNo: 'INS*1', ItemType: 'pit_Item' }] })
+
+    const copia = ordem.comLoteValidade('007654', '2027-03-27')
+
+    expect(copia.U_lote_producao).toBe('007654')
+    expect(copia.validade).toBe('27/03/2027')
+    expect(copia.materiasPrimas.length).toBe(1)
+    expect(copia.produto).toBe('PDC*40')
+    expect(ordem.U_lote_producao).toBe('VELHO')
+    // sem validade digitada volta a calculada (27/11/2026 + 100 dias)
+    expect(ordem.comLoteValidade('', '').validade).toBe('07/03/2027')
+    expect(ordem.comLoteValidade('', '').U_lote_producao).toBeNull()
+  })
 })

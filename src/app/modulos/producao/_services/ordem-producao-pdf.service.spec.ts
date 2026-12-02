@@ -97,4 +97,47 @@ describe('OrdemProducaoPdfService', () => {
 
     expect(conteudo).not.toContain('NaN')
   })
+
+  it('cabecalho no layout da planilha: data, produto, lote em destaque, validade, formula, SysFeed e Cod SAP', () => {
+    const conteudo = texto(service.ordemProducao([ordem(1)]))
+
+    expect(conteudo).toContain('Data:')
+    expect(conteudo).toContain('27/10/2026')
+    expect(conteudo).toContain('(OX TURBO)')
+    expect(conteudo).toContain('(TUR007545)')
+    expect(conteudo).toContain('Validade:')
+    expect(conteudo).toContain('SysFeed:')
+    expect(conteudo).toContain('(34600)')
+    expect(conteudo).toContain('d SAP:')
+    expect(conteudo).toContain('(PAC*80)')
+    expect(conteudo).toContain('Lote P.A. SysFeed')
+    // nao tem mais a faixa "DATA DE FABRICACAO" na ordem de producao (continua na de embalagem)
+    expect(conteudo).not.toContain('DATA DE FABRICA')
+  })
+
+  it('validade e lote digitados na ordem vao para os PDFs no lugar da calculada', () => {
+    const digitada = ordem(1)
+    digitada.U_validade_producao = '2027-03-27T00:00:00Z'
+    digitada.U_lote_producao = '007654'
+
+    const producao = texto(service.ordemProducao([digitada]))
+    const embalagem = texto(service.ordemEmbalagem([digitada]))
+
+    // 180 dias depois de 27/10/2026 seria 25/04/2027: a digitada vale mais
+    ;[producao, embalagem].forEach(conteudo => {
+      expect(conteudo).toContain('27/03/2027')
+      expect(conteudo).not.toContain('25/04/2027')
+      expect(conteudo).toContain('007654')
+    })
+  })
+
+  it('lote comprido (20 caracteres) continua numa folha so', () => {
+    const comprida = ordem(1, 40)
+    comprida.U_lote_producao = 'ABCDEFGHIJ0123456789'
+
+    const doc = service.ordemProducao([comprida])
+
+    expect(doc.getNumberOfPages()).toBe(1)
+    expect(texto(doc)).toContain('ABCDEFGHIJ0123456789')
+  })
 })

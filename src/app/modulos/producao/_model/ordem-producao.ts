@@ -72,9 +72,11 @@ export class OrdemProducao {
     Remarks : string
     // Numero de bateladas (campo do SysFeed na OWOR). Vem so no detalhe.
     U_LbrOne_Batelada : number
-    // Numero da ordem no SysFeed e lote do produto acabado (campos de usuario da OWOR).
+    // Numero da ordem no SysFeed, lote e validade do produto acabado (campos de usuario da OWOR).
+    // Lote e validade sao digitados no detalhe (autosave); validade vem como data do Service Layer.
     U_sysfeed_numero : string
     U_lote_producao : string
+    U_validade_producao : string
     ProductionOrderLines : Array<OrdemProducaoLinha> = []
     // So no detalhe.
     Produto : ProdutoDaOrdem
@@ -106,8 +108,19 @@ export class OrdemProducao {
         return this.StartDate || this.PostingDate
     }
 
+    // Validade impressa: a digitada na ordem; sem ela, a calculada pelo cadastro do produto.
     get validade() : string {
+        return this.U_validade_producao ? dataBr(this.U_validade_producao) : this.validadeCalculada
+    }
+
+    // Fabricacao + dias de validade do cadastro (U_ValidadeProduto do item).
+    get validadeCalculada() : string {
         return somaDiasBr(this.dataFabricacao, this.Produto?.ValidadeDias)
+    }
+
+    // Copia com lote e validade trocados (o que esta digitado na tela), para o PDF nao esperar o autosave.
+    comLoteValidade(lote : string, validade : string) : OrdemProducao {
+        return OrdemProducao.from({ ...this, U_lote_producao: lote || null, U_validade_producao: validade || null })
     }
 
     // Ordem de embalagem: produto ensacado (PAC). A quantidade planejada dela ja e em sacos.
