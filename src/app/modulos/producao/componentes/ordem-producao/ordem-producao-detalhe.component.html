@@ -1,3 +1,16 @@
+<!-- Estado do autosave de um campo: girando enquanto salva, check quando salvou, alerta no erro. -->
+<ng-template #indicador let-campo>
+  <span class="ml-1 small text-nowrap" style="min-width: 1.1rem" aria-live="polite">
+    @if (campo.salvando) {
+      <i class="fas fa-sync-alt fa-spin text-muted" title="Salvando..."></i>
+    } @else if (campo.estado == 'salvo') {
+      <i class="fas fa-check text-success" title="Salvo"></i>
+    } @else if (campo.estado == 'erro') {
+      <i class="fas fa-exclamation-triangle text-danger" [title]="campo.erro"></i>
+    }
+  </span>
+</ng-template>
+
 <section class="content">
   <div class="card card-primary">
     <div class="card-header d-flex align-items-center">
@@ -45,18 +58,35 @@
           }
         </div>
         <div class="row">
-          <div class="col-md-2 col-6 mb-2"><small class="text-muted d-block">Lote</small>
-          @if (ordem.U_lote_producao) {
-            <b>{{ ordem.U_lote_producao }}</b>
-          }
-          @if (!ordem.U_lote_producao) {
-            <span class="text-muted" title="Campo de usuário Lote de Produção (U_lote_producao) da ordem">não informado</span>
-          }
-        </div>
-        <div class="col-md-2 col-6 mb-2"><small class="text-muted d-block">Validade</small>{{ ordem.validade || '—' }}
-        @if (ordem.Produto?.ValidadeDias) {
-          <small class="text-muted">({{ ordem.Produto.ValidadeDias }} dias)</small>
-        }</div>
+          <!-- Lote e validade: digitados aqui e salvos sozinhos no SAP (sem botao). O indicador e so do campo. -->
+          <div class="col-md-2 col-6 mb-2">
+            <label class="small text-muted d-block mb-0" for="loteProducao">Lote</label>
+            <div class="d-flex align-items-center">
+              <input id="loteProducao" type="text" class="form-control" autocomplete="off"
+                [maxlength]="loteMaximo" placeholder="Lote de produção"
+                [class.is-invalid]="lote.estado == 'erro'"
+                [ngModel]="lote.valor" (ngModelChange)="lote.mudou($event)" (blur)="lote.sair()">
+              <ng-container *ngTemplateOutlet="indicador; context: { $implicit: lote }"></ng-container>
+            </div>
+            @if (lote.erro) {
+              <small class="text-danger d-block">{{ lote.erro }}</small>
+            }
+          </div>
+          <div class="col-md-3 col-6 mb-2">
+            <label class="small text-muted d-block mb-0" for="validadeProducao">Validade</label>
+            <div class="d-flex align-items-center" (focusout)="sairValidade($event)">
+              <app-campo-data class="flex-grow-1" inputId="validadeProducao" [estrito]="true"
+                [placeholder]="ordem.validadeCalculada || 'DD/MM/AAAA'"
+                [invalido]="validade.estado == 'erro'"
+                [ngModel]="validade.valor" (ngModelChange)="validade.mudou($event)"></app-campo-data>
+              <ng-container *ngTemplateOutlet="indicador; context: { $implicit: validade }"></ng-container>
+            </div>
+            @if (validade.erro) {
+              <small class="text-danger d-block">{{ validade.erro }}</small>
+            } @else if (!validade.valor && ordem.validadeCalculada) {
+              <small class="text-muted d-block">Calculada: {{ ordem.validadeCalculada }}@if (ordem.Produto?.ValidadeDias) { ({{ ordem.Produto.ValidadeDias }} dias)}</small>
+            }
+          </div>
         <div class="col-md-2 col-6 mb-2"><small class="text-muted d-block">Nº SysFeed</small>{{ ordem.U_sysfeed_numero || '—' }}</div>
         <div class="col-md-2 col-6 mb-2"><small class="text-muted d-block">Fórmula SysFeed</small>{{ ordem.Produto?.Formula || '—' }}</div>
         @if (ordem.ensacado) {

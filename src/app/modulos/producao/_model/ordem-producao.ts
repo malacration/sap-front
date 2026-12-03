@@ -21,6 +21,27 @@ export function dataBr(valor : string) : string {
     return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : (valor ?? '')
 }
 
+// AAAA-MM-DD que existe no calendario (2027-02-31 nao existe; new Date "conserta" para 03/03, entao confere).
+export function isoDataValida(texto : string) : boolean {
+    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto ?? '')
+    if(!partes)
+        return false
+    const [ano, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])]
+    const data = new Date(Date.UTC(ano, mes - 1, dia))
+    return data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+}
+
+// Data que veio do Service Layer ("2027-03-27" ou "2027-03-27T00:00:00Z") -> AAAA-MM-DD; qualquer outra
+// coisa -> null. O timestamp inteiro tem de ser valido (hora 00-23, minuto/segundo 00-59, fuso Z ou
+// +-hh:mm ate 14:59), senao um valor corrompido como 2027-03-27T99:99:99+99:99 viraria uma validade "boa".
+// So para valor do servidor: texto digitado pelo usuario nao passa por aqui.
+const DATA_DO_SERVICE_LAYER = /^(\d{4}-\d{2}-\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)?)?$/
+
+export function dataDoServiceLayer(valor : string) : string | null {
+    const partes = DATA_DO_SERVICE_LAYER.exec((valor ?? '').trim())
+    return partes && isoDataValida(partes[1]) ? partes[1] : null
+}
+
 export function numeroBr(valor : number, casas = 2) : string {
     if(valor == null || isNaN(valor))
         return ''
@@ -72,9 +93,11 @@ export class OrdemProducao {
     Remarks : string
     // Numero de bateladas (campo do SysFeed na OWOR). Vem so no detalhe.
     U_LbrOne_Batelada : number
-    // Numero da ordem no SysFeed e lote do produto acabado (campos de usuario da OWOR).
+    // Numero da ordem no SysFeed, lote e validade do produto acabado (campos de usuario da OWOR).
+    // Lote e validade sao digitados no detalhe (autosave); validade vem como data do Service Layer.
     U_sysfeed_numero : string
     U_lote_producao : string
+    U_validade_producao : string
     ProductionOrderLines : Array<OrdemProducaoLinha> = []
     // So no detalhe.
     Produto : ProdutoDaOrdem
@@ -106,8 +129,21 @@ export class OrdemProducao {
         return this.StartDate || this.PostingDate
     }
 
+    // Validade impressa: a digitada na ordem; sem ela (ou se nao for uma data de verdade), a calculada
+    // pelo cadastro do produto.
     get validade() : string {
+        const gravada = dataDoServiceLayer(this.U_validade_producao)
+        return gravada ? dataBr(gravada) : this.validadeCalculada
+    }
+
+    // Fabricacao + dias de validade do cadastro (U_ValidadeProduto do item).
+    get validadeCalculada() : string {
         return somaDiasBr(this.dataFabricacao, this.Produto?.ValidadeDias)
+    }
+
+    // Copia com lote e validade trocados (o que esta digitado na tela), para o PDF nao esperar o autosave.
+    comLoteValidade(lote : string, validade : string) : OrdemProducao {
+        return OrdemProducao.from({ ...this, U_lote_producao: lote || null, U_validade_producao: validade || null })
     }
 
     // Ordem de embalagem: produto ensacado (PAC). A quantidade planejada dela ja e em sacos.
