@@ -8,30 +8,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      # Secrets: every severity, fails the job on any finding (trivy redacts matches in its output).
+      # Secrets: no severity filter (every severity fails the job). The template prints only
+      # file:line, rule and severity, never the matched code or its neighbouring lines, and
+      # nothing from this scan is uploaded.
       - name: Secret scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
-          skip-dirs: .cache/trivy
           scanners: secret
           exit-code: '1'
+          format: template
+          template: '{{- range . }}{{- $t := .Target }}{{- range .Secrets }}{{ $t }}:{{ .StartLine }} rule={{ .RuleID }} severity={{ .Severity }}{{ "\n" }}{{- end }}{{- end }}'
+          cache-dir: ${{ runner.temp }}/trivy
       # Dependencies (package-lock.json): HIGH/CRITICAL with a published fix fail the job.
-      # The trivy DB is cached by the action itself (input `cache`, default true).
+      # The trivy DB is cached by the action itself (input `cache`, default true), kept outside
+      # the workspace so no repository path has to be excluded from the scans.
       - name: Dependency scan
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
-          skip-dirs: .cache/trivy
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
           format: json
           output: trivy-vuln-report.json
+          cache-dir: ${{ runner.temp }}/trivy
       - name: Dependency scan summary
         if: ${{ !cancelled() && hashFiles('trivy-vuln-report.json') != '' }}
         run: |
