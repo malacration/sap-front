@@ -4,6 +4,50 @@ on:
 permissions:
   contents: read
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Secrets: every severity, fails the job on any finding (trivy redacts matches in its output).
+      - name: Secret scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          skip-dirs: .cache/trivy
+          scanners: secret
+          exit-code: '1'
+      # Dependencies (package-lock.json): HIGH/CRITICAL with a published fix fail the job.
+      # The trivy DB is cached by the action itself (input `cache`, default true).
+      - name: Dependency scan
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          skip-dirs: .cache/trivy
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: json
+          output: trivy-vuln-report.json
+      - name: Dependency scan summary
+        if: ${{ !cancelled() && hashFiles('trivy-vuln-report.json') != '' }}
+        run: |
+          {
+            echo '### Trivy dependency scan (HIGH/CRITICAL, fixable)'
+            echo
+            echo '| Package | Installed | Severity | ID | Fixed in |'
+            echo '| --- | --- | --- | --- | --- |'
+            jq -r '.Results[]?.Vulnerabilities[]? | "| \(.PkgName) | \(.InstalledVersion) | \(.Severity) | \(.VulnerabilityID) | \(.FixedVersion) |"' trivy-vuln-report.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload dependency scan report
+        if: ${{ !cancelled() && hashFiles('trivy-vuln-report.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-vuln-report
+          path: trivy-vuln-report.json
   check:
     runs-on: ubuntu-latest
     steps:
