@@ -235,7 +235,7 @@
               @if (selected?.U_Status == 'Aberto') {
                 <button type="button" class="btn btn-sm btn-outline-success ml-2" (click)="importarNotasSap()" [disabled]="loading || sincronizandoNotas"
                   title="Vincula a esta ordem as notas dos pedidos que já foram emitidas direto no SAP">
-                  <i class="fas" [ngClass]="sincronizandoNotas ? 'fa-spinner fa-spin' : 'fa-file-import'"></i> Importar notas emitidas no SAP
+                  <i class="fas" [ngClass]="sincronizandoNotas ? 'fa-spinner fa-spin' : 'fa-file-import'"></i> Importar notas e entregas do SAP
                 </button>
               }
               @if (botoes.danfes) {

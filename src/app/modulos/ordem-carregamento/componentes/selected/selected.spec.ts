@@ -110,6 +110,22 @@ describe('OrdemCarregamentoSelectedComponent - importar notas do SAP', () => {
     expect(c.selected!.U_custoFrete).toBe(10);
   });
 
+  it('resumo mostra entregas de venda futura vinculadas e as nao vinculadas', async () => {
+    const { c, alert } = novo({ ...base, entregasVinculadas: [7, 8], entregasConflito: [9, 10] });
+    c.importarNotasSap();
+    await Promise.resolve();
+    const msg = alert.info.calls.mostRecent().args[0];
+    expect(msg).toContain('Entregas de venda futura vinculadas: 2');
+    expect(msg).toContain('Entregas não vinculadas (quantidade maior que a retirada): 9, 10');
+  });
+
+  it('resumo omite as linhas de entrega quando os campos faltam ou vem vazios', async () => {
+    const { c, alert } = novo({ ...base, entregasConflito: [] });
+    c.importarNotasSap();
+    await Promise.resolve();
+    expect(alert.info.calls.mostRecent().args[0]).not.toContain('Entregas');
+  });
+
   it('tudo faturado fecha a ordem, confere o status no backend e recarrega as notas', async () => {
     const { c, loadNotas, service } = novo({ ...base, todosFaturados: true });
     c.importarNotasSap();

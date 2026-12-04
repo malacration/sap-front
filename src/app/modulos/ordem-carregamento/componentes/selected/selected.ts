@@ -307,7 +307,7 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
   importarNotasSap(): void {
     if (!this.selected?.DocEntry || this.sincronizandoNotas) return;
     const ordem = this.selected;
-    this.alertService.confirm('Importar para esta ordem as notas já emitidas no SAP?').then(r => {
+    this.alertService.confirm('Importar para esta ordem as notas e entregas já emitidas no SAP?').then(r => {
       if (!r.isConfirmed) return;
       this.sincronizandoNotas = true;
       this.ordemCarregamentoService.sincronizarNotas(ordem.DocEntry).subscribe({
@@ -339,6 +339,8 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
       `${res.vinculadas.length} nota(s) vinculada(s)` + (res.jaVinculadas.length ? `, ${res.jaVinculadas.length} já vinculada(s)` : '') + '.',
       res.conflitos.length ? `${res.conflitos.length} nota(s) já pertence(m) a outra ordem de carregamento: ${res.conflitos.join(', ')}.` : '',
       res.pedidosSemNota.length ? `${res.pedidosSemNota.length} pedido(s) ainda sem nota: ${res.pedidosSemNota.join(', ')}.` : '',
+      res.entregasVinculadas?.length ? `Entregas de venda futura vinculadas: ${res.entregasVinculadas.length}.` : '',
+      res.entregasConflito?.length ? `Entregas não vinculadas (quantidade maior que a retirada): ${res.entregasConflito.join(', ')}.` : '',
       this.faturasReservaPendentes > 0 ? `Retiradas de fatura de reserva pendentes: ${this.faturasReservaPendentes}.` : '',
       res.todosFaturados ? 'Todos os pedidos foram faturados.' : '',
     ].filter(Boolean);

@@ -23,6 +23,9 @@ export interface ResultadoSincronizacaoNotas {
   pedidosSemNota: number[];
   // retiradas de fatura de reserva ainda pendentes (mantem todosFaturados=false)
   faturasReservaPendentes?: number;
+  // entregas de venda futura feitas direto no SAP: vinculadas agora / nao vinculadas (passam da quantidade da retirada)
+  entregasVinculadas?: number[];
+  entregasConflito?: number[];
   todosFaturados: boolean;
 }
 
