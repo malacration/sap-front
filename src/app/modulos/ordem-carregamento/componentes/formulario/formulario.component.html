@@ -28,6 +28,15 @@
           placeholder="Digite o nome da ordem"
           >
       </div>
+      <div class="form-group">
+        <label for="custoFrete">
+          Custo do frete
+          <i class="fas fa-info-circle text-muted ml-1" title="Valor pago às transportadoras terceiras. Não é o frete faturado ao cliente."></i>
+        </label>
+        <input type="number" min="0" step="0.01" class="form-control" id="custoFrete"
+          [(ngModel)]="ordemCarregamento.U_custoFrete" placeholder="R$ 0,00 (opcional)">
+        <small class="text-muted">Valor pago às transportadoras terceiras, diferente do frete faturado ao cliente.</small>
+      </div>
       <card
         [title]="'Filtros'"
         [cardClass]="'card-primary card-outline'" [collapsible]="true">
@@ -51,13 +60,16 @@
           </div>
           <div class="col-sm-2">
             <div class="form-group">
-              <app-localidade-search #localidadeSearch (selected)="selectLocalidade($event)"></app-localidade-search>
-              @if (localidade) {
-                <small class="text-muted">
-                  {{ localidade.Name }}
-                  <a href="javascript:void(0)" class="ml-1" (click)="limparLocalidade(localidadeSearch)" title="Buscar todas as localidades">
-                    <i class="fas fa-times"></i> limpar
-                  </a>
+              <app-localidade-search #localidadeSearch (selected)="selectLocalidade($event, localidadeSearch)"></app-localidade-search>
+              @if (localidades.length) {
+                <small class="d-block text-muted">
+                  @for (loc of localidades; track loc.Code) {
+                    <span class="badge badge-info mr-1">
+                      {{ loc.Name }}
+                      <a href="javascript:void(0)" class="text-white ml-1" (click)="removerLocalidade(loc)" [attr.aria-label]="'Remover ' + loc.Name"><i class="fas fa-times"></i></a>
+                    </span>
+                  }
+                  <a href="javascript:void(0)" (click)="limparLocalidades(localidadeSearch)" title="Buscar todas as localidades">limpar</a>
                 </small>
               }
             </div>

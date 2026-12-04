@@ -9,7 +9,6 @@ import { OrdemCarregamento } from '../../models/ordem-carregamento';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { OrderSalesService } from '../../../sap-shared/_services/documents/order-sales.service';
 import { OrdemCarregamentoService } from '../../service/ordem-carregamento.service';
-import { LocalidadeService } from '../../../sap-shared/_services/localidade.service';
 import { OrdemCarregamentoDto } from '../../models/ordem-carregamento-dto';
 import { chaveSelecao, isFaturaReserva } from '../../models/fatura-reserva';
 import { SalesPerson } from '../../../../sap/model/sales-person/sales-person';
@@ -28,7 +27,8 @@ export class FormularioComponent implements OnInit, OnChanges {
   dtFinal: string | null = null;
   
   selectedBranch: Branch | null = null;
-  localidade: Localidade | null = null;
+  localidades: Localidade[] = [];
+  readonly maxLocalidades = 10;
   showStock: boolean = false;
   // '' = todos, 'pedido' ou 'nf-venda-futura' (parametro tipo de /carregamento/search)
   tipoDocumento: string = '';
@@ -39,7 +39,7 @@ export class FormularioComponent implements OnInit, OnChanges {
   temMaisPedidos = false;
   carregandoMais = false;
   // Filtros da busca em tela (Carregar Mais usa estes, nao os campos atuais) e numero da busca.
-  private filtrosBusca: { dataInicial: string; dataFinal: string; filial: string; localidade?: string; vendedor: any; cidade: string; tipo: string; frete: string };
+  private filtrosBusca: { dataInicial: string; dataFinal: string; filial: string; localidades: string[]; vendedor: any; cidade: string; tipo: string; frete: string };
   private buscaAtual = 0;
   paginaFaturas = 0;
   temMaisFaturas = false;
@@ -62,7 +62,6 @@ export class FormularioComponent implements OnInit, OnChanges {
   back = new EventEmitter<void>();
 
   constructor(
-    private localidadeService: LocalidadeService,
     private alertService: AlertService,
     private router: Router,
     private route: ActivatedRoute,
@@ -121,22 +120,24 @@ export class FormularioComponent implements OnInit, OnChanges {
     this.updateOrderName();
   }
 
-  limparLocalidade(busca: { clear(): void }): void {
+  limparLocalidades(busca: { clear(): void }): void {
     busca.clear();
-    this.localidade = null;
+    this.localidades = [];
   }
 
-  selectLocalidade(localidade: Localidade): void {
-    this.localidade = localidade;
-    this.localidadeService.get(localidade.Code).subscribe({
-      next: (loc: Localidade) => {
-        this.localidade = loc;
-        this.updateOrderName();
-      },
-      error: () => {
-        this.alertService.error('Erro ao carregar localidade.');
-      }
-    });
+  removerLocalidade(localidade: Localidade): void {
+    this.localidades = this.localidades.filter(l => l.Code !== localidade.Code);
+  }
+
+  // Cada escolha entra na lista e a busca volta vazia para a proxima (o backend aceita ate 10).
+  selectLocalidade(localidade: Localidade, busca: { clear(): void }): void {
+    busca.clear();
+    if (!localidade || this.localidades.some(l => l.Code === localidade.Code)) return;
+    if (this.localidades.length >= this.maxLocalidades) {
+      this.alertService.error(`Selecione no máximo ${this.maxLocalidades} localidades.`);
+      return;
+    }
+    this.localidades = [...this.localidades, localidade];
   }
 
 updateOrderName(): void {
@@ -180,7 +181,7 @@ updateOrderName(): void {
 
     this.filtrosBusca = {
       dataInicial: this.dtInicial || '', dataFinal: this.dtFinal || '', filial: this.selectedBranch.Bplid,
-      localidade: this.localidade?.Code, vendedor: this.vendedor, cidade: this.cidade, tipo: this.tipoDocumento, frete: this.frete,
+      localidades: this.localidades.map(l => l.Code), vendedor: this.vendedor, cidade: this.cidade, tipo: this.tipoDocumento, frete: this.frete,
     };
     const busca = ++this.buscaAtual;
     this.isLoadingOrders = true;
@@ -244,7 +245,7 @@ updateOrderName(): void {
     if (f.tipo === 'nf-venda-futura') {
       return of({ content: [], temMais: false });
     }
-    return this.ordemCarregamentoService.searchPedidos(f.dataInicial, f.dataFinal, f.filial, f.localidade, f.vendedor, f.cidade, f.frete, pagina);
+    return this.ordemCarregamentoService.searchPedidos(f.dataInicial, f.dataFinal, f.filial, f.localidades, f.vendedor, f.cidade, f.frete, pagina);
   }
 
   private buscarFaturas(pagina: number): Observable<{ content: PedidoVenda[]; temMais: boolean }> {
@@ -252,7 +253,7 @@ updateOrderName(): void {
     if (f.tipo === 'pedido') {
       return of({ content: [], temMais: false });
     }
-    return this.ordemCarregamentoService.searchFaturas(f.dataInicial, f.dataFinal, f.filial, f.localidade, f.vendedor, f.cidade, pagina);
+    return this.ordemCarregamentoService.searchFaturas(f.dataInicial, f.dataFinal, f.filial, f.localidades, f.vendedor, f.cidade, pagina);
   }
 
   private naoSelecionados(documentos: PedidoVenda[]): PedidoVenda[] {
@@ -293,6 +294,8 @@ updateOrderName(): void {
       this.loading = true;
 
       const isCreation = !this.ordemCarregamento.DocEntry; 
+      // campo limpo vai como null explicito: o backend entende como apagar o custo
+      this.ordemCarregamento.U_custoFrete = this.ordemCarregamento.U_custoFrete ?? null;
 
       const pedidos = this.selectedOrders.filter(p => !isFaturaReserva(p));
       const toRemove = this.initialSelectedOrders

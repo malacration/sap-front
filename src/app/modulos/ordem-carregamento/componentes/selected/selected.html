@@ -58,6 +58,17 @@
           </button>
         }
 
+        @if (podeGerarEntregasPendentes) {
+          <button
+            (click)="gerarEntregasPendentes()"
+            type="button"
+            class="btn btn-warning mr-3"
+            [disabled]="loading || !selected?.pedidosVendaCarregados"
+            title="Gera as entregas das retiradas de fatura de reserva que ainda faltam">
+            <i class="fas fa-truck-loading"></i> Gerar entregas pendentes
+          </button>
+        }
+
         @if (ordemAberta) {
           <button
             (click)="cancelarOrdem()"
@@ -124,6 +135,14 @@
         <div class="col-6 col-md-2">
           <small class="text-muted d-block">Frete total</small>
           <b>{{ totalFrete | currency:'BRL' }}</b>
+        </div>
+        <div class="col-6 col-md-2">
+          <small class="text-muted d-block" title="Valor pago às transportadoras terceiras; não é o frete faturado ao cliente.">Custo do frete <i class="fas fa-info-circle"></i></small>
+          @if (selected?.U_custoFrete != null) {
+            <b>{{ selected.U_custoFrete | currency:'BRL' }}</b>
+          } @else {
+            <span class="text-muted">—</span>
+          }
         </div>
       </div>
 
@@ -213,6 +232,12 @@
                 title="Recarrega as notas, o status da NF-e e o histórico">
                 <i class="fas fa-sync-alt" [class.fa-spin]="loading"></i> Atualizar
               </button>
+              @if (selected?.U_Status == 'Aberto') {
+                <button type="button" class="btn btn-sm btn-outline-success ml-2" (click)="importarNotasSap()" [disabled]="loading || sincronizandoNotas"
+                  title="Vincula a esta ordem as notas dos pedidos que já foram emitidas direto no SAP">
+                  <i class="fas" [ngClass]="sincronizandoNotas ? 'fa-spinner fa-spin' : 'fa-file-import'"></i> Importar notas emitidas no SAP
+                </button>
+              }
               @if (botoes.danfes) {
                 <button type="button" class="btn btn-sm btn-outline-primary ml-2" (click)="baixarDanfes()" [disabled]="baixandoDanfes">
                   <i class="fas" [ngClass]="baixandoDanfes ? 'fa-spinner fa-spin' : 'fa-file-pdf'"></i> Baixar DANFEs (zip)
