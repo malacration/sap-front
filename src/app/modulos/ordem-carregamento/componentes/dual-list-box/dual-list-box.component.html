@@ -24,7 +24,7 @@
               @for (item of group.items; track trackByItem($index, item)) {
                 <li class="list-item no-click">
                   <div class="item-details">
-                    {{ item.ItemCode }} - {{ item.Dscription }} - {{ isFaturaReserva(item) ? 'Saldo' : 'Qtd' }}: {{ item.Quantity | number }} - Peso: {{ item.Weight1 | number:'1.2-2' }} KG <b class="text-success">- Frete: {{ item.DistribSum | currency:'BRL' }}</b>
+                    {{ item.ItemCode }} - {{ item.Dscription }} - {{ isFaturaReserva(item) ? 'Saldo' : 'Qtd' }}: {{ item.Quantity | number }} - Peso: {{ item.Weight1 | number:'1.2-2' }} KG <b class="text-success">- Frete: {{ item.DistribSum | currency:'BRL' }}</b>@if (item.UsageName) { - Utilização: {{ item.UsageName }} }
                   </div>
                   @if (showStock) {
                     <div class="stock-info">
@@ -129,7 +129,7 @@
                           de {{ (item.SaldoFatura ?? item.Quantity) | number }}
                         </label>
                       }
-                      - Peso: {{ item.Weight1 | number:'1.2-2' }} KG <b class="text-success">- Frete: {{ item.DistribSum | currency:'BRL' }}</b>
+                      - Peso: {{ item.Weight1 | number:'1.2-2' }} KG <b class="text-success">- Frete: {{ item.DistribSum | currency:'BRL' }}</b>@if (item.UsageName) { - Utilização: {{ item.UsageName }} }
                     </div>
                   </li>
                 }
