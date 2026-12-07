@@ -34,7 +34,7 @@ jobs:
         if unzip -l ../build.zip | grep -qE ' config$'; then echo "build.zip não pode levar o config"; exit 1; fi
 
     - name: Attach asset na release existente
-      uses: softprops/action-gh-release@v3.0.3
+      uses: softprops/action-gh-release@v3.0.5
       with:
         tag_name: ${{ github.event.release.tag_name }}
         files: build.zip
