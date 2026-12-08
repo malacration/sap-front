@@ -36,7 +36,7 @@ interface Selecionado {
 })
 export class LancamentoRetornoComponent implements OnInit {
 
-  de = this.iso(-30)
+  de = this.iso(-7)
   ate = this.iso(0)
   retornos: RetornoDescontado[] = []
   carregandoLista = false
