@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { AlertService } from '../../../shared/service/alert.service';
 import {
   RetornoAutomatico, LancamentoRetornoService, RetornoHistorico, PreviaLancamentoRetorno, RetornoDescontado
@@ -31,6 +31,7 @@ interface Selecionado {
 @Component({
   selector: 'app-lancamento-retorno',
   templateUrl: './lancamento-retorno.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class LancamentoRetornoComponent implements OnInit {
