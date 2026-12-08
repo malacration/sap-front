@@ -262,6 +262,7 @@ describe('OrdemCarregamentoSelectedComponent - carga das notas', () => {
       statusNotas: () => of([]),
       getNotasByCarregamentos: () => of([{ DocEntry: 5, DocumentLines: [] }]),
       historico: () => of([]),
+      getLinhasAGerar: () => of([]),
       atualizarStatus: jasmine.createSpy('atualizarStatus'),
     };
     const c = new OrdemCarregamentoSelectedComponent({} as any, service as any, null as any, null as any,
@@ -310,6 +311,217 @@ describe('OrdemCarregamentoSelectedComponent - cancelar ordem', () => {
     expect(alert.info).not.toHaveBeenCalled();
     expect(service.get).toHaveBeenCalled();
     expect(c.selected!.U_Status).toBe('Fechado');
+    expect(c.loading).toBeFalse();
+  });
+});
+
+describe('OrdemCarregamentoSelectedComponent - gerar NF apos importar (pedido misto)', () => {
+  function novo(linhas: any, reservas: any[] = []) {
+    const service = {
+      statusNotas: () => of([]),
+      getNotasByCarregamentos: () => of([{ DocEntry: 5, DocumentLines: [] }]),
+      historico: () => of([]),
+      getEntregasPendentes: jasmine.createSpy('getEntregasPendentes').and.returnValue(of(reservas)),
+      getLinhasAGerar: jasmine.createSpy('getLinhasAGerar').and.returnValue(linhas instanceof Error ? throwError(() => linhas) : of(linhas)),
+    };
+    const c = new OrdemCarregamentoSelectedComponent({ error: jasmine.createSpy('error') } as any, service as any, null as any, null as any,
+      null as any, null as any, null as any, null as any, null as any, null as any);
+    c.selected = { DocEntry: 1, U_Status: 'Aberto', pedidosVenda: [{ DocEntry: 10, ItemCode: 'A', Quantity: 9 }, { DocEntry: 11, ItemCode: 'B', Quantity: 5 }] } as any;
+    spyOn(c as any, 'validateNotaFiscalLogistics').and.returnValue(true);
+    (c as any).loadNotas();
+    return { c, service };
+  }
+
+  it('com notas e linhas a gerar mostra a acao e limita a selecao de lotes a essas linhas', () => {
+    const { c, service } = novo([{ DocEntry: 11, LineNum: 3, DocNum: 111, ItemCode: 'B', Quantity: 2, WarehouseCode: '05', CardCode: 'C9', CardName: 'Cliente B' }]);
+    expect(service.getLinhasAGerar).toHaveBeenCalledWith(1);
+    expect(c.ordemAberta).toBeFalse();
+    expect(c.podeGerarNota).toBeTrue();
+    c.iniciarGeracaoNota();
+    expect(c.showLoteModalPedido).toBeTrue();
+    expect(c.pedidosXAuxiliares.length).toBe(1);
+    expect(c.pedidosXAuxiliares[0].docEntry).toBe(11);
+    expect(c.pedidosXAuxiliares[0].itens.map(i => [i.itemCode, i.quantidade])).toEqual([['B', 2]]);
+    expect(c.pedidosXAuxiliares[0].itens[0].deposito).toBe('05');
+    expect(c.pedidosXAuxiliares[0].cardName).toBe('Cliente B');
+  });
+
+  it('com notas e nada a gerar mantem a acao escondida', () => {
+    const { c } = novo([]);
+    expect(c.podeGerarNota).toBeFalse();
+  });
+
+  it('recusa (400) nao mostra a acao; a mensagem do backend vem do interceptor', () => {
+    const { c } = novo(new Error('400'));
+    expect(c.linhasAGerar).toEqual([]);
+    expect(c.podeGerarNota).toBeFalse();
+  });
+
+  it('ordem sem notas continua pela regra de antes, sem consultar o backend', () => {
+    const { c, service } = novo([]);
+    c.notas = [];
+    expect(c.podeGerarNota).toBeTrue();
+    service.getLinhasAGerar.calls.reset();
+    c.iniciarGeracaoNota();
+    expect(c.pedidosXAuxiliares.length).toBe(2);
+    expect(service.getLinhasAGerar).not.toHaveBeenCalled();
+  });
+
+  const reserva = { DocEntry: 77, DocNum: 700, BaseType: 13, BaseLine: 2, ItemCode: 'X', WarehouseCode: '01', Quantity: 4, CardCode: 'C1', CardName: 'Cliente' };
+
+  it('caso misto: uma geracao coleta lotes das linhas a faturar e das retiradas de reserva', () => {
+    const { c } = novo([{ DocEntry: 11, LineNum: 3, DocNum: 111, ItemCode: 'B', Quantity: 2, WarehouseCode: '05' }], [reserva]);
+    c.faturasReservaPendentes = 1;
+    expect(c.podeGerarNota).toBeTrue();
+    expect(c.podeGerarEntregasPendentes).toBeFalse(); // acao so de reserva some enquanto ha linhas a faturar
+    c.iniciarGeracaoNota();
+    expect(c.pedidosXAuxiliares.map(p => [p.docEntry, p.baseType])).toEqual([[11, undefined], [77, 13]]);
+    expect(c.showLoteModalPedido).toBeTrue();
+  });
+
+  it('so reserva pendente (sem linhas a faturar): acao separada continua', () => {
+    const { c } = novo([], [reserva]);
+    c.faturasReservaPendentes = 1;
+    expect(c.podeGerarEntregasPendentes).toBeTrue();
+  });
+
+  it('duas linhas do mesmo item mantem BaseLine distinto no payload dos lotes', () => {
+    const { c } = novo([
+      { DocEntry: 11, LineNum: 3, DocNum: 111, ItemCode: 'B', Quantity: 2, WarehouseCode: '05' },
+      { DocEntry: 11, LineNum: 4, DocNum: 111, ItemCode: 'B', Quantity: 1, WarehouseCode: '05' }]);
+    c.iniciarGeracaoNota();
+    c.pedidosXAuxiliares[0].itens.forEach(i => i.lotesSelecionados = [{ DistNumber: 'L', Quantity: 1 } as any]);
+    const save = jasmine.createSpy('save').and.returnValue(of({}));
+    (c as any).ordemCarregamentoService.saveSelectedLotes = save;
+    (c as any).ordemCarregamentoService.get = () => of({ U_Status: 'Aberto' });
+    (c as any).alertService.confirm = () => Promise.resolve({ isConfirmed: true });
+    spyOn(c as any, 'loadNotas');
+    c.onLotesPedidoConfirmados(c.pedidosXAuxiliares);
+    expect(save.calls.mostRecent().args[1].map((x: any) => x.BaseLine)).toEqual([3, 4]);
+  });
+
+  it('primeira geracao (sem notas): duas linhas do mesmo item enviam BaseLine distinto', () => {
+    const { c } = novo([]);
+    c.notas = [];
+    c.selected!.pedidosVenda = [
+      { DocEntry: 10, DocNum: 100, ItemCode: 'A', Quantity: 3, BaseLine: 0, DflWhs: '01' },
+      { DocEntry: 10, DocNum: 100, ItemCode: 'A', Quantity: 2, BaseLine: 1, DflWhs: '01' }] as any;
+    c.iniciarGeracaoNota();
+    c.pedidosXAuxiliares[0].itens.forEach(i => i.lotesSelecionados = [{ DistNumber: 'L', Quantity: 1 } as any]);
+    const save = jasmine.createSpy('save').and.returnValue(of({}));
+    (c as any).ordemCarregamentoService.saveSelectedLotes = save;
+    (c as any).ordemCarregamentoService.get = () => of({ U_Status: 'Aberto' });
+    (c as any).alertService.confirm = () => Promise.resolve({ isConfirmed: true });
+    spyOn(c as any, 'loadNotas');
+    c.onLotesPedidoConfirmados(c.pedidosXAuxiliares);
+    expect(save.calls.mostRecent().args[1].map((x: any) => x.BaseLine)).toEqual([0, 1]);
+  });
+});
+
+describe('OrdemCarregamentoSelectedComponent - custo do frete na logistica', () => {
+  function novo(salvar: any = of({})) {
+    const alert = { error: jasmine.createSpy('error'), confirm: jasmine.createSpy('confirm') };
+    const service = {
+      atualizarLogistica: jasmine.createSpy('atualizarLogistica').and.returnValue(salvar),
+      getHistorico: () => of([]),
+    };
+    const c = new OrdemCarregamentoSelectedComponent(alert as any, service as any, null as any, null as any,
+      null as any, null as any, null as any, null as any, null as any, null as any);
+    c.selected = { DocEntry: 1, U_Status: 'Aberto' } as any;
+    spyOn(c as any, 'loadHistorico');
+    return { c, alert, service };
+  }
+
+  it('envia U_custoFrete e atualiza a ordem selecionada', () => {
+    const { c, service } = novo();
+    c.placa = 'ABC-1234'; c.nomeMotorista = 'Joao'; c.custoFrete = 150.5;
+    c.salvarLogistica();
+    expect(service.atualizarLogistica.calls.mostRecent().args[1].U_custoFrete).toBe(150.5);
+    expect(c.selected!.U_custoFrete).toBe(150.5);
+  });
+
+  it('salva so o custo, sem placa e motorista', () => {
+    const { c, service, alert } = novo();
+    c.custoFrete = 80;
+    c.salvarLogistica();
+    expect(alert.error).not.toHaveBeenCalled();
+    expect(service.atualizarLogistica).toHaveBeenCalled();
+  });
+
+  it('campo limpo vai como null', () => {
+    const { c, service } = novo();
+    c.custoFrete = null;
+    c.salvarLogistica();
+    expect(service.atualizarLogistica.calls.mostRecent().args[1].U_custoFrete).toBeNull();
+  });
+
+  it('rejeita custo negativo', () => {
+    const { c, service, alert } = novo();
+    c.custoFrete = -1;
+    c.salvarLogistica();
+    expect(alert.error).toHaveBeenCalled();
+    expect(service.atualizarLogistica).not.toHaveBeenCalled();
+  });
+
+  it('dados do veiculo parciais ainda exigem placa e motorista', () => {
+    const { c, service, alert } = novo();
+    c.placa = 'ABC-1234'; c.custoFrete = 10;
+    c.salvarLogistica();
+    expect(alert.error).toHaveBeenCalled();
+    expect(service.atualizarLogistica).not.toHaveBeenCalled();
+  });
+
+  it('capacidade preenchida exige placa e motorista, mesmo com custo', () => {
+    const { c, service, alert } = novo();
+    c.capacidade = 0; c.custoFrete = 10;
+    c.salvarLogistica();
+    expect(alert.error).toHaveBeenCalled();
+    expect(service.atualizarLogistica).not.toHaveBeenCalled();
+  });
+
+  it('capacidade 0 segue como "0" no payload e na hidratacao', () => {
+    const { c, service } = novo();
+    c.placa = 'ABC-1234'; c.nomeMotorista = 'Joao'; c.capacidade = 0;
+    c.salvarLogistica();
+    expect(service.atualizarLogistica.calls.mostRecent().args[1].U_capacidadeCaminhao).toBe('0');
+    c.selected = { DocEntry: 1, U_Status: 'Aberto', U_capacidadeCaminhao: 0, pedidosVendaCarregados: true, pedidosVenda: [{}] } as any;
+    c.capacidade = null;
+    spyOn(c as any, 'syncPedidosState');
+    (c as any).hydrateFromSelected();
+    expect(c.capacidade).toBe(0);
+  });
+
+  [{ mensagem: 'Custo invalido' }, { error: 'falha' }].forEach(corpo => {
+    it('erro do backend ' + JSON.stringify(corpo) + ': destrava e nao duplica o alerta do interceptor', () => {
+      const { c, alert } = novo(throwError(() => ({ status: 400, error: corpo })));
+      c.custoFrete = 5;
+      c.salvarLogistica();
+      expect(alert.error).not.toHaveBeenCalled();
+      expect(c.loading).toBeFalse();
+    });
+  });
+
+  it('selected recebe o custo enviado, nao o que o usuario digitou durante a requisicao', () => {
+    const resposta = new Subject<any>();
+    const { c } = novo(resposta);
+    c.placa = 'ABC-1234'; c.nomeMotorista = 'Joao'; c.custoFrete = 100;
+    c.salvarLogistica();
+    c.custoFrete = 999;
+    resposta.next({});
+    resposta.complete();
+    expect(c.selected!.U_custoFrete).toBe(100);
+  });
+
+  it('resposta que chega depois de trocar de ordem nao altera a outra ordem', () => {
+    const resposta = new Subject<any>();
+    const { c } = novo(resposta);
+    c.placa = 'ABC-1234'; c.nomeMotorista = 'Joao'; c.custoFrete = 100;
+    c.salvarLogistica();
+    c.selected = { DocEntry: 2, U_Status: 'Aberto', U_placa: 'XYZ-0000' } as any;
+    resposta.next({});
+    resposta.complete();
+    expect(c.selected!.U_placa).toBe('XYZ-0000');
+    expect(c.selected!.U_custoFrete).toBeUndefined();
     expect(c.loading).toBeFalse();
   });
 });

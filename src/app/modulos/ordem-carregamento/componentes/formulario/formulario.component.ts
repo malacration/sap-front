@@ -294,8 +294,6 @@ updateOrderName(): void {
       this.loading = true;
 
       const isCreation = !this.ordemCarregamento.DocEntry; 
-      // campo limpo vai como null explicito: o backend entende como apagar o custo
-      this.ordemCarregamento.U_custoFrete = this.ordemCarregamento.U_custoFrete ?? null;
 
       const pedidos = this.selectedOrders.filter(p => !isFaturaReserva(p));
       const toRemove = this.initialSelectedOrders
@@ -308,8 +306,9 @@ updateOrderName(): void {
         .filter(p => isFaturaReserva(p) && Number(p.Quantity) > 0)
         .map(p => ({ docEntry: Number(p.DocEntry), lineNum: Number(p.BaseLine), quantidade: Number(p.Quantity) }));
 
+      // O custo do frete e editado na aba Logistica; campo ausente = backend nao mexe (evita gravar valor velho).
       const dto = new OrdemCarregamentoDto(
-        this.ordemCarregamento,
+        { ...this.ordemCarregamento, U_custoFrete: undefined } as OrdemCarregamento,
         pedidos.map(pedido => pedido.DocEntry),
         toRemove,
         faturasReserva

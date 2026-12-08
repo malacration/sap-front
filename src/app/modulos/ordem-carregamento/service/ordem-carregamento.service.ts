@@ -112,6 +112,11 @@ export class OrdemCarregamentoService {
     return this.http.get<any[]>(`${this.url}/${id}/entregas-pendentes`);
   }
 
+  // Linhas que ainda faltam faturar numa ordem que ja tem notas; 400 {mensagem} quando a geracao esta recusada.
+  getLinhasAGerar(id: number): Observable<{ DocEntry: number; LineNum: number; DocNum: number; ItemCode: string; Quantity: number }[]> {
+    return this.http.get<any[]>(`${this.url}/${id}/linhas-a-gerar`);
+  }
+
   // Quantidade em ordens Abertas de todos os itens: { ItemCode: quantidade }.
   getEstoqueEmCarregamentoItens(): Observable<{ [itemCode: string]: number }> {
     return this.http.get<{ [itemCode: string]: number }>(`${this.url}/estoque-em-carregamento-itens`);
@@ -146,7 +151,7 @@ export class OrdemCarregamentoService {
     return ordemCarregamento;
   }
 
-  atualizarLogistica(docEntry: number, dados: { U_placa: string, U_motorista: string, U_capacidadeCaminhao?: string | number | null, U_transportadora?: string | null}): Observable<any>{
+  atualizarLogistica(docEntry: number, dados: { U_placa: string, U_motorista: string, U_capacidadeCaminhao?: string | number | null, U_transportadora?: string | null, U_custoFrete?: number | null}): Observable<any>{
     return this.http.post(`${this.url}/${docEntry}/logistica`, dados);
   }
 

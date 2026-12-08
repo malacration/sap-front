@@ -28,15 +28,6 @@
           placeholder="Digite o nome da ordem"
           >
       </div>
-      <div class="form-group">
-        <label for="custoFrete">
-          Custo do frete
-          <i class="fas fa-info-circle text-muted ml-1" title="Valor pago às transportadoras terceiras. Não é o frete faturado ao cliente."></i>
-        </label>
-        <input type="number" min="0" step="0.01" class="form-control" id="custoFrete"
-          [(ngModel)]="ordemCarregamento.U_custoFrete" placeholder="R$ 0,00 (opcional)">
-        <small class="text-muted">Valor pago às transportadoras terceiras, diferente do frete faturado ao cliente.</small>
-      </div>
       <card
         [title]="'Filtros'"
         [cardClass]="'card-primary card-outline'" [collapsible]="true">

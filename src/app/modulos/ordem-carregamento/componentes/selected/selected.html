@@ -42,7 +42,7 @@
           </div>
         </div>
 
-        @if (ordemAberta) {
+        @if (podeGerarNota) {
           <button
             (click)="iniciarGeracaoNota()"
             type="button"
@@ -215,6 +215,14 @@
                   <label for="capacidadeLogistica">Capacidade do caminhão (kg) <small class="text-muted">opcional</small></label>
                   <input id="capacidadeLogistica" type="number" min="0" class="form-control" [(ngModel)]="capacidade"
                     [disabled]="!ordemAberta" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="custoFreteLogistica">Custo do frete <small class="text-muted">opcional</small></label>
+                  <input id="custoFreteLogistica" type="number" min="0" step="0.01" class="form-control"
+                    [(ngModel)]="custoFrete" [disabled]="!ordemAberta" placeholder="R$ 0,00" />
+                  <small class="text-muted">Valor pago às transportadoras terceiras, diferente do frete faturado ao cliente.</small>
                 </div>
               </div>
               <div class="col-12 text-right">
