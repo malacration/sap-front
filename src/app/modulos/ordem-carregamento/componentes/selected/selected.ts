@@ -140,6 +140,7 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
       this.historico = [];
       this.faturasReservaPendentes = 0;
       this.linhasAGerar = [];
+      this.sincronizandoNotas = false; // importacao da ordem anterior nao prende o botao da nova
       this.hydrateFromSelected();
       this.loadNotas();
     }
@@ -217,8 +218,9 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
     if (!this.loading) this.loadNotas();
   }
 
-  private loadNotas() {
-    if (!this.selected?.DocEntry) return;
+  // depois: roda quando a carga termina (sucesso, erro ou superada por outra carga).
+  private loadNotas(depois?: () => void) {
+    if (!this.selected?.DocEntry) { depois?.(); return; }
     this.loadHistorico();
 
     this.loading = true;
@@ -231,7 +233,7 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
     const docEntry = this.selected.DocEntry;
     forkJoin([this.ordemCarregamentoService.getNotasByCarregamentos(docEntry), status$]).subscribe({
       next: ([docs, status]) => {
-        if (this.selected?.DocEntry !== docEntry || seq !== this.notasSeq) return;
+        if (this.selected?.DocEntry !== docEntry || seq !== this.notasSeq) { depois?.(); return; }
         const statusPorDoc = new Map(status.map(s => [`${s.DocType}-${s.DocEntry}`, s]));
         this.botoes = botoesNotas(status);
         this.notas = docs;
@@ -261,12 +263,14 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
           })
         );
         this.loading = false;
+        depois?.();
         if (docs.length && this.selected.U_Status === 'Aberto') this.carregarLinhasAGerar(docEntry, seq);
       },
       error: (err) => {
-        if (this.selected?.DocEntry !== docEntry || seq !== this.notasSeq) return;
+        if (this.selected?.DocEntry !== docEntry || seq !== this.notasSeq) { depois?.(); return; }
         console.error('Erro ao carregar notas', err);
         this.loading = false;
+        depois?.();
       }
     });
   }
@@ -328,6 +332,8 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
     this.alertService.confirm('Importar para esta ordem as notas e entregas já emitidas no SAP?').then(r => {
       if (!r.isConfirmed) return;
       this.sincronizandoNotas = true;
+      // sincronizandoNotas segura o overlay ate o fim do fluxo (aposImportarNotas -> loadNotas): outro fluxo que
+      // termine no meio (ex.: boletos) zera `loading` mas nao esconde o overlay.
       this.ordemCarregamentoService.sincronizarNotas(ordem.DocEntry).subscribe({
         next: res => this.recarregarOrdem(ordem, recarregou => this.aposImportarNotas(ordem, res, recarregou)),
         // o interceptor de erro ja mostra a mensagem do backend
@@ -351,7 +357,6 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
   }
 
   private aposImportarNotas(ordem: OrdemCarregamento, res: ResultadoSincronizacaoNotas, recarregou: boolean): void {
-    this.sincronizandoNotas = false;
     this.faturasReservaPendentes = res.faturasReservaPendentes || 0;
     const linhas = [
       `${res.vinculadas.length} nota(s) vinculada(s)` + (res.jaVinculadas.length ? `, ${res.jaVinculadas.length} já vinculada(s)` : '') + '.',
@@ -363,10 +368,11 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
       res.todosFaturados ? 'Todos os pedidos foram faturados.' : '',
     ].filter(Boolean);
     this.alertService.info(linhas.join('\n'));
-    if (this.selected !== ordem) return;
+    if (this.selected !== ordem) { this.sincronizandoNotas = false; return; }
+    const fim = () => { this.sincronizandoNotas = false; };
     // Unico caminho de fechamento do front; sem a ordem recarregada nao decide pelo status em memoria.
-    if (res.todosFaturados && recarregou && ordem.U_Status === 'Aberto') this.atualizarStatusParaFechado(() => this.loadNotas());
-    else this.loadNotas();
+    if (res.todosFaturados && recarregou && ordem.U_Status === 'Aberto') this.atualizarStatusParaFechado(() => this.loadNotas(fim));
+    else this.loadNotas(fim);
   }
 
   // Ordem ja com notas, mas com retiradas de fatura de reserva pendentes (so vem do resultado da importacao).
@@ -703,7 +709,7 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
   salvarLogistica(): void {
     if (!this.ordemAberta) return;
     // O custo do frete pode ser salvo sozinho; placa e motorista so sao exigidos ao preencher dados do veiculo.
-    const veiculo = !!(this.placa?.trim() || this.nomeMotorista?.trim() || this.businessPartner?.CardCode || this.capacidade != null);
+    const veiculo = !!(this.placa?.trim() || this.nomeMotorista?.trim() || this.businessPartner?.CardCode || Number(this.capacidade) > 0);
     if (veiculo ? !this.validateForm() : Number(this.capacidade) < 0) {
       if (!veiculo) this.alertService.error('A capacidade do caminhão não pode ser negativa.');
       return;

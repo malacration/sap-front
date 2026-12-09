@@ -90,7 +90,7 @@ describe('OrdemCarregamentoSelectedComponent - importar notas do SAP', () => {
     const c = new OrdemCarregamentoSelectedComponent(alert as any, service as any, null as any, null as any,
       null as any, null as any, null as any, null as any, null as any, null as any);
     c.selected = { DocEntry: 1, U_Status: 'Aberto' } as any;
-    const loadNotas = spyOn(c as any, 'loadNotas');
+    const loadNotas = spyOn(c as any, 'loadNotas').and.callFake((depois?: () => void) => depois?.());
     return { c, alert, loadNotas, service };
   }
 
@@ -144,6 +144,31 @@ describe('OrdemCarregamentoSelectedComponent - importar notas do SAP', () => {
     expect(service.atualizarStatus).toHaveBeenCalled();
     expect(c.selected!.U_Status).toBe('Aberto');
     expect(c.loading).toBeFalse();
+  });
+
+  it('importacao segura o sincronizandoNotas (overlay) ate loadNotas terminar, mesmo se outro fluxo zerar loading', async () => {
+    const post = new Subject<any>();
+    const { c, loadNotas, service } = novo({ ...base });
+    let terminarCarga!: () => void;
+    loadNotas.and.callFake((depois?: () => void) => { terminarCarga = depois!; });
+    service.sincronizarNotas.and.returnValue(post.asObservable());
+    c.importarNotasSap();
+    await Promise.resolve();
+    c.loading = false; // ex.: geracao de boletos terminou no meio da importacao
+    expect(c.sincronizandoNotas).toBeTrue();
+    post.next({ ...base });
+    expect(loadNotas).toHaveBeenCalled();
+    expect(c.sincronizandoNotas).toBeTrue();
+    terminarCarga();
+    expect(c.sincronizandoNotas).toBeFalse();
+  });
+
+  it('erro na importacao desliga o overlay', async () => {
+    const { c, service } = novo({ ...base });
+    service.sincronizarNotas.and.returnValue(throwError(() => ({ status: 400 })));
+    c.importarNotasSap();
+    await Promise.resolve();
+    expect(c.sincronizandoNotas).toBeFalse();
   });
 
   it('se recarregar a ordem falhar, mostra o erro e nao fecha', async () => {
@@ -471,9 +496,18 @@ describe('OrdemCarregamentoSelectedComponent - custo do frete na logistica', () 
     expect(service.atualizarLogistica).not.toHaveBeenCalled();
   });
 
-  it('capacidade preenchida exige placa e motorista, mesmo com custo', () => {
+  it('capacidade 0 (nao informada) + custo salva sem placa e motorista', () => {
     const { c, service, alert } = novo();
     c.capacidade = 0; c.custoFrete = 10;
+    c.salvarLogistica();
+    expect(alert.error).not.toHaveBeenCalled();
+    expect(service.atualizarLogistica).toHaveBeenCalled();
+    expect(service.atualizarLogistica.calls.mostRecent().args[1].U_capacidadeCaminhao).toBe('0');
+  });
+
+  it('capacidade > 0 exige placa e motorista, mesmo com custo', () => {
+    const { c, service, alert } = novo();
+    c.capacidade = 5000; c.custoFrete = 10;
     c.salvarLogistica();
     expect(alert.error).toHaveBeenCalled();
     expect(service.atualizarLogistica).not.toHaveBeenCalled();

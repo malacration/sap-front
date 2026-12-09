@@ -176,3 +176,13 @@ blockquote.quote-info
   padding: 0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
+
+/* Overlay de loading em card alto: o icone fica na area visivel em vez do meio do card inteiro. */
+.card > .overlay.overlay-spinner-visivel {
+  align-items: flex-start;
+
+  > .fa-spin {
+    position: sticky;
+    top: 40vh;
+  }
+}

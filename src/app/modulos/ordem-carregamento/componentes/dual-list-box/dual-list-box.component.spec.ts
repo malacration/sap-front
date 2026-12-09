@@ -35,3 +35,29 @@ describe('DualListBoxComponent - utilizacao', () => {
     render({ ...base, UsageName: null }).forEach(l => expect(l.textContent).not.toContain('Utilização'));
   });
 });
+
+describe('DualListBoxComponent - data de lancamento', () => {
+  function textoGrupo(DocDate: any) {
+    TestBed.configureTestingModule({
+      declarations: [DualListBoxComponent],
+      imports: [CommonModule, FormsModule],
+      providers: [{ provide: AlertService, useValue: {} }, { provide: OrdemCarregamentoService, useValue: {} }],
+      schemas: [NO_ERRORS_SCHEMA],
+    });
+    const fixture = TestBed.createComponent(DualListBoxComponent);
+    fixture.componentInstance.selectedItems = [{ DocEntry: 2, DocNum: 2, CardCode: 'C1', ItemCode: 'I1', Quantity: 1, Weight1: 1, DocDate } as any];
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent;
+  }
+
+  it('nao mostra data ausente ou epoch', () => {
+    [undefined, null, 0, '1970-01-01', '1970-01-01T00:00:00.000+00:00'].forEach(d => {
+      TestBed.resetTestingModule();
+      expect(textoGrupo(d)).not.toContain('Data de lançamento');
+    });
+  });
+
+  it('mostra data valida', () => {
+    expect(textoGrupo('2026-12-01')).toContain('Data de lançamento: 01/12/2026');
+  });
+});

@@ -283,8 +283,8 @@
     <button type="button" class="btn btn-secondary" (click)="voltar()">Voltar</button>
   </div>
 
-  @if (loading) {
-    <div class="overlay">
+  @if (loading || sincronizandoNotas) {
+    <div class="overlay overlay-spinner-visivel">
       <i class="fas fa-2x fa-sync-alt fa-spin"></i>
     </div>
   }

@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
 import moment from 'moment';
 import { Branch } from '../../../../sap/model/branch';
 import { Localidade } from '../../../../sap/model/localidade/localidade';
@@ -47,6 +47,9 @@ export class FormularioComponent implements OnInit, OnChanges {
   availableOrders: PedidoVenda[] = [];
   selectedOrders: PedidoVenda[] = [];
   loading = false;
+  // Edicao: so salva depois de carregar os pedidos/retiradas da ordem; lista vazia por erro apagaria tudo no backend.
+  pedidosCarregados = false;
+  private pedidosSub?: Subscription;
   isLoadingOrders = false;
   vendedor: any;
   
@@ -100,10 +103,14 @@ export class FormularioComponent implements OnInit, OnChanges {
       return;
     }
     this.loading = true;
-    this.orderSalesService.getPedidosBy(this.ordemCarregamento.DocEntry).subscribe({
+    this.pedidosCarregados = false;
+    // Troca de ordem no mesmo form: resposta atrasada da anterior nao pode sobrescrever a selecao.
+    this.pedidosSub?.unsubscribe();
+    this.pedidosSub = this.orderSalesService.getPedidosBy(this.ordemCarregamento.DocEntry).subscribe({
       next: (pedidos: PedidoVenda[]) => {
         this.selectedOrders = pedidos;
         this.initialSelectedOrders = [...pedidos];
+        this.pedidosCarregados = true;
         this.loading = false;
       },
       error: () => {
@@ -141,7 +148,8 @@ export class FormularioComponent implements OnInit, OnChanges {
   }
 
 updateOrderName(): void {
-    if (this.isNameManuallyEdited) {
+    // Ordem existente mantem o nome salvo; so a nova gera automatico.
+    if (this.isNameManuallyEdited || this.ordemCarregamento?.DocEntry) {
         return;
     }
 
@@ -284,6 +292,7 @@ updateOrderName(): void {
   }
 
   sendOrder(): void {
+    if (this.ordemCarregamento?.DocEntry && !this.pedidosCarregados) return;
     if (!this.validateForm()) {
       return;
     }
@@ -323,7 +332,8 @@ updateOrderName(): void {
         },
         error: (err) => {
           console.error(err);
-          this.alertService.error(err?.error?.message || 'Erro ao salvar a ordem.');
+          // O ErrorInterceptor ja mostra o corpo do erro; so avisa aqui quando nao ha corpo.
+          if (!err?.error) this.alertService.error('Erro ao salvar a ordem.');
           this.loading = false;
         }
       });
@@ -342,6 +352,8 @@ updateOrderName(): void {
   }
 
   private hydrateSelectedOrders(): void {
+    this.pedidosSub?.unsubscribe();
+    this.loading = false;
     if (!this.ordemCarregamento) {
       this.selectedOrders = [];
       this.initialSelectedOrders = [];
@@ -352,6 +364,7 @@ updateOrderName(): void {
     if (pedidos.length > 0) {
       this.selectedOrders = [...pedidos];
       this.initialSelectedOrders = [...pedidos];
+      this.pedidosCarregados = true;
       return;
     }
 

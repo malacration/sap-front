@@ -156,7 +156,7 @@
     <b>{{ group.docNum }}</b> · {{ group.items[0]?.CardName || 'N/A' }}
     <small class="d-block">
       {{ group.items[0]?.Name || 'Sem localidade' }} · {{ group.items[0]?.SlpName || 'Sem vendedor' }}
-      @if (group.items[0]?.DocDate) {
+      @if (temData(group.items[0]?.DocDate)) {
         · Data de lançamento: {{ group.items[0].DocDate | date:'dd/MM/yyyy':'UTC' }}
       }
       · <b class="text-success">Frete {{ group.totalFrete | currency:'BRL' }}</b>

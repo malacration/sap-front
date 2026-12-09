@@ -135,6 +135,7 @@
         <button
           class="btn btn-success btn-block"
           (click)="sendOrder()"
+          [disabled]="ordemCarregamento.DocEntry && !pedidosCarregados"
           >
           {{ ordemCarregamento.DocEntry ? 'Atualizar Ordem' : 'Criar Ordem' }}
         </button>
@@ -149,7 +150,7 @@
       }
     </div>
     @if (loading) {
-      <div class="overlay">
+      <div class="overlay overlay-spinner-visivel">
         <i class="fas fa-2x fa-sync-alt fa-spin"></i>
       </div>
     }
