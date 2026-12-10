@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
 import { EMPTY, ReplaySubject, Subject, Subscription, interval, lastValueFrom } from 'rxjs';
 import { catchError, exhaustMap, filter, takeUntil } from 'rxjs/operators';
 import { AgendaRelatorio, AgendaRelatorioService } from '../../service/agenda-relatorio.service';
@@ -13,6 +13,7 @@ import { AlertService } from '../../../shared/service/alert.service';
   selector: 'app-agenda-email',
   standalone: false,
   templateUrl: './agenda-email.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class AgendaEmailComponent implements OnInit, OnDestroy {
 
