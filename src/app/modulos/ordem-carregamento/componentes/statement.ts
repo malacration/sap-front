@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subject, Subscription, catchError, switchMap } from 'rxjs';
 import { Page } from '../../../sap/model/page.model';
 import { AuthService } from '../../../shared/service/auth.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -22,6 +22,19 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
   pageContent: Page<OrdemCarregamento> = new Page<OrdemCarregamento>();
 
   selected: OrdemCarregamento | null = null;
+
+  // switchMap: resposta atrasada de uma ordem anterior nao substitui a ordem da rota atual.
+  // null cancela o GET pendente (criar nova ordem, voltar para a lista).
+  private carregamento$ = new Subject<string | null>();
+  private carregamentoSub = this.carregamento$
+    .pipe(switchMap(id => id == null ? EMPTY : this.service.get(id).pipe(
+      catchError(() => { this.carregandoOrdem = false; this.erroCarga = true; return EMPTY; }))))
+    .subscribe(ordem => { this.carregandoOrdem = false; this.handleOrdemSelection(ordem); });
+
+  // Id da rota em carga: a tela so aparece quando selected e essa ordem (nunca a anterior).
+  carregandoOrdem = false;
+  erroCarga = false;
+  private idCarga: string | null = null;
 
   private selectionSequence = 0;
 
@@ -55,35 +68,44 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.route.queryParams.subscribe(params => {
-      if (params['id']) {
-        this.loadOrdemCarregamento(params['id']);
-      } else if (params['edit']) {
+      // edit tem precedencia sobre id (id fica na URL so para voltar ao detalhe).
+      if (params['edit']) {
         if (params['edit'] == '-1') {
+          this.cancelarCarga();
           this.selected = new OrdemCarregamento();
         } else {
           this.loadOrdemCarregamento(params['edit']);
-        }} else {
-          this.pageChange(0)
         }
+      } else if (params['id']) {
+        this.loadOrdemCarregamento(params['id']);
+      } else {
+        this.cancelarCarga();
+        this.pageChange(0)
+      }
     });
   }
 
   novo(){
+    this.cancelarCarga();
     this.removeParams()
     this.selected = new OrdemCarregamento();
     this.parameterService.setParam(this.route,"edit",'-1')
   }
 
+  private pageSeq = 0;
+
   pageChange(page: number): void {
     this.loading = true;
+    // Filtro e paginacao podem se cruzar: so a ultima pagina pedida atualiza a lista e desliga o overlay.
+    const seq = ++this.pageSeq;
     this.service.getAll(page, this.all, this.getFilters()).subscribe({
       next: (pageData: Page<OrdemCarregamento>) => {
+        if (seq !== this.pageSeq) return;
         this.pageContent = pageData;
-        this.loading = false;
       },
-      complete: () => {
-          this.loading = false;
-      }
+      // erro ou fim: so a ultima pagina pedida desliga o overlay
+      error: () => { if (seq === this.pageSeq) this.loading = false; },
+      complete: () => { if (seq === this.pageSeq) this.loading = false; }
     })
   }
 
@@ -105,6 +127,7 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
   }
 
   action(event: ActionReturn): void {
+    this.cancelarCarga();
     if (event.type == 'selected') {
       this.selected = event.data
       this.parameterService.setParam(this.route,"id",event.data.DocEntry)
@@ -123,14 +146,29 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
   }
 
   showView(): boolean {
-    return this.hasParam('id') && !this.hasParam('edit') && !!this.selected;
+    return this.hasParam('id') && !this.hasParam('edit') && this.selecionadaDaRota();
   }
 
   showEdit(): boolean {
-    return this.hasParam('edit') && !!this.selected && !this.showView();
+    return this.hasParam('edit') && this.selecionadaDaRota() && !this.showView();
+  }
+
+  // Carga pendente ou com erro: selected pode ser o objeto velho da MESMA ordem (detalhe -> edicao), nao serve.
+  // idCarga nulo = sem carga (ordem nova ou clique na lista).
+  private selecionadaDaRota(): boolean {
+    return !!this.selected && !this.carregandoOrdem && !this.erroCarga
+      && (this.idCarga == null || String(this.selected.DocEntry) === this.idCarga);
+  }
+
+  private cancelarCarga(): void {
+    this.idCarga = null;
+    this.carregandoOrdem = false;
+    this.erroCarga = false;
+    this.carregamento$.next(null);
   }
 
   handleFormBack(): void {
+    this.cancelarCarga();
     this.unsubscribe();
     this.removeParams(); 
     this.selected = null;
@@ -138,6 +176,7 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
   }
 
   close(): void {
+    this.cancelarCarga();
     this.selected = null;
     this.selectionState.selected = 0;
     this.parameterService.removeParam(this.route, 'id');
@@ -149,6 +188,7 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.carregamentoSub.unsubscribe();
     this.unsubscribe()
   }
 
@@ -166,17 +206,11 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
   }
 
   private loadOrdemCarregamento(id: string): void {
-    const cached = this.findCachedOrdem(id);
-    if (cached) {
-      this.handleOrdemSelection(cached);
-      return;
-    }
-
-    this.service.get(id).subscribe({
-      next: (ordem: OrdemCarregamento) => {
-        this.handleOrdemSelection(ordem);
-      }
-    });
+    // Sempre busca no backend: o objeto da lista/selecionado fica velho (ex.: custo do frete) apos salvar ou gerar NF.
+    this.idCarga = String(id);
+    this.carregandoOrdem = true;
+    this.erroCarga = false;
+    this.carregamento$.next(id);
   }
 
   // As linhas da ordem sao buscadas por quem mostra: selected.ts (detalhe) e formulario (edicao).
@@ -191,13 +225,6 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
         queryParams: null 
       }
     );
-  }
-
-  private findCachedOrdem(id: string): OrdemCarregamento | undefined {
-    if (this.selected?.DocEntry?.toString() === id) {
-      return this.selected;
-    }
-    return this.pageContent?.content?.find((ordem) => ordem.DocEntry?.toString() === id);
   }
 
   private hasParam(param: 'id' | 'edit'): boolean {

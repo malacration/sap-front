@@ -29,6 +29,7 @@ export class PedidoVenda {
   U_Localidade : number
   Name : string
   Dscription : string
+  UsageName? : string
   Quantity : number
   Weight1 : number
   OnHand : number

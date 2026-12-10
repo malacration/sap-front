@@ -51,6 +51,11 @@ export class DualListBoxComponent {
   @Input() capacidadeKg: number | null = null;
   @Output() capacidadeKgChange = new EventEmitter<number | null>();
 
+  // Backend sem DocDate (ex.: /detalhes) chega como 0/epoch: nao mostra 01/01/1970.
+  temData(d: unknown): boolean {
+    return !!d && new Date(d as string).getUTCFullYear() > 1970;
+  }
+
   balanco(item: PedidoVenda): number {
     return Number(item.OnHand || 0) - (this.quantidadesEmCarregamento[item.ItemCode] ?? 0);
   }
