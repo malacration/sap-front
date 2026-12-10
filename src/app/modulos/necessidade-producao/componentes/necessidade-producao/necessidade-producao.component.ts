@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription, finalize, tap, throwError } from 'rxjs';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { Option, OptionGroup } from '../../../../sap/model/form/option';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
@@ -11,7 +11,8 @@ import { corTexto, corValida, fundoSuave } from '../../../../shared/components/r
 import {
   calcularLinha, Compilada, compilar, ehErro, formatadorCasas, formatarResultado, MENSAGEM_ERRO, ordemTopologica, ResultadoCalculo,
 } from '../../../../shared/components/relatorio-colunas/formula';
-import { CalculadaLayout, CampoCatalogo, CatalogoRelatorio, ColunaLayout } from '../../../../shared/components/relatorio-colunas/relatorio-colunas.model';
+import { mensagemErroVisao } from '../../../../shared/components/relatorio-colunas/erros-visao';
+import { CalculadaLayout, CampoCatalogo, CatalogoRelatorio, ColunaLayout, ExibicaoVisao, LayoutRelatorio, VisaoRelatorio, VisaoResumo } from '../../../../shared/components/relatorio-colunas/relatorio-colunas.model';
 import {
   abrirConfigColunas,
   RelatorioColunasConfigComponent,
@@ -120,7 +121,19 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
   visaoErro = false;
   carregandoVisao = false;
   private configRef?: BsModalRef<RelatorioColunasConfigComponent>;
-  private configSalvou?: Subscription;
+  private configSubs: Subscription[] = [];
+
+  /** Minha padrao (visualizacao nomeada ou null = colunas pessoais/padrao do sistema) e o layout dela. */
+  visaoPadrao: VisaoResumo | null = null;
+  private layoutPadrao: LayoutRelatorio | null = null;
+  /** Previa de uma visualizacao de outro: so a tela muda, nada e gravado. */
+  previa: VisaoResumo | null = null;
+  /** Aviso do backend (ex.: a minha padrao foi excluida), dispensavel. */
+  aviso: string | null = null;
+  erroPadrao: string | null = null;
+  /** Motivo da recarga pedida pelo modal (ex.: a padrao mudou em outra aba): aparece como aviso depois de buscar /minha. */
+  private mensagemRecarga: string | null = null;
+  definindoPadrao = false;
 
   depositos: DepositoNecessidade[] = [];
   // Texto, como o Option.value do app-select: numero aqui faria a caixa marcada aparecer desmarcada.
@@ -161,25 +174,99 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
     this.carregarVisao();
   }
 
-  /** Falhou: fica o catalogo padrao (a tela segue usavel), sem editar, e "tentar novamente" chama isto de novo. */
-  carregarVisao(): void {
+  /**
+   * ESTADO DA PADRAO (do servidor): o corpo de GET /minha ou de PUT /padrao. Muda so por esses resultados. A previa e outro
+   * estado, local: com previa ativa a tela continua nela e sair da previa mostra a padrao mais recente. `limparPrevia`: o
+   * usuario definiu a padrao (a previa ja virou a padrao).
+   */
+  private aplicarPadrao(visao: VisaoRelatorio, limparPrevia = false): void {
+    this.carregandoVisao = false;
+    this.visaoErro = false;
+    this.catalogo = visao.catalogo;
+    this.visaoPadrao = visao.visao ?? null;
+    this.layoutPadrao = visao.layout;
+    if (limparPrevia) this.previa = null;
+    this.aviso = (visao.aviso && !this.avisoDispensado(visao.aviso) ? visao.aviso : null) ?? this.mensagemRecarga;
+    this.mensagemRecarga = null;
+    if (!this.previa) this.aplicarLayoutTela(visao.layout);
+    this.visaoCarregada = true;
+  }
+
+  /** O aviso repete a cada GET /minha ate o usuario escolher um padrao: mostra uma vez por sessao (memoria + sessionStorage). */
+  private static readonly avisosDispensados = new Set<string>();
+
+  private chaveAviso(aviso: string): string {
+    return `${RELATORIO_NECESSIDADE_ID}:${aviso}`;
+  }
+
+  private avisoDispensado(aviso: string): boolean {
+    if (NecessidadeProducaoComponent.avisosDispensados.has(this.chaveAviso(aviso))) return true;
+    try {
+      return sessionStorage.getItem('visao-aviso:' + this.chaveAviso(aviso)) == '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * GET /minha. Falhou: fica o catalogo padrao (a tela segue usavel), sem editar, e "tentar novamente" chama isto de novo.
+   * Uma previa ativa continua na tela; so a padrao (estado do servidor) e atualizada.
+   */
+  carregarVisao(mensagem?: string | null): void {
     this.carregandoVisao = true;
     this.visaoErro = false;
+    if (mensagem) this.mensagemRecarga = mensagem;
+    const g = this.novaGeracao();
     this.visoes.get(RELATORIO_NECESSIDADE_ID).subscribe({
       next: (visao) => {
-        this.catalogo = visao.catalogo;
-        this.layout = aplicarLayout(visao.catalogo, visao.layout);
-        this.calculadas = calculadasDe(visao.layout);
-        this.montarColunas();
-        this.visaoCarregada = true;
-        this.carregandoVisao = false;
+        if (g == this.geracao) this.aplicarPadrao(visao);
       },
-      error: () => {
-        this.visaoErro = true;
+      error: (e) => {
+        if (g != this.geracao) return;
+        this.visaoErro = !this.visaoCarregada;
         this.carregandoVisao = false;
+        if (this.visaoCarregada) this.erroPadrao = mensagemErroVisao(e, 'Não foi possível atualizar a visualização padrão.');
       },
     });
   }
+
+  /**
+   * Geracao so do estado da PADRAO: cada GET /minha (e cada PUT /padrao) leva um numero no INICIO e so o mais recente aplica; um
+   * PUT, ao terminar, invalida os GET que estavam a caminho (podem ter lido antes dele). Previa nao mexe nisto.
+   */
+  private geracao = 0;
+
+  private novaGeracao(): number {
+    return ++this.geracao;
+  }
+
+  /**
+   * UNICO ponto que grava a padrao (PUT /padrao): banner, aviso, lista e botao do modal passam por aqui. Um por vez: enquanto um
+   * esta em andamento o outro e recusado (e os botoes ficam desabilitados por `definindoPadrao`). O resultado, sendo o ultimo a
+   * escrever, sempre aplica.
+   */
+  readonly escreverPadrao = (code: string | null): Observable<VisaoRelatorio> => {
+    if (this.definindoPadrao) {
+      return throwError(() => ({ status: 0, error: { mensagem: 'Outra alteração da visualização padrão está em andamento. Aguarde.' } }));
+    }
+    this.definindoPadrao = true;
+    this.erroPadrao = null;
+    this.novaGeracao();
+    return this.visoes.definirPadrao(RELATORIO_NECESSIDADE_ID, code).pipe(
+      tap({
+        next: (minha) => {
+          this.novaGeracao();
+          this.aplicarPadrao({ ...minha, aviso: null }, true);
+        },
+        // Falhou: o PUT ja tinha invalidado um GET /minha que estava a caminho. Busca de novo (geracao nova), senao a tela
+        // ficaria com carregandoVisao ligado e o botao Colunas desabilitado.
+        error: () => this.carregarVisao(),
+      }),
+      finalize(() => (this.definindoPadrao = false))
+    );
+  };
+
+  readonly padraoEmUso = (): boolean => this.definindoPadrao;
 
   /** canDeactivate: modal de colunas aberto com alteracoes pergunta antes de sair; salvando ou "continuar editando" mantem a rota. */
   podeSair(): boolean | Promise<boolean> {
@@ -192,34 +279,112 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
   }
 
   configurarColunas(): void {
-    if (!this.visaoCarregada) return;
+    // Com uma escrita da padrao em andamento o modal abriria com previa/padrao velhas: espera terminar.
+    if (!this.visaoCarregada || this.definindoPadrao) return;
     this.fecharConfig();
     const ref = abrirConfigColunas(this.modal, {
+      visao: this.previa ?? this.visaoPadrao,
+      previaDe: this.previa,
+      padraoCode: this.visaoPadrao?.code ?? null,
       relatorioId: RELATORIO_NECESSIDADE_ID,
       catalogo: this.catalogo,
       colunas: this.layout,
       calculadas: this.calculadas,
       amostra: this.amostra(),
+      definirPadrao: this.escreverPadrao,
+      padraoEmUso: this.padraoEmUso,
     });
     this.configRef = ref;
-    // A assinatura morre com o modal: nao segura a tela antiga.
-    this.configSalvou = ref.content?.salvou.subscribe((gravado) => {
-      this.layout = aplicarLayout(this.catalogo, gravado);
-      this.calculadas = calculadasDe(gravado);
-      this.montarColunas();
-    });
+    // As assinaturas morrem com o modal: nao seguram a tela antiga.
+    const conteudo = ref.content;
+    this.configSubs = conteudo
+      ? [
+          conteudo.salvou.subscribe((gravado) => this.aplicarLayoutTela(gravado)),
+          conteudo.exibir?.subscribe((e) => this.aplicarExibicao(e)),
+          // padraoDefinido: quem grava a padrao e escreverPadrao (ja aplicou); nada a fazer aqui.
+          conteudo.padraoMudou?.subscribe(() => this.carregarVisao()),
+          conteudo.previaExcluida?.subscribe(() => this.sairDaPrevia()),
+          conteudo.sairPrevia?.subscribe(() => this.sairDaPrevia()),
+          conteudo.recarregar?.subscribe((mensagem) => this.carregarVisao(mensagem || null)),
+        ].filter((it): it is Subscription => !!it)
+      : [];
     ref.onHidden?.subscribe(() => {
       if (this.configRef != ref) return;
-      this.configSalvou?.unsubscribe();
-      this.configSalvou = undefined;
+      this.soltarConfig();
       this.configRef = undefined;
+    });
+  }
+
+  private soltarConfig(): void {
+    this.configSubs.forEach((it) => it.unsubscribe());
+    this.configSubs = [];
+  }
+
+  private aplicarLayoutTela(layout: LayoutRelatorio): void {
+    this.layout = aplicarLayout(this.catalogo, layout);
+    this.calculadas = calculadasDe(layout);
+    this.montarColunas();
+  }
+
+  /** O modal mandou mostrar outra visualizacao (previa = so a tela) ou a padrao com layout/versao novos (salvou a padrao). */
+  private aplicarExibicao(e: ExibicaoVisao): void {
+    if (e.modo == 'previa') {
+      this.previa = e.visao;
+      this.aplicarLayoutTela(e.layout);
+      return;
+    }
+    // Invalida um GET /minha a caminho: ele nao vai mais aplicar, entao o "carregando" acaba aqui.
+    this.novaGeracao();
+    this.carregandoVisao = false;
+    this.visaoErro = false;
+    this.visaoPadrao = e.visao;
+    this.layoutPadrao = e.layout;
+    if (!this.previa) this.aplicarLayoutTela(e.layout);
+  }
+
+  /** Volta para a minha padrao, sem gravar nada. */
+  sairDaPrevia(): void {
+    if (!this.previa) return;
+    this.previa = null;
+    if (this.layoutPadrao) this.aplicarLayoutTela(this.layoutPadrao);
+  }
+
+  /** "Definir prévia como padrão": o unico jeito de a previa virar algo gravado. */
+  definirPreviaComoPadrao(): void {
+    const previa = this.previa;
+    if (!previa || this.definindoPadrao) return;
+    this.escreverPadrao(previa.code).subscribe({
+      error: (e) => (this.erroPadrao = mensagemErroVisao(e, 'Não foi possível definir a prévia como padrão.')),
+    });
+  }
+
+  get nomeVisao(): string {
+    return (this.previa ?? this.visaoPadrao)?.nome ?? 'Colunas pessoais';
+  }
+
+  dispensarAviso(): void {
+    if (this.aviso) {
+      NecessidadeProducaoComponent.avisosDispensados.add(this.chaveAviso(this.aviso));
+      try {
+        sessionStorage.setItem('visao-aviso:' + this.chaveAviso(this.aviso), '1');
+      } catch {
+        // sem storage vale a memoria
+      }
+    }
+    this.aviso = null;
+  }
+
+  /** Acao do aviso: PUT /padrao null (padrao do sistema); some o aviso de vez. */
+  usarPadraoDoSistema(): void {
+    if (this.definindoPadrao) return;
+    this.escreverPadrao(null).subscribe({
+      error: (e) => (this.erroPadrao = mensagemErroVisao(e, 'Não foi possível voltar ao padrão do sistema.')),
     });
   }
 
   /** Solta a assinatura e, se o modal ainda esta aberto (a tela esta saindo), fecha sem confirmar. */
   private fecharConfig(): void {
-    this.configSalvou?.unsubscribe();
-    this.configSalvou = undefined;
+    this.soltarConfig();
     this.configRef?.content?.descartarEFechar();
     this.configRef = undefined;
   }

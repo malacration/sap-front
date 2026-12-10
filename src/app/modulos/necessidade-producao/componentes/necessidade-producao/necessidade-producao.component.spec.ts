@@ -419,4 +419,339 @@ describe('NecessidadeProducaoComponent', () => {
       expect(service.getDetalhe).not.toHaveBeenCalled();
     });
   });
+
+  describe('visualizacoes (padrao, previa, aviso)', () => {
+    const resumo = (extra: any = {}) => ({
+      code: 'v1', nome: 'Minha padrao', dono: 'u1', donoNome: 'Ana', visibilidade: 'PRIVADA', minha: true, podeEditar: true, padrao: true, versao: 1, ...extra,
+    });
+    const layoutCom = (ids: string[]) => ({
+      v: 1 as const, calculadas: [], colunas: CATALOGO_NECESSIDADE_PADRAO.campos.map((c) => ({ id: c.id, visivel: ids.includes(c.id), cor: null })),
+    });
+    const carregar = (extra: any = {}) => {
+      visoes.get.and.returnValue(of({ catalogo: CATALOGO_NECESSIDADE_PADRAO, layout: layoutCom(['estoque', 'pedido']), salvo: true, visao: resumo(), aviso: null, ...extra }));
+      component.ngOnInit();
+    };
+    const ids = () => component.colunas.map((it) => it.campo.id);
+    const minhaCom = (visao: any, ids2: string[], aviso: string | null = null) => ({ catalogo: CATALOGO_NECESSIDADE_PADRAO, layout: layoutCom(ids2), salvo: true, visao, aviso });
+    /** Abre o "modal" falso com todos os outputs; devolve os subjects e o initialState que o relatorio passou. */
+    const abrirModal = () => {
+      const c = { salvou: new Subject<any>(), exibir: new Subject<any>(), recarregar: new Subject<any>(), padraoDefinido: new Subject<any>(), padraoMudou: new Subject<void>(), sairPrevia: new Subject<void>(), previaExcluida: new Subject<void>() };
+      modal.show.and.returnValue({ content: c, onHidden: new Subject() });
+      component.configurarColunas();
+      return { ...c, estado: modal.show.calls.mostRecent().args[1].initialState };
+    };
+    const emPrevia = (code = 'p1', layoutIds = ['emProducao']) =>
+      (component as any).aplicarExibicao({ visao: resumo({ code, nome: 'Previa ' + code, padrao: false, minha: false, podeEditar: false }), layout: layoutCom(layoutIds), modo: 'previa' });
+
+    beforeEach(() => {
+      (NecessidadeProducaoComponent as any).avisosDispensados.clear();
+      try { sessionStorage.clear(); } catch { /* sem storage */ }
+    });
+
+    it('aviso aparece uma vez por sessao: dispensado, nao volta nas proximas cargas (memoria e sessionStorage)', () => {
+      const texto = 'Sua visualização padrão foi excluída; usando o padrão do sistema.';
+      carregar({ aviso: texto, visao: null });
+      expect(component.aviso).toBe(texto);
+      component.dispensarAviso();
+      expect(component.aviso).toBeNull();
+      expect(sessionStorage.getItem('visao-aviso:necessidade-producao:' + texto)).toBe('1');
+      carregar({ aviso: texto, visao: null });
+      expect(component.aviso).toBeNull();
+      // outra aba/sessao em memoria nova: o sessionStorage ainda lembra
+      (NecessidadeProducaoComponent as any).avisosDispensados.clear();
+      carregar({ aviso: texto, visao: null });
+      expect(component.aviso).toBeNull();
+      // aviso diferente aparece
+      carregar({ aviso: 'Outro aviso.', visao: null });
+      expect(component.aviso).toBe('Outro aviso.');
+    });
+
+    it('sem sessionStorage o aviso ainda e lembrado em memoria', () => {
+      spyOn(Storage.prototype, 'setItem').and.throwError('bloqueado');
+      spyOn(Storage.prototype, 'getItem').and.throwError('bloqueado');
+      carregar({ aviso: 'Aviso X', visao: null });
+      component.dispensarAviso();
+      carregar({ aviso: 'Aviso X', visao: null });
+      expect(component.aviso).toBeNull();
+    });
+
+    it('"Usar padrão do sistema" chama PUT /padrao null, aplica a resposta e o aviso some', () => {
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(of(minhaCom(null, ['estoque'], 'Aviso que repetiria')));
+      carregar({ aviso: 'Aviso que repetiria', visao: null });
+      component.usarPadraoDoSistema();
+      expect(visoes.definirPadrao).toHaveBeenCalledWith('necessidade-producao', null);
+      expect(component.aviso).toBeNull();
+      expect(component.visaoPadrao).toBeNull();
+      expect(ids()).toEqual(['estoque']);
+    });
+
+    it('mostra o nome da minha padrao e o aviso do backend, que o usuario dispensa', () => {
+      carregar({ aviso: 'Sua visualização padrão foi excluída; usando o padrão do sistema.', visao: null });
+      expect(component.nomeVisao).toBe('Colunas pessoais');
+      expect(component.aviso).toContain('foi excluída');
+      component.dispensarAviso();
+      expect(component.aviso).toBeNull();
+      carregar();
+      expect(component.nomeVisao).toBe('Minha padrao');
+      expect(component.aviso).toBeNull();
+    });
+
+    it('previa muda so a tela: badge/nome da previa, nada e gravado; "Sair da prévia" volta a padrao', () => {
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao');
+      visoes.salvar = jasmine.createSpy('salvar');
+      carregar();
+      const dela = resumo({ code: 'p1', nome: 'Da Bia', donoNome: 'Bia', minha: false, podeEditar: false, padrao: false });
+      (component as any).aplicarExibicao({ visao: dela, layout: layoutCom(['emProducao']), modo: 'previa' });
+      expect(ids()).toEqual(['emProducao']);
+      expect(component.previa).toEqual(dela);
+      expect(component.nomeVisao).toBe('Da Bia');
+      expect(component.visaoPadrao!.code).toBe('v1');
+
+      component.sairDaPrevia();
+      expect(component.previa).toBeNull();
+      expect(ids()).toEqual(['estoque', 'pedido']);
+      expect(component.nomeVisao).toBe('Minha padrao');
+      expect(visoes.definirPadrao).not.toHaveBeenCalled();
+      expect(visoes.salvar).not.toHaveBeenCalled();
+    });
+
+    it('"Definir prévia como padrão" grava a padrao e recarrega a que vale; so ai a previa deixa de existir', () => {
+      carregar();
+      const dela = resumo({ code: 'p1', nome: 'Da Bia', minha: false, podeEditar: false, padrao: false });
+      (component as any).aplicarExibicao({ visao: dela, layout: layoutCom(['emProducao']), modo: 'previa' });
+      // o PUT /padrao responde o corpo do GET /minha: a tela o aplica sem outro GET
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(of(minhaCom({ ...dela, padrao: true }, ['emProducao'])));
+      visoes.get.calls.reset();
+      component.definirPreviaComoPadrao();
+      expect(visoes.get).not.toHaveBeenCalled();
+      expect(visoes.definirPadrao).toHaveBeenCalledWith('necessidade-producao', 'p1');
+      expect(component.previa).toBeNull();
+      expect(component.visaoPadrao!.code).toBe('p1');
+      expect(ids()).toEqual(['emProducao']);
+    });
+
+    it('falha ao definir a previa como padrao: mensagem clara e a previa continua', () => {
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(throwError(() => ({ status: 404 })));
+      carregar();
+      const dela = resumo({ code: 'p1', minha: false, podeEditar: false, padrao: false });
+      (component as any).aplicarExibicao({ visao: dela, layout: layoutCom(['emProducao']), modo: 'previa' });
+      component.definirPreviaComoPadrao();
+      expect(component.erroPadrao).toContain('não existe mais');
+      expect(component.previa).toEqual(dela);
+      expect(component.definindoPadrao).toBeFalse();
+    });
+
+    it('salvar a padrao no modal (exibir modo padrao) atualiza a padrao SEM tirar uma previa da tela; o modal recebe visao e previaDe', () => {
+      carregar();
+      emPrevia('p1');
+      const m = abrirModal();
+      expect(m.estado.previaDe.code).toBe('p1');
+      expect(m.estado.visao.code).toBe('p1');
+      expect(typeof m.estado.definirPadrao).toBe('function');
+      expect(typeof m.estado.padraoEmUso).toBe('function');
+
+      m.exibir.next({ visao: resumo({ code: 'p2' }), layout: layoutCom(['pedido']), modo: 'padrao' });
+      expect(component.previa!.code).toBe('p1');
+      expect(component.visaoPadrao!.code).toBe('p2');
+      expect(ids()).toEqual(['emProducao']);
+      component.sairDaPrevia();
+      expect(ids()).toEqual(['pedido']);
+    });
+
+    it('GET /minha atrasado (resposta em ordem trocada) nao sobrescreve o que ja foi aplicado depois', () => {
+      carregar();
+      const primeira = new Subject<any>(); const segunda = new Subject<any>();
+      visoes.get.and.returnValues(primeira, segunda);
+      component.carregarVisao();
+      component.carregarVisao();
+      segunda.next(minhaCom(resumo({ code: 'nova' }), ['pedido']));
+      primeira.next(minhaCom(resumo({ code: 'velha' }), ['estoque']));
+      expect(component.visaoPadrao!.code).toBe('nova');
+      expect(ids()).toEqual(['pedido']);
+      expect(component.carregandoVisao).toBeFalse();
+    });
+
+    it('GET /minha que ficou para tras nao desfaz um PUT /padrao ("Usar padrao do sistema") que terminou antes', () => {
+      carregar({ aviso: 'Aviso', visao: resumo({ code: 'antiga' }) });
+      const atrasado = new Subject<any>();
+      visoes.get.and.returnValue(atrasado);
+      component.carregarVisao();
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(of(minhaCom(null, ['estoque'])));
+      component.usarPadraoDoSistema();
+      expect(component.visaoPadrao).toBeNull();
+      atrasado.next(minhaCom(resumo({ code: 'antiga' }), ['pedido'], 'Aviso'));
+      expect(component.visaoPadrao).toBeNull();
+      expect(component.aviso).toBeNull();
+      expect(ids()).toEqual(['estoque']);
+    });
+
+    it('reload de fundo atrasado nao sobrescreve a padrao que o modal acabou de definir (escreverPadrao)', () => {
+      carregar();
+      const atrasado = new Subject<any>();
+      visoes.get.and.returnValue(atrasado);
+      const m = abrirModal();
+      m.padraoMudou.next(); // GET /minha a caminho
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(of(minhaCom(resumo({ code: 'p2' }), ['pedido'])));
+      m.estado.definirPadrao('p2').subscribe();
+      atrasado.next(minhaCom(resumo({ code: 'v1' }), ['estoque']));
+      expect(component.visaoPadrao!.code).toBe('p2');
+      expect(ids()).toEqual(['pedido']);
+    });
+
+    it('erro de um GET /minha superado e ignorado (nao mostra "tentar novamente" por cima do estado novo)', () => {
+      carregar();
+      const velha = new Subject<any>(); const nova = new Subject<any>();
+      visoes.get.and.returnValues(velha, nova);
+      component.carregarVisao();
+      component.carregarVisao();
+      nova.next(minhaCom(resumo({ code: 'ok' }), ['pedido']));
+      velha.error({ status: 500 });
+      expect(component.visaoErro).toBeFalse();
+      expect(component.visaoPadrao!.code).toBe('ok');
+    });
+
+    it('"usar como padrao" pelo modal passa por escreverPadrao: aplica o corpo completo, some o aviso antigo e a previa', () => {
+      carregar({ aviso: 'Aviso velho', visao: null });
+      emPrevia('p1');
+      const m = abrirModal();
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(of(minhaCom(resumo({ code: 'p2' }), ['pedido'], 'Aviso que o backend ainda repetiria')));
+      m.estado.definirPadrao('p2').subscribe();
+      expect(visoes.definirPadrao).toHaveBeenCalledWith('necessidade-producao', 'p2');
+      expect(component.aviso).toBeNull();
+      expect(component.visaoPadrao!.code).toBe('p2');
+      expect(component.previa).toBeNull();
+      expect(ids()).toEqual(['pedido']);
+      expect(component.definindoPadrao).toBeFalse();
+    });
+
+    it('UMA escrita da padrao por vez: com o PUT do banner pendente, o da lista e recusado e os botoes ficam desabilitados', () => {
+      carregar();
+      emPrevia('p1');
+      const pendente = new Subject<any>();
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(pendente);
+      const m = abrirModal();
+      component.definirPreviaComoPadrao();
+      expect(component.definindoPadrao).toBeTrue();
+      expect(m.estado.padraoEmUso()).toBeTrue();
+
+      let erro: any;
+      m.estado.definirPadrao('p2').subscribe({ error: (e: any) => (erro = e) });
+      expect(visoes.definirPadrao).toHaveBeenCalledTimes(1);
+      expect(erro.error.mensagem).toContain('em andamento');
+      component.usarPadraoDoSistema();
+      expect(visoes.definirPadrao).toHaveBeenCalledTimes(1);
+
+      pendente.next(minhaCom(resumo({ code: 'p1', padrao: true }), ['emProducao']));
+      pendente.complete();
+      expect(component.definindoPadrao).toBeFalse();
+      expect(m.estado.padraoEmUso()).toBeFalse();
+      expect(component.visaoPadrao!.code).toBe('p1');
+    });
+
+    it('so depois do primeiro PUT terminar o segundo pode comecar, e o ultimo a escrever vence', () => {
+      carregar();
+      const a = new Subject<any>(); const b = new Subject<any>();
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValues(a, b);
+      component.usarPadraoDoSistema();
+      component.usarPadraoDoSistema(); // recusado
+      a.next(minhaCom(null, ['estoque'])); a.complete();
+      component.usarPadraoDoSistema();
+      b.next(minhaCom(resumo({ code: 'z' }), ['pedido'])); b.complete();
+      expect(visoes.definirPadrao).toHaveBeenCalledTimes(2);
+      expect(component.visaoPadrao!.code).toBe('z');
+    });
+
+    it('GET /minha iniciado durante o PUT nao desfaz o resultado do PUT (o PUT invalida os GET ao terminar)', () => {
+      carregar();
+      const put = new Subject<any>(); const get = new Subject<any>();
+      visoes.definirPadrao = jasmine.createSpy('definirPadrao').and.returnValue(put);
+      component.usarPadraoDoSistema();
+      visoes.get.and.returnValue(get);
+      component.carregarVisao(); // pode ter lido antes do commit
+      put.next(minhaCom(null, ['estoque'])); put.complete();
+      get.next(minhaCom(resumo({ code: 'antiga' }), ['pedido']));
+      expect(component.visaoPadrao).toBeNull();
+      expect(ids()).toEqual(['estoque']);
+    });
+
+    it('padrao excluida durante a previa A: o reload volta mesmo depois de abrir a previa B; sair da previa mostra a padrao NOVA (sistema)', () => {
+      carregar({ visao: resumo({ code: 'padrao-velha' }) });
+      emPrevia('A', ['emProducao']);
+      const m = abrirModal();
+      const reload = new Subject<any>();
+      visoes.get.and.returnValue(reload);
+      m.padraoMudou.next(); // a padrao foi excluida: GET /minha a caminho
+      emPrevia('B', ['pedido']); // abre a previa B antes de o reload voltar
+      reload.next(minhaCom(null, ['estoque'], null)); // sistema
+      expect(component.visaoPadrao).toBeNull();
+      expect(component.previa!.code).toBe('B');
+      expect(ids()).toEqual(['pedido']); // a previa B continua na tela
+      component.sairDaPrevia();
+      expect(component.visaoPadrao).toBeNull();
+      expect(ids()).toEqual(['estoque']); // padrao mais nova, nao a excluida
+    });
+
+    it('padrao de fundo mudou atras de uma previa: atualiza a padrao e MANTEM a previa na tela; sem previa aplica tudo', () => {
+      carregar();
+      const dela = resumo({ code: 'p1', minha: false, podeEditar: false, padrao: false });
+      (component as any).aplicarExibicao({ visao: dela, layout: layoutCom(['emProducao']), modo: 'previa' });
+      const padraoMudou = new Subject<void>();
+      modal.show.and.returnValue({ content: { salvou: new Subject(), exibir: new Subject(), recarregar: new Subject(), padraoDefinido: new Subject(), padraoMudou, sairPrevia: new Subject() }, onHidden: new Subject() });
+      component.configurarColunas();
+      visoes.get.and.returnValue(of(minhaCom(null, ['estoque'], null)));
+      padraoMudou.next();
+      expect(component.previa).toEqual(dela);
+      expect(component.visaoPadrao).toBeNull();
+      expect(ids()).toEqual(['emProducao']);
+      component.sairDaPrevia();
+      expect(ids()).toEqual(['estoque']);
+
+      (component as any).previa = null;
+      visoes.get.and.returnValue(of(minhaCom(resumo({ code: 'v7' }), ['pedido'])));
+      padraoMudou.next();
+      expect(component.visaoPadrao!.code).toBe('v7');
+      expect(ids()).toEqual(['pedido']);
+    });
+
+    it('"Sair da prévia" pedido pelo modal volta a padrao', () => {
+      carregar();
+      (component as any).aplicarExibicao({ visao: resumo({ code: 'p1', padrao: false }), layout: layoutCom(['emProducao']), modo: 'previa' });
+      const sairPrevia = new Subject<void>();
+      modal.show.and.returnValue({ content: { salvou: new Subject(), exibir: new Subject(), recarregar: new Subject(), padraoDefinido: new Subject(), padraoMudou: new Subject(), sairPrevia }, onHidden: new Subject() });
+      component.configurarColunas();
+      sairPrevia.next();
+      expect(component.previa).toBeNull();
+      expect(ids()).toEqual(['estoque', 'pedido']);
+    });
+
+    it('o modal pediu recarregar com mensagem (padrao mudou em outra aba): busca /minha e mostra a mensagem como aviso', () => {
+      carregar();
+      const m = abrirModal();
+      visoes.get.calls.reset();
+      visoes.get.and.returnValue(of({ catalogo: CATALOGO_NECESSIDADE_PADRAO, layout: layoutCom(['pedido']), salvo: true, visao: resumo({ code: 'v9' }), aviso: null }));
+      m.recarregar.next('A visualização padrão mudou em outra aba. Recarregue.');
+      expect(visoes.get).toHaveBeenCalledTimes(1);
+      expect(component.aviso).toBe('A visualização padrão mudou em outra aba. Recarregue.');
+      expect(component.visaoPadrao!.code).toBe('v9');
+      expect(ids()).toEqual(['pedido']);
+      // so uma vez
+      carregar();
+      expect(component.aviso).toBeNull();
+    });
+
+    it('recarregar pedido pelo modal NAO tira a previa; a previa so sai quando ela mesma foi excluida (previaExcluida)', () => {
+      carregar();
+      emPrevia('p1', ['emProducao']);
+      const m = abrirModal();
+      visoes.get.and.returnValue(of({ catalogo: CATALOGO_NECESSIDADE_PADRAO, layout: layoutCom(['estoque']), salvo: false, visao: null, aviso: 'Sua visualização foi excluída.' }));
+      m.recarregar.next(undefined);
+      expect(component.previa!.code).toBe('p1');
+      expect(ids()).toEqual(['emProducao']);
+      expect(component.aviso).toContain('excluída');
+
+      m.previaExcluida.next();
+      expect(component.previa).toBeNull();
+      expect(ids()).toEqual(['estoque']);
+    });
+  });
 });

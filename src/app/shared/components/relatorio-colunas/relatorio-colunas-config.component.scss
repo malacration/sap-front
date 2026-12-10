@@ -88,3 +88,10 @@
   .f-sim { font-weight: 600; }
   .f-x { color: #b00020; text-decoration: underline wavy; }
 }
+
+.modal-dialog.modal-colunas-config {
+  .modal-abas { flex: 0 0 auto; }
+  .visao-atual { padding: 0.25rem 0; }
+  .visao-acoes { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .visao-item .badge i { margin-right: 0.15rem; }
+}

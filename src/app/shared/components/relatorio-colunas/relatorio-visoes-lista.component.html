@@ -1,0 +1,83 @@
+<div class="visoes-lista">
+  @if (erro) {
+    <div class="alert alert-danger py-2" role="alert"><i class="fas fa-exclamation-circle mr-2" aria-hidden="true"></i>{{ erro }}</div>
+  }
+  @if (info) {
+    <div class="alert alert-success py-2" role="status">{{ info }}</div>
+  }
+
+  <div class="d-flex flex-wrap align-items-end mb-2">
+    <div class="flex-grow-1 mr-2">
+      <label for="visoes-busca" class="small mb-0">Buscar</label>
+      <input id="visoes-busca" type="search" class="form-control form-control-sm" [(ngModel)]="busca" placeholder="Nome ou dono" autocomplete="off" />
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="travada || !layoutNova" (click)="nova()"
+      [attr.title]="layoutNova ? 'Cria uma visualização privada com as colunas do editor' : 'Corrija as colunas calculadas inválidas para criar'">
+      <i class="fas fa-plus mr-1" aria-hidden="true"></i>Nova visualização
+    </button>
+  </div>
+
+  <div role="tablist" aria-label="Minhas e públicas" class="nav nav-tabs" (keydown)="aoTeclarAba($event)">
+    <button type="button" role="tab" id="visoes-aba-minhas" class="nav-link" [class.active]="aba == 'minhas'" [attr.aria-selected]="aba == 'minhas'"
+      aria-controls="visoes-painel" [attr.tabindex]="aba == 'minhas' ? 0 : -1" (click)="escolherAba('minhas')">Minhas ({{ minhas.length }})</button>
+    <button type="button" role="tab" id="visoes-aba-publicas" class="nav-link" [class.active]="aba == 'publicas'" [attr.aria-selected]="aba == 'publicas'"
+      aria-controls="visoes-painel" [attr.tabindex]="aba == 'publicas' ? 0 : -1" (click)="escolherAba('publicas')">Públicas ({{ publicas.length }})</button>
+  </div>
+
+  <div role="tabpanel" id="visoes-painel" [attr.aria-labelledby]="'visoes-aba-' + aba" class="pt-2">
+    @if (carregando) {
+      <div class="text-center p-3"><i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i><span class="sr-only">Carregando</span></div>
+    } @else if (exibidas.length == 0) {
+      <p class="text-muted small mb-0">{{ aba == 'minhas' ? 'Você ainda não tem visualizações.' : 'Nenhuma visualização pública de outros usuários.' }}</p>
+    }
+    @if (truncada && aba == 'publicas') {
+      <p class="small text-muted mb-1" role="status">Lista de públicas truncada; refine a busca.</p>
+    }
+    <ul class="list-group">
+      @for (v of exibidas; track trackPorCode($index, v)) {
+        <li class="list-group-item visao-item">
+          <div class="d-flex flex-wrap align-items-center">
+            <div class="mr-auto">
+              <b>{{ v.nome }}</b>
+              @if (v.padrao) {
+                <span class="badge badge-success ml-1">Minha padrão</span>
+              }
+              @if (v.code == atualCode) {
+                <span class="badge badge-info ml-1">Na tela</span>
+              }
+              <span class="badge ml-1" [ngClass]="v.visibilidade == 'PUBLICA' ? 'badge-primary' : 'badge-secondary'">
+                <i class="fas" [class.fa-globe]="v.visibilidade == 'PUBLICA'" [class.fa-lock]="v.visibilidade != 'PUBLICA'" aria-hidden="true"></i>
+                {{ v.visibilidade == 'PUBLICA' ? 'Pública' : 'Privada' }}
+              </span>
+              <div class="small text-muted">{{ v.minha ? 'Sua' : 'De ' + v.donoNome }}</div>
+            </div>
+            <div class="visao-acoes">
+              <button type="button" class="btn btn-sm btn-success" [disabled]="travada || v.padrao || padraoEmUso()" (click)="usarComoPadrao(v)"
+                [attr.aria-label]="'Usar ' + v.nome + ' como padrão'">Usar como padrão</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="travada" (click)="pre(v)"
+                [attr.aria-label]="'Pré-visualizar ' + v.nome">Pré-visualizar</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="travada" (click)="copiar(v)"
+                [attr.aria-label]="'Copiar ' + v.nome">Copiar</button>
+              @if (v.podeEditar) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="travada" (click)="editarVisao(v)"
+                  [attr.aria-label]="'Editar ' + v.nome">Editar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="travada" (click)="renomear(v)"
+                  [attr.aria-label]="'Renomear ' + v.nome">Renomear</button>
+              }
+              @if (v.minha) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="travada" (click)="alternarVisibilidade(v)"
+                  [attr.aria-label]="(v.visibilidade == 'PUBLICA' ? 'Tornar privada ' : 'Tornar pública ') + v.nome">
+                  {{ v.visibilidade == 'PUBLICA' ? 'Tornar privada' : 'Tornar pública' }}
+                </button>
+              }
+              @if (v.podeEditar) {
+                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="travada" (click)="excluirVisao(v)"
+                  [attr.aria-label]="'Excluir ' + v.nome"><i class="fas fa-trash" aria-hidden="true"></i></button>
+              }
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  </div>
+</div>

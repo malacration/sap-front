@@ -7,13 +7,37 @@
           <span class="small mr-2">Não foi possível carregar suas colunas salvas.</span>
           <button type="button" class="btn btn-sm btn-outline-light mr-2" (click)="carregarVisao()">Tentar novamente</button>
         }
-        <button type="button" class="btn btn-sm btn-light" [disabled]="!visaoCarregada || carregandoVisao" (click)="configurarColunas()">
+        <button type="button" class="btn btn-sm btn-light" [disabled]="!visaoCarregada || carregandoVisao || definindoPadrao" (click)="configurarColunas()">
           <i class="fas fa-columns mr-1" aria-hidden="true"></i>Colunas
         </button>
       </div>
     </div>
 
     <div class="card-body">
+      @if (aviso) {
+        <div class="alert alert-warning alert-dismissible py-2" role="alert">
+ <span>{{ aviso }}</span>
+          <button type="button" class="btn btn-sm btn-outline-dark ml-2" [disabled]="definindoPadrao" (click)="usarPadraoDoSistema()">Usar padrão do sistema</button>
+          <button type="button" class="close py-1" aria-label="Dispensar aviso" (click)="dispensarAviso()"><span aria-hidden="true">&times;</span></button>
+        </div>
+      }
+      @if (visaoCarregada) {
+        <div class="d-flex flex-wrap align-items-center mb-2 visao-barra">
+          <span class="small text-muted mr-1">Visualização:</span>
+          <b>{{ nomeVisao }}</b>
+          @if (previa) {
+            <span class="badge badge-warning ml-2">Prévia</span>
+            <span class="small text-muted ml-2">de {{ previa.donoNome }}; nada foi gravado</span>
+            <span class="ml-auto">
+              <button type="button" class="btn btn-sm btn-outline-secondary mr-1" (click)="sairDaPrevia()">Sair da prévia</button>
+              <button type="button" class="btn btn-sm btn-success" [disabled]="definindoPadrao" (click)="definirPreviaComoPadrao()">Definir prévia como padrão</button>
+            </span>
+          }
+        </div>
+        @if (erroPadrao) {
+          <div class="alert alert-danger py-2" role="alert">{{ erroPadrao }}</div>
+        }
+      }
       <div class="form-row align-items-end filtros">
         <div class="col-xl-2 col-md-3 col-sm-6">
           <label for="necessidade-item-de">Produto de</label>

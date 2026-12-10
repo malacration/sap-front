@@ -37,6 +37,7 @@ import { BsDatepickerModule } from 'ngx-bootstrap/datepicker';
 import { CampoDataComponent } from './components/campo-data/campo-data.component';
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { RelatorioColunasConfigComponent } from './components/relatorio-colunas/relatorio-colunas-config.component';
+import { RelatorioVisoesListaComponent } from './components/relatorio-colunas/relatorio-visoes-lista.component';
 
 @NgModule({
   providers: [
@@ -68,7 +69,8 @@ import { RelatorioColunasConfigComponent } from './components/relatorio-colunas/
     SapLinkButtonComponent,
     SapLinkButtonDemoComponent,
     CampoDataComponent,
-    RelatorioColunasConfigComponent
+    RelatorioColunasConfigComponent,
+    RelatorioVisoesListaComponent
   ],
   imports: [
     CommonModule,
@@ -108,6 +110,7 @@ import { RelatorioColunasConfigComponent } from './components/relatorio-colunas/
     SapLinkButtonDemoComponent,
     CampoDataComponent,
     RelatorioColunasConfigComponent,
+    RelatorioVisoesListaComponent,
   ]
 })
 export class SharedModule {}
