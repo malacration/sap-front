@@ -112,7 +112,12 @@
               <tr>
                 <th>Produto</th>
                 @for (coluna of colunas; track coluna.campo.id) {
-                  <th [class.text-right]="coluna.campo.tipo == 'QUANTIDADE'" [title]="tituloColuna(coluna)">{{ coluna.campo.rotulo }}</th>
+                  <th [class.text-right]="coluna.campo.tipo == 'QUANTIDADE'" [title]="tituloColuna(coluna)" [ngStyle]="estiloCabecalho(coluna)">
+                    @if (coluna.calculada) {
+                      <i class="fas fa-calculator mr-1" aria-hidden="true"></i><span class="sr-only">Coluna calculada: </span>
+                    }
+                    {{ coluna.campo.rotulo }}
+                  </th>
                 }
               </tr>
             </thead>
@@ -124,7 +129,9 @@
                     <span class="text-muted font-weight-normal small ml-1">{{ grupo.linhas.length }} produtos</span>
                   </th>
                   @for (coluna of colunas; track coluna.campo.id) {
-                    <th class="text-right">{{ coluna.campo.tipo == 'QUANTIDADE' ? numero(grupo.totais.get(coluna.campo.id)) : '' }}</th>
+                    <th class="text-right">
+                      <ng-container *ngTemplateOutlet="celulaTotal; context: { coluna: coluna, valor: grupo.totais.get(coluna.campo.id), erros: grupo.erros.get(coluna.campo.id) }"></ng-container>
+                    </th>
                   }
                 </tr>
                 @for (linha of grupo.linhas; track linha; let impar = $odd) {
@@ -134,7 +141,18 @@
                       <div class="text-muted small">{{ linha.itemCode }} · {{ linha.unidade }}</div>
                     </td>
                     @for (coluna of colunas; track coluna.campo.id) {
-                      @if (coluna.campo.tipo == 'QUANTIDADE') {
+                      @if (coluna.calculada) {
+                        @let erroCelula = textoErro(coluna, linha);
+                        <td class="text-right" [ngStyle]="estiloCelula(coluna)">
+                          @if (erroCelula) {
+                            <span class="calc-erro" [title]="erroCelula" tabindex="0" [attr.aria-label]="'Erro: ' + erroCelula">
+                              <span aria-hidden="true">⚠</span> erro
+                            </span>
+                          } @else {
+                            {{ celulaNumero(coluna, coluna.ler(linha)) }}
+                          }
+                        </td>
+                      } @else if (coluna.campo.tipo == 'QUANTIDADE') {
                         <td class="text-right">
                           @if (coluna.campo.detalhe && coluna.ler(linha) != 0) {
                             <button
@@ -164,17 +182,32 @@
             }
             @if (linhas.length > 0) {
               @let totalGeral = totais();
+              @let errosGerais = errosCalculadas();
               <tfoot>
                 <tr>
                   <th>Total ({{ linhas.length }} produtos)</th>
                   @for (coluna of colunas; track coluna.campo.id) {
-                    <th class="text-right">{{ coluna.campo.tipo == 'QUANTIDADE' ? numero(totalGeral.get(coluna.campo.id)) : '' }}</th>
+                    <th class="text-right">
+                      <ng-container *ngTemplateOutlet="celulaTotal; context: { coluna: coluna, valor: totalGeral.get(coluna.campo.id), erros: errosGerais.get(coluna.campo.id) }"></ng-container>
+                    </th>
                   }
                 </tr>
               </tfoot>
             }
           </table>
         </div>
+        <ng-template #celulaTotal let-coluna="coluna" let-valor="valor" let-erros="erros">
+          @if (coluna.campo.tipo == 'QUANTIDADE') {
+            @if (totalInvalido(valor)) {
+              <span class="calc-erro" title="A soma não é um número válido" tabindex="0" aria-label="Erro: a soma não é um número válido"><span aria-hidden="true">⚠</span> erro</span>
+            } @else {
+              {{ celulaNumero(coluna, valor) }}
+            }
+          }
+          @if (erros) {
+            <span class="calc-erro-total" [title]="textoErrosTotal(erros)" tabindex="0" [attr.aria-label]="textoErrosTotal(erros)">*</span>
+          }
+        </ng-template>
       }
     </div>
 

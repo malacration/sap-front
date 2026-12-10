@@ -6,8 +6,12 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { Option, OptionGroup } from '../../../../sap/model/form/option';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { PodeSair } from '../../../../shared/components/relatorio-colunas/pode-sair.guard';
-import { aplicarLayout } from '../../../../shared/components/relatorio-colunas/aplicar-layout';
-import { CampoCatalogo, CatalogoRelatorio, ColunaLayout } from '../../../../shared/components/relatorio-colunas/relatorio-colunas.model';
+import { aplicarLayout, calculadasDe } from '../../../../shared/components/relatorio-colunas/aplicar-layout';
+import { corTexto, corValida, fundoSuave } from '../../../../shared/components/relatorio-colunas/cores';
+import {
+  calcularLinha, Compilada, compilar, ehErro, formatadorCasas, formatarResultado, MENSAGEM_ERRO, ordemTopologica, ResultadoCalculo,
+} from '../../../../shared/components/relatorio-colunas/formula';
+import { CalculadaLayout, CampoCatalogo, CatalogoRelatorio, ColunaLayout } from '../../../../shared/components/relatorio-colunas/relatorio-colunas.model';
 import {
   abrirConfigColunas,
   RelatorioColunasConfigComponent,
@@ -34,7 +38,11 @@ type ValorCelula = number | string | null;
 /** Coluna a desenhar: o campo do catalogo e como ler o valor dele na linha. */
 export interface ColunaTela {
   campo: CampoCatalogo;
+  /** Valor numerico/texto da celula; numa coluna calculada com erro, null (o erro esta em `resultado`). */
   ler: (linha: NecessidadeProducaoLinha) => ValorCelula;
+  /** So nas colunas calculadas. */
+  calculada?: CalculadaLayout;
+  resultado?: (linha: NecessidadeProducaoLinha) => ResultadoCalculo;
 }
 
 /**
@@ -50,6 +58,16 @@ const LEITORES = new Map<string, (linha: NecessidadeProducaoLinha) => ValorCelul
   ['emProducao', (l) => l.emProducao],
   ['emCarregamento', (l) => l.emCarregamento],
 ]);
+
+const FORMATO_NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
+/** Tudo que a tabela desenha e que so muda com os dados, o filtro ou as colunas: calculado uma vez, nao a cada ciclo. */
+interface ModeloTabela {
+  linhas: NecessidadeProducaoLinha[];
+  grupos: GrupoLinhaProduto[];
+  total: Map<string, number>;
+  erros: Map<string, number>;
+}
 
 const QUANTIDADES = ['estoque', 'pedido', 'contratoVendaFutura', 'semPrevisao', 'emProducao', 'emCarregamento'];
 
@@ -85,6 +103,13 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
 
   catalogo: CatalogoRelatorio = CATALOGO_NECESSIDADE_PADRAO;
   layout: ColunaLayout[] = aplicarLayout(CATALOGO_NECESSIDADE_PADRAO, null);
+  /** Colunas calculadas da visao (visiveis ou nao: uma visivel pode depender de uma oculta). */
+  calculadas: CalculadaLayout[] = [];
+  private compiladas: Compilada[] = [];
+  private ordemCalculo: string[] = [];
+  private quantidadesCatalogo = new Set<string>();
+  private cacheModelo?: { resultado: NecessidadeProducao | null; ocultar: boolean; colunas: ColunaTela[]; valor: ModeloTabela };
+  private calculos = new WeakMap<NecessidadeProducaoLinha, Map<string, ResultadoCalculo>>();
   /** Colunas visiveis, na ordem do layout (alem de Produto, que e fixa). */
   colunas: ColunaTela[] = [];
   /**
@@ -144,6 +169,7 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
       next: (visao) => {
         this.catalogo = visao.catalogo;
         this.layout = aplicarLayout(visao.catalogo, visao.layout);
+        this.calculadas = calculadasDe(visao.layout);
         this.montarColunas();
         this.visaoCarregada = true;
         this.carregandoVisao = false;
@@ -168,11 +194,18 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
   configurarColunas(): void {
     if (!this.visaoCarregada) return;
     this.fecharConfig();
-    const ref = abrirConfigColunas(this.modal, { relatorioId: RELATORIO_NECESSIDADE_ID, catalogo: this.catalogo, colunas: this.layout });
+    const ref = abrirConfigColunas(this.modal, {
+      relatorioId: RELATORIO_NECESSIDADE_ID,
+      catalogo: this.catalogo,
+      colunas: this.layout,
+      calculadas: this.calculadas,
+      amostra: this.amostra(),
+    });
     this.configRef = ref;
     // A assinatura morre com o modal: nao segura a tela antiga.
     this.configSalvou = ref.content?.salvou.subscribe((gravado) => {
       this.layout = aplicarLayout(this.catalogo, gravado);
+      this.calculadas = calculadasDe(gravado);
       this.montarColunas();
     });
     ref.onHidden?.subscribe(() => {
@@ -192,13 +225,87 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
   }
 
   private montarColunas(): void {
+    this.compiladas = compilar(this.calculadas);
+    this.ordemCalculo = ordemTopologica(this.compiladas);
+    this.quantidadesCatalogo = new Set(this.catalogo.campos.filter((c) => c.tipo == 'QUANTIDADE').map((c) => c.id));
+    this.calculos = new WeakMap();
     this.colunas = this.layout
       .filter((it) => it.visivel)
-      .flatMap((it) => {
+      .flatMap((it): ColunaTela[] => {
+        const calculada = this.calculadas.find((c) => c.id == it.id);
+        if (calculada) {
+          const resultado = (linha: NecessidadeProducaoLinha) => this.resultadoCalculada(linha, calculada.id);
+          const ler = (linha: NecessidadeProducaoLinha) => {
+            const r = resultado(linha);
+            return ehErro(r) ? null : r;
+          };
+          return [{ campo: { id: calculada.id, rotulo: calculada.nome, tipo: 'QUANTIDADE' }, ler, calculada, resultado }];
+        }
         const campo = this.catalogo.campos.find((c) => c.id == it.id);
         const ler = LEITORES.get(it.id);
         return campo && ler ? [{ campo, ler }] : [];
       });
+  }
+
+  /** Calculo da linha em ordem topologica, uma vez por linha. Le so os campos QUANTIDADE do catalogo, por LEITORES. */
+  private resultadoCalculada(linha: NecessidadeProducaoLinha, id: string): ResultadoCalculo {
+    let r = this.calculos.get(linha);
+    if (!r) {
+      r = calcularLinha(this.compiladas, (campo) => (this.quantidadesCatalogo.has(campo) ? LEITORES.get(campo)?.(linha) : undefined), this.ordemCalculo);
+      this.calculos.set(linha, r);
+    }
+    return r.get(id) ?? { erro: 'DEPENDENCIA' };
+  }
+
+  /** Primeira linha dos dados gerados: valores de exemplo da previa das formulas. */
+  private amostra(): Record<string, number | string | null> | null {
+    const linha = this.linhas[0];
+    if (!linha) return null;
+    return Object.fromEntries(
+      this.catalogo.campos.filter((c) => c.tipo == 'QUANTIDADE').map((c) => [c.id, LEITORES.get(c.id)?.(linha) ?? null])
+    );
+  }
+
+  textoErro(coluna: ColunaTela, linha: NecessidadeProducaoLinha): string | null {
+    const r = coluna.resultado?.(linha);
+    return ehErro(r) ? MENSAGEM_ERRO[r.erro] : null;
+  }
+
+  /** Numero da celula: calculada usa as casas dela; fixa, o formato de sempre. */
+  celulaNumero(coluna: ColunaTela, valor: ValorCelula | undefined): string {
+    return coluna.calculada ? formatarResultado(Number(valor || 0), coluna.calculada.casas) : this.numero(valor ?? null);
+  }
+
+  /** Soma que estourou (Infinity/NaN): a celula mostra erro em vez de "∞". */
+  totalInvalido(valor: number | undefined): boolean {
+    return valor !== undefined && !Number.isFinite(valor);
+  }
+
+  estiloCabecalho(coluna: ColunaTela): Record<string, string> | null {
+    const cor = coluna.calculada?.cor;
+    return corValida(cor) ? { 'background-color': cor, color: corTexto(cor) } : null;
+  }
+
+  estiloCelula(coluna: ColunaTela): Record<string, string> | null {
+    const cor = coluna.calculada?.cor;
+    return corValida(cor) ? { 'background-color': fundoSuave(cor) } : null;
+  }
+
+  /** Linhas com erro de cada coluna calculada, para o "*" do subtotal e do total. */
+  errosCalculadas(linhas?: NecessidadeProducaoLinha[]): Map<string, number> {
+    return linhas ? this.contarErros(linhas) : this.modelo.erros;
+  }
+
+  private contarErros(linhas: NecessidadeProducaoLinha[]): Map<string, number> {
+    return new Map(
+      this.colunas
+        .filter((it) => it.resultado)
+        .map((it) => [it.campo.id, linhas.filter((linha) => ehErro(it.resultado!(linha))).length])
+    );
+  }
+
+  textoErrosTotal(n: number): string {
+    return `${n} ${n == 1 ? 'linha com erro fora' : 'linhas com erro fora'} da soma`;
   }
 
   tituloColuna(coluna: ColunaTela): string {
@@ -305,8 +412,7 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
 
   /** Na ordem que o backend mandou. Sem movimento = todas as quantidades zeradas, mesmo as de colunas ocultas. */
   get linhas(): NecessidadeProducaoLinha[] {
-    const linhas = this.resultado?.linhas ?? [];
-    return this.ocultarSemMovimento ? linhas.filter((it) => QUANTIDADES.some((id) => Number(LEITORES.get(id)!(it)) != 0)) : linhas;
+    return this.modelo.linhas;
   }
 
   /**
@@ -314,8 +420,17 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
    * linha vai por ultimo. Dentro do grupo segue a ordem do backend.
    */
   get grupos(): GrupoLinhaProduto[] {
+    return this.modelo.grupos;
+  }
+
+  /** Refeito so quando mudam o resultado, o filtro de "sem movimento" ou as colunas (identidade do array). */
+  private get modelo(): ModeloTabela {
+    const c = this.cacheModelo;
+    if (c && c.resultado === this.resultado && c.ocultar === this.ocultarSemMovimento && c.colunas === this.colunas) return c.valor;
+    const todas = this.resultado?.linhas ?? [];
+    const linhas = this.ocultarSemMovimento ? todas.filter((it) => QUANTIDADES.some((id) => Number(LEITORES.get(id)!(it)) != 0)) : todas;
     const porLinha = new Map<string, { nome: string; ordem: number; linhas: NecessidadeProducaoLinha[] }>();
-    this.linhas.forEach((it) => {
+    linhas.forEach((it) => {
       const chave = it.linha ?? '';
       const grupo = porLinha.get(chave) ?? {
         nome: it.linhaNome || (it.linha ? it.linha.toUpperCase() : 'Sem linha'),
@@ -325,13 +440,22 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
       grupo.linhas.push(it);
       porLinha.set(chave, grupo);
     });
-    return [...porLinha.entries()]
+    const grupos = [...porLinha.entries()]
       .sort(([, a], [, b]) => a.ordem - b.ordem || a.nome.localeCompare(b.nome))
-      .map(([chave, grupo]) => ({ chave, nome: grupo.nome, linhas: grupo.linhas, totais: this.totais(grupo.linhas) }));
+      .map(([chave, grupo]) => ({
+        chave, nome: grupo.nome, linhas: grupo.linhas, totais: this.somar(grupo.linhas), erros: this.contarErros(grupo.linhas),
+      }));
+    const valor = { linhas, grupos, total: this.somar(linhas), erros: this.contarErros(linhas) };
+    this.cacheModelo = { resultado: this.resultado, ocultar: this.ocultarSemMovimento, colunas: this.colunas, valor };
+    return valor;
   }
 
-  /** Soma das linhas de cada coluna de quantidade visivel, por id. */
-  totais(linhas: NecessidadeProducaoLinha[] = this.linhas): Map<string, number> {
+  /** Soma das linhas de cada coluna de quantidade visivel, por id. Calculada em erro fica fora da soma. */
+  totais(linhas?: NecessidadeProducaoLinha[]): Map<string, number> {
+    return linhas ? this.somar(linhas) : this.modelo.total;
+  }
+
+  private somar(linhas: NecessidadeProducaoLinha[]): Map<string, number> {
     return new Map(
       this.colunas
         .filter((it) => it.campo.tipo == 'QUANTIDADE')
@@ -356,7 +480,7 @@ export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair
   }
 
   numero(valor: number | string | null): string {
-    return Number(valor || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    return FORMATO_NUMERO.format(Number(valor || 0));
   }
 
   /**

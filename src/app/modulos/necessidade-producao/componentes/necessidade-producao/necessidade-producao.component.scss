@@ -60,3 +60,25 @@
     vertical-align: baseline;
   }
 }
+
+.necessidade-producao {
+  .calc-erro {
+    color: #b00020;
+    font-weight: 600;
+    cursor: help;
+  }
+
+  .calc-erro-total {
+    color: #ffc107;
+    font-weight: bold;
+    cursor: help;
+  }
+
+  tfoot .calc-erro-total {
+    color: #b00020;
+  }
+}
+
+.necessidade-producao tr.grupo-linha .calc-erro {
+  color: #ffc107;
+}

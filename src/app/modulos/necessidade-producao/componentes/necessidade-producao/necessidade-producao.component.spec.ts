@@ -249,6 +249,158 @@ describe('NecessidadeProducaoComponent', () => {
       expect(component.grupos[0].totais.get('emProducao')).toBe(10);
     });
 
+    describe('colunas calculadas', () => {
+      const calc = (id: string, formula: string, casas = 2, cor: string | null = null) => ({ id, nome: id.toUpperCase(), formula, cor, casas });
+      const layoutCom = (calculadas: any[]) => ({
+        v: 1 as const,
+        colunas: [...CATALOGO_NECESSIDADE_PADRAO.campos.map((c) => ({ id: c.id, visivel: true, cor: null })), ...calculadas.map((c) => ({ id: c.id, visivel: true, cor: null }))],
+        calculadas,
+      });
+      const carregar = (calculadas: any[]) => {
+        visoes.get.and.returnValue(of({ catalogo: CATALOGO_NECESSIDADE_PADRAO, layout: layoutCom(calculadas), salvo: true }));
+        component.ngOnInit();
+      };
+      const gerar = (...linhas: NecessidadeProducaoLinha[]) => {
+        service.get.and.returnValue(of(resultado(linhas)));
+        component.gerar();
+      };
+
+      it('soma que estoura (Infinity) vira estado de erro, sem mostrar infinito; o "*" das linhas excluidas continua', () => {
+        carregar([calc('c_dobro', '{estoque} * 2'), calc('c_razao', '{estoque} / {pedido}')]);
+        gerar(linha('A', 1e308, 1), linha('B', 1e308, 0));
+        const dobro = component.colunas.find((it) => it.campo.id == 'c_dobro')!;
+        const razao = component.colunas.find((it) => it.campo.id == 'c_razao')!;
+        // 2e308 por linha ja e NAO_FINITO: as duas linhas ficam fora e a soma fica 0, com 2 erros
+        expect(component.textoErro(dobro, component.linhas[0])).toBeTruthy();
+        expect(component.totais().get('c_dobro')).toBe(0);
+        expect(component.errosCalculadas().get('c_dobro')).toBe(2);
+        // 1e308 + 1e308 nas fixas estoura a soma
+        expect(component.totais().get('estoque')).toBe(Infinity);
+        expect(component.totalInvalido(component.totais().get('estoque'))).toBeTrue();
+        expect(component.totalInvalido(5)).toBeFalse();
+        expect(component.totalInvalido(undefined)).toBeFalse();
+        // razao: A = 1e308, B em erro (pedido 0)
+        expect(component.errosCalculadas().get('c_razao')).toBe(1);
+        expect(component.totalInvalido(component.totais().get('c_razao'))).toBeFalse();
+      });
+
+      it('soma de calculadas que estoura sem linha em erro tambem e invalida', () => {
+        carregar([calc('c_a', '{estoque} / 1')]);
+        gerar(linha('A', 1e308, 0), linha('B', 1e308, 0));
+        expect(component.errosCalculadas().get('c_a')).toBe(0);
+        expect(component.totalInvalido(component.totais().get('c_a'))).toBeTrue();
+        expect(component.grupos[0].erros.get('c_a')).toBe(0);
+      });
+
+      it('totais, grupos e linhas ficam em cache enquanto nada muda e refazem quando muda', () => {
+        carregar([calc('c_a', '{estoque} + 1')]);
+        gerar(linha('A', 1, 0), linha('B', 0, 0));
+        const grupos = component.grupos;
+        expect(component.grupos).toBe(grupos);
+        expect(component.totais()).toBe(component.totais());
+        expect(component.linhas.length).toBe(1);
+
+        component.ocultarSemMovimento = false;
+        expect(component.grupos).not.toBe(grupos);
+        expect(component.linhas.length).toBe(2);
+
+        const antes = component.grupos;
+        (component as any).montarColunas();
+        expect(component.grupos).not.toBe(antes);
+        gerar(linha('C', 5, 5));
+        expect(component.linhas.map((it) => it.itemCode)).toEqual(['C']);
+      });
+
+      it('a ordem de calculo e feita uma vez por layout, nao por linha', () => {
+        carregar([calc('c_b', '{c_a} * 2'), calc('c_a', '{estoque} + 1')]);
+        expect((component as any).ordemCalculo).toEqual(['c_a', 'c_b']);
+        gerar(linha('A', 1, 0), linha('B', 2, 0));
+        const col = component.colunas.find((it) => it.campo.id == 'c_b')!;
+        expect(component.linhas.map((l) => col.ler(l))).toEqual([4, 6]);
+      });
+
+      it('desenha a coluna calculada depois das fixas e calcula por linha', () => {
+        carregar([calc('c_saldo', '{estoque} - {pedido}', 1)]);
+        gerar(linha('A', 100, 30), linha('B', 10, 25));
+        const col = component.colunas.at(-1)!;
+        expect(col.campo.rotulo).toBe('C_SALDO');
+        expect(col.calculada).toBeTruthy();
+        expect(component.linhas.map((l) => col.ler(l))).toEqual([70, -15]);
+        expect(component.celulaNumero(col, 70)).toBe('70,0');
+      });
+
+      it('erro vira marcador com texto, nunca 0, e fica fora da soma com "*"', () => {
+        carregar([calc('c_razao', '{estoque} / {pedido}')]);
+        gerar(linha('A', 100, 50), linha('B', 10, 0), linha('C', 30, 10));
+        const col = component.colunas.at(-1)!;
+        const [a, b, c] = component.linhas;
+        expect(col.ler(a)).toBe(2);
+        expect(col.ler(b)).toBeNull();
+        expect(component.textoErro(col, b)).toBe('Divisão por zero');
+        expect(component.textoErro(col, a)).toBeNull();
+        // soma das linhas (2 + 3), sem a linha em erro
+        expect(component.totais().get('c_razao')).toBe(5);
+        expect(component.errosCalculadas().get('c_razao')).toBe(1);
+        expect(component.grupos[0].totais.get('c_razao')).toBe(5);
+        expect(component.grupos[0].erros.get('c_razao')).toBe(1);
+        expect(component.textoErrosTotal(1)).toBe('1 linha com erro fora da soma');
+        expect(component.textoErrosTotal(2)).toBe('2 linhas com erro fora da soma');
+      });
+
+      it('calculada que depende de outra e de coluna fixa oculta', () => {
+        carregar([calc('c_a', '{estoque} + {pedido}'), calc('c_b', '{c_a} * 2')]);
+        component.layout = component.layout.map((it) => ({ ...it, visivel: it.id == 'c_b' }));
+        (component as any).montarColunas();
+        gerar(linha('A', 1, 2));
+        expect(component.colunas.map((it) => it.campo.id)).toEqual(['c_b']);
+        expect(component.colunas[0].ler(component.linhas[0])).toBe(6);
+      });
+
+      it('coluna de erro propaga DEPENDENCIA e a celula nao mostra 0', () => {
+        carregar([calc('c_a', '1 / 0'), calc('c_b', '{c_a} + 1')]);
+        gerar(linha('A', 1, 2));
+        const b = component.colunas.at(-1)!;
+        expect(component.textoErro(b, component.linhas[0])).toContain('erro');
+        expect(b.ler(component.linhas[0])).toBeNull();
+      });
+
+      it('formula que cita campo de texto ou desconhecido da erro, sem ler a linha por chave arbitraria', () => {
+        carregar([calc('c_a', '{grupo} + {constructor}')]);
+        gerar(linha('A', 1, 2));
+        expect(component.textoErro(component.colunas.at(-1)!, component.linhas[0])).toBeTruthy();
+      });
+
+      it('cor propria vira estilo de cabecalho e celula, com texto de contraste', () => {
+        carregar([calc('c_a', '1', 0, '#003366'), calc('c_b', '1', 0, null)]);
+        const [a, b] = component.colunas.slice(-2);
+        expect(component.estiloCabecalho(a)).toEqual({ 'background-color': '#003366', color: '#ffffff' });
+        expect(component.estiloCelula(a)).toEqual({ 'background-color': '#00336626' });
+        expect(component.estiloCabecalho(b)).toBeNull();
+        expect(component.estiloCelula(b)).toBeNull();
+      });
+
+      it('"Colunas" leva as calculadas e a primeira linha como amostra', () => {
+        carregar([calc('c_a', '{estoque}')]);
+        gerar(linha('A', 7, 3));
+        modal.show.and.returnValue({ content: { salvou: new Subject() }, onHidden: new Subject() });
+        component.configurarColunas();
+        const estado = modal.show.calls.mostRecent().args[1].initialState;
+        expect(estado.calculadas.map((it: any) => it.id)).toEqual(['c_a']);
+        expect(estado.amostra).toEqual(jasmine.objectContaining({ estoque: 7, pedido: 3 }));
+      });
+
+      it('depois de salvar a tela mostra as calculadas novas', () => {
+        const salvou = new Subject<any>();
+        modal.show.and.returnValue({ content: { salvou }, onHidden: new Subject() });
+        visoes.get.and.returnValue(of({ catalogo: CATALOGO_NECESSIDADE_PADRAO, layout: layoutCom([]), salvo: true }));
+        component.ngOnInit();
+        gerar(linha('A', 5, 1));
+        component.configurarColunas();
+        salvou.next(layoutCom([calc('c_novo', '{estoque} * 2')]));
+        expect(component.colunas.at(-1)!.ler(component.linhas[0])).toBe(10);
+      });
+    });
+
     it('em producao leva os depositos do relatorio no detalhe; pedido nao', () => {
       service.get.and.returnValue(of(resultado([linha('A', 5, 50)])));
       service.getDetalhe.and.returnValue(of({ itemCode: 'A', detalhe: 'EM_PRODUCAO', documentos: [], filiais: [11], total: 0 }));

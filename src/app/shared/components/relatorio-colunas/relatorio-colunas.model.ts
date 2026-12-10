@@ -19,10 +19,19 @@ export interface ColunaLayout {
   cor: string | null;
 }
 
+/** Coluna calculada: `formula` usa {id} de campos QUANTIDADE do catalogo ou de outras calculadas da mesma visao. */
+export interface CalculadaLayout {
+  id: string;
+  nome: string;
+  formula: string;
+  cor: string | null;
+  casas: number;
+}
+
 export interface LayoutRelatorio {
   v: 1;
   colunas: ColunaLayout[];
-  calculadas: unknown[];
+  calculadas: CalculadaLayout[];
 }
 
 export interface VisaoRelatorio {

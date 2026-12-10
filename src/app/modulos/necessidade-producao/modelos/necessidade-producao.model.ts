@@ -53,6 +53,8 @@ export interface GrupoLinhaProduto {
   nome: string;
   linhas: NecessidadeProducaoLinha[];
   totais: Map<string, number>;
+  /** Colunas calculadas: quantas linhas do grupo ficaram em erro (fora da soma). */
+  erros: Map<string, number>;
 }
 
 /** Celula clicada: o `detalhe` do campo no catalogo. */

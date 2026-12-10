@@ -2,13 +2,33 @@
 .modal-dialog.modal-colunas-config {
   max-width: 96vw;
   width: 960px;
+  // Quase a tela toda: o .modal-content enche o dialog e o corpo rola; cabecalho e rodape ficam fixos.
+  height: calc(100vh - 2rem);
   margin: 1rem auto;
 
   .modal-content {
-    max-height: calc(100vh - 2rem);
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  // O ngx-bootstrap poe o componente dentro do .modal-content: o host e quem vira a coluna flex.
+  app-relatorio-colunas-config {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+  }
+
+  .modal-header,
+  .modal-footer {
+    flex: 0 0 auto;
   }
 
   .colunas-config {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
   }
 
@@ -44,4 +64,27 @@
 
 .cdk-drag-animating {
   transition: transform 200ms ease;
+}
+
+.modal-dialog.modal-colunas-config {
+  .calc-card.calc-invalida { border-color: #dc3545; }
+  .calc-cabeca { background: #f8f9fa; }
+  .calc-alternar { text-decoration: none; color: inherit; white-space: normal; }
+  .calc-formula { font-family: SFMono-Regular, Menlo, Consolas, monospace; }
+  .calc-cor { width: 2.5rem; height: 2rem; padding: 0; border: 1px solid #ced4da; }
+  .calc-sugestoes { position: absolute; z-index: 5; max-height: 12rem; overflow-y: auto; left: 5px; right: 5px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
+  .calc-sugestoes .list-group-item { cursor: pointer; }
+  .calc-previa { padding: 0.375rem 0.5rem; border: 1px dashed #adb5bd; border-radius: 0.2rem; background: #fff; }
+  .paleta-botoes { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+  .paleta-op { min-width: 2.25rem; font-weight: bold; }
+  .legenda { display: flex; gap: 0.5rem; }
+
+  // Campo fixo: borda cheia e icone de banco; coluna calculada: borda tracejada e icone de calculadora. Nao depende so da cor.
+  .f-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.45rem; border-radius: 0.8rem; line-height: 1.6; font-size: 0.85rem; }
+  .f-chip-fixo { background: #e7f1ff; color: #003d99; border: 1px solid #3b82f6; }
+  .f-chip-calc { background: #f3e8ff; color: #5b21b6; border: 1px dashed #7c3aed; }
+  .f-chip-desc { background: #fff3f3; color: #b00020; border: 1px solid #b00020; }
+  .formula-chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+  .f-sim { font-weight: 600; }
+  .f-x { color: #b00020; text-decoration: underline wavy; }
 }
