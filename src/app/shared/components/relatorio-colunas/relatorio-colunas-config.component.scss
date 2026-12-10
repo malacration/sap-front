@@ -1,0 +1,47 @@
+// ViewEncapsulation.None: o .modal-dialog fica fora do componente.
+.modal-dialog.modal-colunas-config {
+  max-width: 96vw;
+  width: 960px;
+  margin: 1rem auto;
+
+  .modal-content {
+    max-height: calc(100vh - 2rem);
+  }
+
+  .colunas-config {
+    overflow-y: auto;
+  }
+
+  .coluna-item {
+    display: flex;
+    align-items: center;
+    background: #fff;
+  }
+
+  .coluna-item:focus-visible {
+    outline: 2px solid #007bff;
+    outline-offset: -2px;
+  }
+
+  .coluna-alca {
+    cursor: grab;
+    color: #6c757d;
+  }
+
+  .coluna-placeholder {
+    min-height: 3rem;
+    background: rgba(0, 123, 255, 0.1);
+    border: 1px dashed #007bff;
+  }
+}
+
+.cdk-drag-preview.coluna-item {
+  display: flex;
+  align-items: center;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.cdk-drag-animating {
+  transition: transform 200ms ease;
+}

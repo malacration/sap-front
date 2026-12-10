@@ -1,0 +1,53 @@
+<div class="modal-header">
+  <h4 class="modal-title" [id]="idTitulo">Configurar colunas</h4>
+  <button type="button" class="close" aria-label="Fechar" (click)="fechar()"><span aria-hidden="true">&times;</span></button>
+</div>
+
+<div class="modal-body colunas-config" role="group" [attr.aria-labelledby]="idTitulo">
+  <p class="text-muted small mb-2" id="relatorio-colunas-dica">
+    Marque as colunas que quer ver e arraste para mudar a ordem. Pelo teclado, foque a coluna e use Alt + seta para cima
+    ou para baixo, ou os botões. A coluna Produto é sempre a primeira. A escolha vale só para você.
+  </p>
+
+  @if (erro) {
+    <div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle mr-2"></i>{{ erro }}</div>
+  }
+
+  <ul class="list-group coluna-lista" cdkDropList (cdkDropListDropped)="soltar($event)" aria-label="Colunas">
+    <li class="list-group-item coluna-item coluna-fixa text-muted">
+      <i class="fas fa-lock mr-3" aria-hidden="true"></i>Produto <span class="small ml-2">(fixa)</span>
+    </li>
+    @for (coluna of rascunho; track coluna.id; let i = $index) {
+      <li
+        #linha
+        cdkDrag
+        [cdkDragDisabled]="salvando"
+        class="list-group-item coluna-item"
+        tabindex="0"
+        aria-describedby="relatorio-colunas-dica"
+        (keydown)="aoTeclar($event, i)"
+      >
+        <span class="coluna-alca mr-3" cdkDragHandle aria-hidden="true" title="Arraste para reordenar"><i class="fas fa-grip-vertical"></i></span>
+        <div class="custom-control custom-checkbox mr-auto">
+          <input type="checkbox" class="custom-control-input" [id]="'coluna-' + coluna.id" [(ngModel)]="coluna.visivel" [disabled]="salvando" />
+          <label class="custom-control-label" [for]="'coluna-' + coluna.id">{{ rotulo(coluna.id) }}</label>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary mr-1" [disabled]="salvando || i == 0" (click)="moverFocando(i, -1)"
+          [attr.aria-label]="'Mover ' + rotulo(coluna.id) + ' para cima'"><i class="fas fa-arrow-up"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="salvando || i == rascunho.length - 1" (click)="moverFocando(i, 1)"
+          [attr.aria-label]="'Mover ' + rotulo(coluna.id) + ' para baixo'"><i class="fas fa-arrow-down"></i></button>
+        <div class="coluna-placeholder" *cdkDragPlaceholder></div>
+      </li>
+    }
+  </ul>
+
+  <div class="sr-only" aria-live="polite" role="status">{{ aviso }}</div>
+</div>
+
+<div class="modal-footer">
+  <button type="button" class="btn btn-outline-secondary mr-auto" [disabled]="salvando" (click)="restaurarPadrao()">Restaurar padrão</button>
+  <button type="button" class="btn btn-secondary" [disabled]="salvando" (click)="fechar()">Cancelar</button>
+  <button type="button" class="btn btn-primary" [disabled]="salvando || !sujo" (click)="salvar()">
+    {{ salvando ? 'Salvando...' : 'Salvar' }}
+  </button>
+</div>

@@ -43,6 +43,7 @@ import { PainelExpedicaoPedidosComponent } from './modulos/ordem-carregamento/co
 import { PainelVendasComponent } from './modulos/painel-vendas/componentes/painel-vendas/painel-vendas.component';
 import { PainelVendasV2Component } from './modulos/painel-vendas/componentes/painel-vendas-v2/painel-vendas-v2.component';
 import { TicketFreteComponent } from './modulos/relatorio-frete/componentes/ticket-frete/ticket-frete.component';
+import { podeSairGuard } from './shared/components/relatorio-colunas/pode-sair.guard';
 import { NecessidadeProducaoComponent } from './modulos/necessidade-producao/componentes/necessidade-producao/necessidade-producao.component';
 import { NecessidadeProducaoDetalheComponent } from './modulos/necessidade-producao/componentes/necessidade-producao-detalhe/necessidade-producao-detalhe.component';
 import { OrdemCarregamentoStatementComponent } from './modulos/ordem-carregamento/componentes/statement';
@@ -435,7 +436,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
     title: 'Produção',
     path: 'producao',
     canActivate: [authGuard],
-    data: ["icon:fa-brands fa-product-hunt", "role:qualidade"],
+    data: ["icon:fa-brands fa-product-hunt", "role:producao", "role:qualidade"],
     children: [
       // /producao era a tela de reprocessamento antes de virar grupo. Sem title, nao vira item do menu.
       { path: '', redirectTo: 'reprocessamento', pathMatch: 'full' },
@@ -473,7 +474,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
         // Documentos de uma celula, aberta pelo modal em nova aba. Fora do menu.
         path: 'necessidade-producao/detalhe',
         title: 'Necessidade de Produção - Documentos',
-        data: ["hidden", "role:admin", "api:get:/relatorios/necessidade-producao/detalhe"],
+        data: ["hidden", "role:admin", "role:producao", "role:qualidade", "api:get:/relatorios/necessidade-producao/detalhe"],
         canActivate: [authGuard, roleGuard],
         component: NecessidadeProducaoDetalheComponent
       },
@@ -481,8 +482,9 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
         path: 'necessidade-producao',
         title: 'Necessidade de Produção',
         // "role:" vale com o menuPorPermissao desligado; ligado, decide o rules.yml de /relatorios/necessidade-producao.
-        data: ["icon:fas fa-industry", "role:admin", "api:get:/relatorios/necessidade-producao"],
+        data: ["icon:fas fa-industry", "role:admin", "role:producao", "role:qualidade", "api:get:/relatorios/necessidade-producao"],
         canActivate: [authGuard, roleGuard],
+        canDeactivate: [podeSairGuard],
         component: NecessidadeProducaoComponent
       },
     ]

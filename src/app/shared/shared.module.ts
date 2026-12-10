@@ -35,6 +35,8 @@ import { SapLinkButtonComponent } from './components/sap-link-button/sap-link-bu
 import { SapLinkButtonDemoComponent } from './components/sap-link-button/sap-link-button-demo.component';
 import { BsDatepickerModule } from 'ngx-bootstrap/datepicker';
 import { CampoDataComponent } from './components/campo-data/campo-data.component';
+import { DragDropModule } from '@angular/cdk/drag-drop';
+import { RelatorioColunasConfigComponent } from './components/relatorio-colunas/relatorio-colunas-config.component';
 
 @NgModule({
   providers: [
@@ -65,7 +67,8 @@ import { CampoDataComponent } from './components/campo-data/campo-data.component
     QrcodeComponent,
     SapLinkButtonComponent,
     SapLinkButtonDemoComponent,
-    CampoDataComponent
+    CampoDataComponent,
+    RelatorioColunasConfigComponent
   ],
   imports: [
     CommonModule,
@@ -77,7 +80,8 @@ import { CampoDataComponent } from './components/campo-data/campo-data.component
     BrowserModule,
     ReactiveFormsModule,
     QRCodeComponent,
-    BsDatepickerModule
+    BsDatepickerModule,
+    DragDropModule
   ],
   exports: [
     TranslatePipe, TranslateDirective,
@@ -103,6 +107,7 @@ import { CampoDataComponent } from './components/campo-data/campo-data.component
     SapLinkButtonComponent,
     SapLinkButtonDemoComponent,
     CampoDataComponent,
+    RelatorioColunasConfigComponent,
   ]
 })
 export class SharedModule {}

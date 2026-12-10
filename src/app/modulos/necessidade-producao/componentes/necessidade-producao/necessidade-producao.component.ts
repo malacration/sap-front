@@ -1,23 +1,71 @@
-import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
+import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
+import { Subscription } from 'rxjs';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { Option, OptionGroup } from '../../../../sap/model/form/option';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { PodeSair } from '../../../../shared/components/relatorio-colunas/pode-sair.guard';
+import { aplicarLayout } from '../../../../shared/components/relatorio-colunas/aplicar-layout';
+import { CampoCatalogo, CatalogoRelatorio, ColunaLayout } from '../../../../shared/components/relatorio-colunas/relatorio-colunas.model';
 import {
+  abrirConfigColunas,
+  RelatorioColunasConfigComponent,
+} from '../../../../shared/components/relatorio-colunas/relatorio-colunas-config.component';
+import { RelatorioVisoesService } from '../../../../shared/components/relatorio-colunas/relatorio-visoes.service';
+import {
+  CATALOGO_NECESSIDADE_PADRAO,
   DepositoNecessidade,
+  DETALHES_NECESSIDADE,
   DetalheNecessidade,
   GrupoLinhaProduto,
   NecessidadeProducao,
   NecessidadeProducaoDetalhe,
   NecessidadeProducaoDetalheFiltro,
+  NecessidadeProducaoFiltro,
   NecessidadeProducaoLinha,
+  RELATORIO_NECESSIDADE_ID,
 } from '../../modelos/necessidade-producao.model';
 import { NecessidadeProducaoService } from '../../service/necessidade-producao.service';
 import { queryParamsDetalhe, ROTA_DETALHE, tituloDetalhe } from '../necessidade-producao-detalhe/necessidade-producao-detalhe.component';
 
+type ValorCelula = number | string | null;
+
+/** Coluna a desenhar: o campo do catalogo e como ler o valor dele na linha. */
+export interface ColunaTela {
+  campo: CampoCatalogo;
+  ler: (linha: NecessidadeProducaoLinha) => ValorCelula;
+}
+
 /**
- * Necessidade de producao: o que tem em estoque, o que ja foi pedido e o que esta vendido sem
- * previsao, por produto. Substitui a aba DADOS da planilha PEDIDOS COMERCIAL.
+ * Leitores por id de campo do catalogo (= nome da propriedade no JSON). A tela le a linha so por aqui,
+ * nunca por um indice vindo do layout; id que o backend inventar e nao esta aqui nao vira coluna.
+ */
+const LEITORES = new Map<string, (linha: NecessidadeProducaoLinha) => ValorCelula>([
+  ['grupo', (l) => l.grupo],
+  ['estoque', (l) => l.estoque],
+  ['pedido', (l) => l.pedido],
+  ['contratoVendaFutura', (l) => l.contratoVendaFutura],
+  ['semPrevisao', (l) => l.semPrevisao],
+  ['emProducao', (l) => l.emProducao],
+  ['emCarregamento', (l) => l.emCarregamento],
+]);
+
+const QUANTIDADES = ['estoque', 'pedido', 'contratoVendaFutura', 'semPrevisao', 'emProducao', 'emCarregamento'];
+
+const TITULOS_COLUNA = new Map<string, string>([
+  ['estoque', 'Saldo nos depósitos do estoque'],
+  ['pedido', 'Pedidos de venda em aberto das filiais da venda, sem os de simples faturamento'],
+  ['contratoVendaFutura', 'Das filiais da venda: saldo de contrato de venda futura sem pedido'],
+  ['semPrevisao', 'Das filiais da venda: o que falta entregar do simples faturamento'],
+  ['emProducao', 'Ordens de produção em andamento, nos depósitos do estoque'],
+  ['emCarregamento', 'Pedidos e notas em ordem de carregamento'],
+]);
+
+/**
+ * Necessidade de producao: o que tem em estoque, o que ja foi pedido, o que esta vendido sem
+ * previsao e o que ja esta em producao ou carregamento, por produto. As colunas (quais e em que ordem)
+ * sao do usuario: "Colunas" abre a configuracao, salva no backend. Substitui a aba DADOS da planilha PEDIDOS COMERCIAL.
  *
  * A faixa de produtos define os depositos possiveis, e deles saem as filiais. Depois os dois filtros
  * sao independentes: depositos somam o Estoque, filiais somam a venda (Pedido e Sem previsao). Assim
@@ -30,10 +78,24 @@ import { queryParamsDetalhe, ROTA_DETALHE, tituloDetalhe } from '../necessidade-
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class NecessidadeProducaoComponent implements OnInit {
+export class NecessidadeProducaoComponent implements OnInit, OnDestroy, PodeSair {
   itemDe = 'PAC0000000';
   itemAte = 'PAC9999999';
   ocultarSemMovimento = true;
+
+  catalogo: CatalogoRelatorio = CATALOGO_NECESSIDADE_PADRAO;
+  layout: ColunaLayout[] = aplicarLayout(CATALOGO_NECESSIDADE_PADRAO, null);
+  /** Colunas visiveis, na ordem do layout (alem de Produto, que e fixa). */
+  colunas: ColunaTela[] = [];
+  /**
+   * Visao do usuario carregada com sucesso: so entao da para editar. Se o GET falhou a tela segue com o padrao, mas
+   * editar partiria do padrao e gravaria por cima do que o usuario salvou.
+   */
+  visaoCarregada = false;
+  visaoErro = false;
+  carregandoVisao = false;
+  private configRef?: BsModalRef<RelatorioColunasConfigComponent>;
+  private configSalvou?: Subscription;
 
   depositos: DepositoNecessidade[] = [];
   // Texto, como o Option.value do app-select: numero aqui faria a caixa marcada aparecer desmarcada.
@@ -46,6 +108,8 @@ export class NecessidadeProducaoComponent implements OnInit {
   gruposDepositos: OptionGroup[] = [];
 
   resultado: NecessidadeProducao | null = null;
+  /** O que foi pedido ao gerar (nao o que esta nos filtros agora): o detalhe da celula repete isto. */
+  private filtroGerado: NecessidadeProducaoFiltro | null = null;
   carregandoDepositos = false;
   carregando = false;
   erro: string | null = null;
@@ -60,11 +124,85 @@ export class NecessidadeProducaoComponent implements OnInit {
   constructor(
     private service: NecessidadeProducaoService,
     private alert: AlertService,
-    private router: Router
-  ) {}
+    private router: Router,
+    private visoes: RelatorioVisoesService,
+    private modal: BsModalService
+  ) {
+    this.montarColunas();
+  }
 
   ngOnInit(): void {
     this.carregarDepositos();
+    this.carregarVisao();
+  }
+
+  /** Falhou: fica o catalogo padrao (a tela segue usavel), sem editar, e "tentar novamente" chama isto de novo. */
+  carregarVisao(): void {
+    this.carregandoVisao = true;
+    this.visaoErro = false;
+    this.visoes.get(RELATORIO_NECESSIDADE_ID).subscribe({
+      next: (visao) => {
+        this.catalogo = visao.catalogo;
+        this.layout = aplicarLayout(visao.catalogo, visao.layout);
+        this.montarColunas();
+        this.visaoCarregada = true;
+        this.carregandoVisao = false;
+      },
+      error: () => {
+        this.visaoErro = true;
+        this.carregandoVisao = false;
+      },
+    });
+  }
+
+  /** canDeactivate: modal de colunas aberto com alteracoes pergunta antes de sair; salvando ou "continuar editando" mantem a rota. */
+  podeSair(): boolean | Promise<boolean> {
+    const modal = this.configRef?.content;
+    return modal ? modal.confirmarFechamento().then(() => true, () => false) : true;
+  }
+
+  ngOnDestroy(): void {
+    this.fecharConfig();
+  }
+
+  configurarColunas(): void {
+    if (!this.visaoCarregada) return;
+    this.fecharConfig();
+    const ref = abrirConfigColunas(this.modal, { relatorioId: RELATORIO_NECESSIDADE_ID, catalogo: this.catalogo, colunas: this.layout });
+    this.configRef = ref;
+    // A assinatura morre com o modal: nao segura a tela antiga.
+    this.configSalvou = ref.content?.salvou.subscribe((gravado) => {
+      this.layout = aplicarLayout(this.catalogo, gravado);
+      this.montarColunas();
+    });
+    ref.onHidden?.subscribe(() => {
+      if (this.configRef != ref) return;
+      this.configSalvou?.unsubscribe();
+      this.configSalvou = undefined;
+      this.configRef = undefined;
+    });
+  }
+
+  /** Solta a assinatura e, se o modal ainda esta aberto (a tela esta saindo), fecha sem confirmar. */
+  private fecharConfig(): void {
+    this.configSalvou?.unsubscribe();
+    this.configSalvou = undefined;
+    this.configRef?.content?.descartarEFechar();
+    this.configRef = undefined;
+  }
+
+  private montarColunas(): void {
+    this.colunas = this.layout
+      .filter((it) => it.visivel)
+      .flatMap((it) => {
+        const campo = this.catalogo.campos.find((c) => c.id == it.id);
+        const ler = LEITORES.get(it.id);
+        return campo && ler ? [{ campo, ler }] : [];
+      });
+  }
+
+  tituloColuna(coluna: ColunaTela): string {
+    return TITULOS_COLUNA.get(coluna.campo.id) ?? coluna.campo.rotulo;
   }
 
   /** Nova faixa de produtos: refaz os depositos possiveis e limpa o que nao existe mais. */
@@ -97,16 +235,18 @@ export class NecessidadeProducaoComponent implements OnInit {
     if (!this.faixaValida()) return;
     this.carregando = true;
     this.erro = null;
+    const filtro: NecessidadeProducaoFiltro = {
+      itemDe: this.itemDe,
+      itemAte: this.itemAte,
+      filiais: this.filiaisSelecionadas.map((it) => Number(it)),
+      depositos: this.depositosSelecionados,
+    };
     this.service
-      .get({
-        itemDe: this.itemDe,
-        itemAte: this.itemAte,
-        filiais: this.filiaisSelecionadas.map((it) => Number(it)),
-        depositos: this.depositosSelecionados,
-      })
+      .get(filtro)
       .subscribe({
         next: (resultado) => {
           this.resultado = resultado;
+          this.filtroGerado = filtro;
           this.carregando = false;
         },
         error: (e) => {
@@ -117,15 +257,19 @@ export class NecessidadeProducaoComponent implements OnInit {
   }
 
   /**
-   * Clique na celula Pedido ou Sem previsao: lista os documentos no modal. As filiais sao as que o
-   * backend somou no relatorio, nao o que esta marcado agora nos filtros.
+   * Clique numa celula com `detalhe` no catalogo: lista os documentos no modal. Faixa e filiais sao as que o usuario
+   * escolheu ao gerar (nenhuma = todas; o backend as resolve como na consulta), e os depositos, no em producao, os que o
+   * backend somou. Nada disso e o que esta marcado agora nos filtros.
    */
-  abrirDetalhe(linha: NecessidadeProducaoLinha, detalhe: DetalheNecessidade): void {
-    if (!this.resultado) return;
+  abrirDetalhe(linha: NecessidadeProducaoLinha, detalhe: string | undefined): void {
+    if (!this.resultado || !this.filtroGerado || !DETALHES_NECESSIDADE.includes(detalhe as DetalheNecessidade)) return;
     const filtro: NecessidadeProducaoDetalheFiltro = {
       itemCode: linha.itemCode,
-      detalhe,
-      filiais: this.resultado.filiais,
+      detalhe: detalhe as DetalheNecessidade,
+      filiais: this.filtroGerado.filiais,
+      itemDe: this.filtroGerado.itemDe,
+      itemAte: this.filtroGerado.itemAte,
+      ...(detalhe == 'EM_PRODUCAO' ? { depositos: this.resultado.depositos } : {}),
     };
     this.celula = { linha, filtro };
     this.detalhe = null;
@@ -159,18 +303,15 @@ export class NecessidadeProducaoComponent implements OnInit {
     return this.celula ? `${tituloDetalhe(this.celula.filtro.detalhe)} · ${this.celula.linha.itemName}` : 'Documentos';
   }
 
-  /** Menor "a fabricar" primeiro: o produto que mais falta para atender o que ja foi pedido. */
+  /** Na ordem que o backend mandou. Sem movimento = todas as quantidades zeradas, mesmo as de colunas ocultas. */
   get linhas(): NecessidadeProducaoLinha[] {
     const linhas = this.resultado?.linhas ?? [];
-    const visiveis = this.ocultarSemMovimento
-      ? linhas.filter((it) => it.estoque != 0 || it.pedido != 0 || it.semPrevisao != 0)
-      : linhas;
-    return [...visiveis].sort((a, b) => a.aFabricar - b.aFabricar || a.itemCode.localeCompare(b.itemCode));
+    return this.ocultarSemMovimento ? linhas.filter((it) => QUANTIDADES.some((id) => Number(LEITORES.get(id)!(it)) != 0)) : linhas;
   }
 
   /**
    * Produtos agrupados pela linha (U_linha_sustennutri), na ordem dos valores validos do SAP; sem
-   * linha vai por ultimo. Dentro do grupo segue o menor a fabricar primeiro.
+   * linha vai por ultimo. Dentro do grupo segue a ordem do backend.
    */
   get grupos(): GrupoLinhaProduto[] {
     const porLinha = new Map<string, { nome: string; ordem: number; linhas: NecessidadeProducaoLinha[] }>();
@@ -186,34 +327,20 @@ export class NecessidadeProducaoComponent implements OnInit {
     });
     return [...porLinha.entries()]
       .sort(([, a], [, b]) => a.ordem - b.ordem || a.nome.localeCompare(b.nome))
-      .map(([chave, grupo]) => ({
-        chave,
-        nome: grupo.nome,
-        linhas: grupo.linhas,
-        estoque: this.somar(grupo.linhas, 'estoque'),
-        pedido: this.somar(grupo.linhas, 'pedido'),
-        aFabricar: this.somar(grupo.linhas, 'aFabricar'),
-        semPrevisao: this.somar(grupo.linhas, 'semPrevisao'),
-      }));
+      .map(([chave, grupo]) => ({ chave, nome: grupo.nome, linhas: grupo.linhas, totais: this.totais(grupo.linhas) }));
   }
 
-  total(campo: 'estoque' | 'pedido' | 'aFabricar' | 'semPrevisao'): number {
-    return this.somar(this.linhas, campo);
+  /** Soma das linhas de cada coluna de quantidade visivel, por id. */
+  totais(linhas: NecessidadeProducaoLinha[] = this.linhas): Map<string, number> {
+    return new Map(
+      this.colunas
+        .filter((it) => it.campo.tipo == 'QUANTIDADE')
+        .map((it) => [it.campo.id, linhas.reduce((soma, linha) => soma + Number(it.ler(linha) || 0), 0)])
+    );
   }
 
   trackByGrupo(_: number, grupo: GrupoLinhaProduto): string {
     return grupo.chave;
-  }
-
-  private somar(linhas: NecessidadeProducaoLinha[], campo: 'estoque' | 'pedido' | 'aFabricar' | 'semPrevisao'): number {
-    return linhas.reduce((soma, it) => soma + Number(it[campo] || 0), 0);
-  }
-
-  descricaoSemPrevisao(linha: NecessidadeProducaoLinha): string {
-    return (
-      `Contrato de venda futura: ${this.numero(linha.contratoVendaFutura)}\n` +
-      `Simples faturamento: ${this.numero(linha.simplesFaturamento)}`
-    );
   }
 
   get resumoDepositos(): string {
@@ -228,7 +355,7 @@ export class NecessidadeProducaoComponent implements OnInit {
       : usadas.map((filial) => this.opcoesFiliais.find((it) => it.value == String(filial))?.description ?? filial).join(', ');
   }
 
-  numero(valor: number): string {
+  numero(valor: number | string | null): string {
     return Number(valor || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   }
 
