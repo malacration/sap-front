@@ -2,7 +2,7 @@ name: Dependency review
 
 # Gate de dependencias pela base de vulnerabilidades do GitHub (GitHub Advisory Database).
 # O dependency graph le o package-lock.json direto do repositorio (sem envio de snapshot);
-# o PR e comparado com a branch base.
+# o PR e comparado com a branch base. Funciona igual em PR de fork (so leitura).
 on:
   pull_request:
 
@@ -23,4 +23,5 @@ jobs:
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
-          comment-summary-in-pr: on-failure
+          # Comentar no PR exige escrita, que PR de fork nao tem: la o resumo fica so no job.
+          comment-summary-in-pr: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'on-failure' || 'never' }}
