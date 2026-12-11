@@ -43,7 +43,7 @@
       @for (documento of documentos; track trackBy($index, documento)) {
         <tr>
           <td class="text-nowrap">
-            @if (semPrevisao) {
+            @if (mostraTipo) {
               <span class="badge mr-1" [ngClass]="classeTipo(documento.tipo)">{{ rotulo(documento.tipo) }}</span>
             }
             <app-sap-link-button
@@ -53,6 +53,9 @@
               [somenteCopiar]="!link(documento)"
               [title]="link(documento) ? 'Abrir em nova aba' : 'Copiar número'"
             ></app-sap-link-button>
+            @if (documento.ordemCarregamento) {
+              <div class="text-muted small">Ord. carregamento {{ documento.ordemCarregamento }}</div>
+            }
           </td>
           <td class="text-nowrap">{{ data(documento.data) }}</td>
           @if (!semPrevisao || !compacto) {
@@ -84,7 +87,7 @@
             <td class="text-right">{{ numero(documento.quantidade) }}</td>
           }
           @if (!compacto) {
-            <td class="text-right">{{ numero(documento.entregue) }}</td>
+            <td class="text-right">{{ semEntregue(documento) ? '—' : numero(documento.entregue) }}</td>
           }
           @if (semPrevisao && !compacto) {
             <td class="text-right">{{ numero(documento.emPedido) }}</td>
@@ -106,7 +109,7 @@
             <th class="text-right">{{ numero(total('quantidade')) }}</th>
           }
           @if (!compacto) {
-            <th class="text-right">{{ numero(total('entregue')) }}</th>
+            <th class="text-right">{{ documentos.every(semEntregue) ? '—' : numero(total('entregue')) }}</th>
           }
           @if (semPrevisao && !compacto) {
             <th class="text-right">{{ numero(total('emPedido')) }}</th>

@@ -29,9 +29,12 @@ export class NecessidadeProducaoService {
     return this.http.get<NecessidadeProducao>(this.baseUrl, { params });
   }
 
-  /** Documentos de uma celula. So a venda, entao so as filiais. */
+  /** Documentos de uma celula: as filiais da venda e, no em producao, os depositos do estoque. */
   getDetalhe(filtro: NecessidadeProducaoDetalheFiltro): Observable<NecessidadeProducaoDetalhe> {
-    const params = this.filiais(new HttpParams().set('itemCode', filtro.itemCode).set('detalhe', filtro.detalhe), filtro.filiais);
+    let params = this.filiais(new HttpParams().set('itemCode', filtro.itemCode).set('detalhe', filtro.detalhe), filtro.filiais);
+    // O backend recusa (400) so um dos limites: os dois ou nenhum.
+    if (filtro.itemDe && filtro.itemAte) params = params.set('itemDe', filtro.itemDe).set('itemAte', filtro.itemAte);
+    (filtro.depositos ?? []).forEach((deposito) => (params = params.append('depositos', deposito)));
     return this.http.get<NecessidadeProducaoDetalhe>(this.baseUrl + '/detalhe', { params });
   }
 

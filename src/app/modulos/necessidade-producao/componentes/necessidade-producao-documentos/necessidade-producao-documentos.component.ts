@@ -9,6 +9,7 @@ const ROTULOS: Record<TipoDocumentoNecessidade, string> = {
   PEDIDO: 'Pedido',
   VENDA_FUTURA: 'Venda futura',
   SIMPLES_FATURAMENTO: 'Simples faturamento',
+  ORDEM_PRODUCAO: 'Ordem de produção',
 };
 
 /**
@@ -31,8 +32,14 @@ export class NecessidadeProducaoDocumentosComponent {
     return this.detalhe?.documentos ?? [];
   }
 
+  /** Colunas de contrato e de nota de simples faturamento: mostram o que ja virou pedido. */
   get semPrevisao(): boolean {
-    return this.detalhe?.detalhe == 'SEM_PREVISAO';
+    return this.detalhe?.detalhe == 'SEM_PREVISAO' || this.detalhe?.detalhe == 'CONTRATO';
+  }
+
+  /** Documentos de mais de um tipo na mesma lista: o selo diz qual e qual. */
+  get mostraTipo(): boolean {
+    return this.detalhe?.detalhe == 'SEM_PREVISAO' || this.detalhe?.detalhe == 'EM_CARREGAMENTO';
   }
 
   /** Subtotal por origem: no sem previsao separa venda futura de simples faturamento. */
@@ -43,6 +50,11 @@ export class NecessidadeProducaoDocumentosComponent {
       porTipo.set(it.tipo, { documentos: atual.documentos + 1, saldo: atual.saldo + Number(it.saldo || 0) });
     });
     return [...porTipo.entries()].map(([tipo, soma]) => ({ tipo, rotulo: ROTULOS[tipo], ...soma }));
+  }
+
+  /** Nota de simples faturamento dividida por ordem de carregamento: nao tem "entregue", a quantidade e o que foi alocado. */
+  semEntregue(documento: DocumentoNecessidade): boolean {
+    return documento.tipo == 'SIMPLES_FATURAMENTO' && !!documento.ordemCarregamento;
   }
 
   rotulo(tipo: TipoDocumentoNecessidade): string {
@@ -87,6 +99,6 @@ export class NecessidadeProducaoDocumentosComponent {
   }
 
   trackBy(_: number, it: DocumentoNecessidade): string {
-    return `${it.tipo}-${it.docEntry}-${it.deposito ?? ''}`;
+    return `${it.tipo}-${it.docEntry}-${it.deposito ?? ''}-${it.ordemCarregamento ?? ''}`;
   }
 }

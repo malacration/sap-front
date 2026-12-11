@@ -21,4 +21,19 @@ describe('NecessidadeProducaoDocumentosComponent', () => {
     expect(component.link(component.documentos[1])).toBeNull();
     expect(component.data('2026-04-14')).toBe('14/04/2026');
   });
+
+  it('o mesmo documento em duas ordens de carregamento tem chaves de lista diferentes', () => {
+    const component = new NecessidadeProducaoDocumentosComponent();
+    const a = { ...documento('PEDIDO', 10), deposito: '500.01', ordemCarregamento: 7 };
+    const b = { ...a, ordemCarregamento: 8 };
+    expect(component.trackBy(0, a)).not.toBe(component.trackBy(1, b));
+    expect(component.trackBy(0, a)).toBe(component.trackBy(5, { ...a }));
+  });
+
+  it('nota de simples faturamento por ordem de carregamento nao tem entregue; pedido e nota sem ordem tem', () => {
+    const component = new NecessidadeProducaoDocumentosComponent();
+    expect(component.semEntregue({ ...documento('SIMPLES_FATURAMENTO', 5), ordemCarregamento: 3 })).toBeTrue();
+    expect(component.semEntregue({ ...documento('PEDIDO', 5), ordemCarregamento: 3 })).toBeFalse();
+    expect(component.semEntregue(documento('SIMPLES_FATURAMENTO', 5))).toBeFalse();
+  });
 });

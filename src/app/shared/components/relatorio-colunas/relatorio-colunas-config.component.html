@@ -1,0 +1,313 @@
+<div class="modal-header">
+  <h4 class="modal-title" [id]="idTitulo">Colunas e visualizações</h4>
+  <button type="button" class="close" aria-label="Fechar" (click)="fechar()"><span aria-hidden="true">&times;</span></button>
+</div>
+
+<div role="tablist" aria-label="Seções" class="nav nav-tabs modal-abas px-3" (keydown)="aoTeclarAba($event)">
+  <button type="button" role="tab" id="aba-configurar" class="nav-link" [class.active]="aba == 'configurar'" [attr.aria-selected]="aba == 'configurar'"
+    aria-controls="painel-configurar" [attr.tabindex]="aba == 'configurar' ? 0 : -1" (click)="escolherAba('configurar')">Configurar</button>
+  <button type="button" role="tab" id="aba-visoes" class="nav-link" [class.active]="aba == 'visoes'" [attr.aria-selected]="aba == 'visoes'"
+    aria-controls="painel-visoes" [attr.tabindex]="aba == 'visoes' ? 0 : -1" (click)="escolherAba('visoes')">Visualizações</button>
+</div>
+
+<div class="modal-body colunas-config" role="group" [attr.aria-labelledby]="idTitulo">
+ <div role="tabpanel" id="painel-configurar" aria-labelledby="aba-configurar" [hidden]="aba != 'configurar'">
+  <div class="visao-atual d-flex flex-wrap align-items-center mb-2">
+    <span class="mr-2">
+      @if (visao) {
+        <b>{{ visao.nome }}</b>
+        <span class="badge ml-1" [ngClass]="visao.visibilidade == 'PUBLICA' ? 'badge-primary' : 'badge-secondary'">{{ visao.visibilidade == 'PUBLICA' ? 'Pública' : 'Privada' }}</span>
+        @if (!visao.minha) {
+          <span class="small text-muted ml-1">de {{ visao.donoNome }}</span>
+        }
+      } @else {
+        <b>Colunas pessoais</b> <span class="small text-muted">(sem visualização nomeada)</span>
+      }
+      @if (editandoPrevia) {
+        <span class="badge badge-warning ml-1">Prévia</span>
+      }
+    </span>
+  </div>
+
+  @if (editandoVisao) {
+    <div class="alert alert-primary py-2 d-flex flex-wrap align-items-center" role="status">
+      <span class="mr-auto">Editando a visualização "<b>{{ visao?.nome }}</b>". Salvar grava nela, sem mudar a sua visualização padrão.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="ocupado" (click)="cancelarEdicao()">Cancelar edição</button>
+    </div>
+  }
+
+  @if (editandoPrevia) {
+    <div class="alert alert-warning py-2 d-flex flex-wrap align-items-center" role="status">
+      <span class="mr-auto">Você está pré-visualizando esta visualização: ela não pode ser editada aqui. Defina-a como padrão ou crie uma cópia.</span>
+      <button type="button" class="btn btn-sm btn-success mr-1" [disabled]="trabalhando || listaOcupada || padraoEmUso()" (click)="definirPreviaComoPadrao()">Definir prévia como padrão</button>
+      <button type="button" class="btn btn-sm btn-primary mr-1" [disabled]="trabalhando || listaOcupada" (click)="criarCopia()">Criar cópia</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="ocupado" (click)="sairDaPrevia()">Sair da prévia</button>
+    </div>
+  } @else if (somenteLeitura) {
+    <div class="alert alert-info py-2 d-flex flex-wrap align-items-center" role="status">
+      <span class="mr-auto">Você não pode editar esta visualização{{ visao && !visao.minha ? ' (de ' + visao.donoNome + ')' : '' }}. Crie uma cópia para editar.</span>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="trabalhando || listaOcupada" (click)="criarCopia()">Criar cópia</button>
+    </div>
+  }
+
+  @if (previaDe && !editandoPrevia) {
+    <div class="alert alert-warning py-2 d-flex flex-wrap align-items-center" role="status">
+      <span class="mr-auto">A tela está mostrando a prévia de <b>{{ previaDe.nome }}</b>.</span>
+      <button type="button" class="btn btn-sm btn-success mr-1" [disabled]="trabalhando || listaOcupada || padraoEmUso()" (click)="definirPreviaComoPadrao()">Definir prévia como padrão</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="ocupado" (click)="sairDaPrevia()">Sair da prévia</button>
+    </div>
+  }
+
+  @if (conflito) {
+    <div class="alert alert-danger py-2 d-flex flex-wrap align-items-center" role="alert">
+      <span class="mr-auto">Esta visualização foi alterada; recarregue ou salve como cópia.</span>
+      <button type="button" class="btn btn-sm btn-outline-dark mr-1" [disabled]="ocupado" (click)="recarregarVisao()">Recarregar</button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="ocupado || !layoutNova" (click)="salvarComoCopia()">Salvar como cópia</button>
+    </div>
+  }
+
+  <p class="text-muted small mb-2" id="relatorio-colunas-dica">
+    Marque as colunas que quer ver e arraste para mudar a ordem. Pelo teclado, foque a coluna e use Alt + seta para cima
+    ou para baixo, ou os botões. A coluna Produto é sempre a primeira. A escolha vale só para você.
+  </p>
+
+  @if (erro) {
+    <div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle mr-2"></i>{{ erro }}</div>
+  }
+
+  <ul class="list-group coluna-lista" cdkDropList (cdkDropListDropped)="soltar($event)" aria-label="Colunas">
+    <li class="list-group-item coluna-item coluna-fixa text-muted">
+      <i class="fas fa-lock mr-3" aria-hidden="true"></i>Produto <span class="small ml-2">(fixa)</span>
+    </li>
+    @for (coluna of rascunho; track coluna.id; let i = $index) {
+      <li
+        #linha
+        cdkDrag
+        [cdkDragDisabled]="bloqueado"
+        class="list-group-item coluna-item"
+        tabindex="0"
+        aria-describedby="relatorio-colunas-dica"
+        (keydown)="aoTeclar($event, i)"
+      >
+        <span class="coluna-alca mr-3" cdkDragHandle aria-hidden="true" title="Arraste para reordenar"><i class="fas fa-grip-vertical"></i></span>
+        <div class="custom-control custom-checkbox mr-auto">
+          <input type="checkbox" class="custom-control-input" [id]="'coluna-' + coluna.id" [(ngModel)]="coluna.visivel" [disabled]="bloqueado" />
+          <label class="custom-control-label" [for]="'coluna-' + coluna.id">
+            @if (ehCalculada(coluna.id)) {
+              <i class="fas fa-calculator mr-1 text-muted" aria-hidden="true"></i><span class="sr-only">Coluna calculada: </span>
+            }
+            {{ rotulo(coluna.id) }}
+          </label>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary mr-1" [disabled]="bloqueado || i == 0" (click)="moverFocando(i, -1)"
+          [attr.aria-label]="'Mover ' + rotulo(coluna.id) + ' para cima'"><i class="fas fa-arrow-up"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="bloqueado || i == rascunho.length - 1" (click)="moverFocando(i, 1)"
+          [attr.aria-label]="'Mover ' + rotulo(coluna.id) + ' para baixo'"><i class="fas fa-arrow-down"></i></button>
+        <div class="coluna-placeholder" *cdkDragPlaceholder></div>
+      </li>
+    }
+  </ul>
+
+
+  <hr />
+  <h5 class="mb-1" id="calc-titulo">Colunas calculadas</h5>
+  <p class="text-muted small mb-2" id="calc-dica">
+    Crie colunas com fórmulas sobre os campos de quantidade e sobre outras colunas calculadas. Use + - * / e parênteses;
+    vírgula ou ponto nos decimais. O subtotal e o total de uma coluna calculada somam as linhas.
+  </p>
+
+  <div class="paleta" role="group" aria-label="Campos e operadores da fórmula">
+    <div class="legenda small mb-1" aria-label="Legenda">
+      <span class="f-chip f-chip-fixo"><i class="fas fa-database" aria-hidden="true"></i>Campo fixo</span>
+      <span class="f-chip f-chip-calc"><i class="fas fa-calculator" aria-hidden="true"></i>Coluna calculada</span>
+    </div>
+    <div class="paleta-botoes">
+      @for (q of quantidades; track q.id) {
+        <button type="button" class="btn btn-sm f-chip f-chip-fixo" [disabled]="bloqueado || !ativa" (mousedown)="$event.preventDefault()" (click)="inserir('{' + q.id + '}', true)"
+          [attr.aria-label]="'Inserir campo fixo ' + q.rotulo"><i class="fas fa-database" aria-hidden="true"></i>{{ q.rotulo }}</button>
+      }
+      @for (c of rascunhoCalc; track c.id) {
+        @if (c.id != ativa) {
+          <button type="button" class="btn btn-sm f-chip f-chip-calc" [ngStyle]="estiloChip(c.id)" [disabled]="bloqueado || !ativa" (mousedown)="$event.preventDefault()" (click)="inserir('{' + c.id + '}', true)"
+            [attr.aria-label]="'Inserir coluna calculada ' + (c.nome || 'sem nome')"><i class="fas fa-calculator" aria-hidden="true"></i>{{ c.nome || '(sem nome)' }}</button>
+        }
+      }
+    </div>
+    <div class="paleta-botoes mt-1">
+      @for (op of ['+', '-', '*', '/', '(', ')']; track op) {
+        <button type="button" class="btn btn-sm btn-outline-secondary paleta-op" [disabled]="bloqueado || !ativa" (mousedown)="$event.preventDefault()" (click)="inserir(op)"
+          [attr.aria-label]="'Inserir ' + op">{{ op }}</button>
+      }
+      @if (!ativa) {
+        <span class="small text-muted ml-2">Abra uma coluna e clique na fórmula para escolher onde inserir.</span>
+      }
+    </div>
+  </div>
+
+  @if (erroExcluir) {
+    <div class="alert alert-warning py-2 mt-2" role="alert">{{ erroExcluir }}</div>
+  }
+  @for (g of validacao.geral; track g) {
+    <div class="alert alert-danger py-2 mt-2" role="alert">{{ g }}</div>
+  }
+
+  @for (c of rascunhoCalc; track c.id) {
+    <div class="card calc-card mt-2" [class.calc-invalida]="errosDe(c.id).length > 0">
+      <div class="calc-cabeca d-flex align-items-center">
+        <button type="button" class="calc-alternar btn btn-link text-left flex-grow-1" [attr.aria-expanded]="aberta(c.id)" [attr.aria-controls]="'calc-corpo-' + c.id" (click)="alternar(c.id)">
+          <i class="fas mr-2" [class.fa-chevron-down]="aberta(c.id)" [class.fa-chevron-right]="!aberta(c.id)" aria-hidden="true"></i>
+          <b class="mr-2">{{ c.nome || '(sem nome)' }}</b>
+          <ng-container *ngTemplateOutlet="formulaChips; context: { $implicit: c.formula }"></ng-container>
+          @if (errosDe(c.id).length) {
+            <span class="badge badge-danger ml-2">Fórmula inválida</span>
+          }
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger mr-2" [disabled]="bloqueado" (click)="excluir(c)" [attr.aria-label]="'Excluir coluna ' + (c.nome || 'sem nome')">
+          <i class="fas fa-trash" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="calc-corpo p-3" [id]="'calc-corpo-' + c.id" [hidden]="!aberta(c.id)">
+        <div class="form-row">
+          <div class="col-md-5 form-group">
+            <label [for]="'calc-nome-' + c.id" class="small mb-0">Nome da coluna</label>
+            <input [id]="'calc-nome-' + c.id" class="form-control form-control-sm" [(ngModel)]="c.nome" [disabled]="bloqueado" autocomplete="off" />
+          </div>
+          <div class="col-md-2 form-group">
+            <label [for]="'calc-casas-' + c.id" class="small mb-0">Casas decimais</label>
+            <select [id]="'calc-casas-' + c.id" class="custom-select custom-select-sm" [ngModel]="c.casas" (ngModelChange)="c.casas = +$event" [disabled]="bloqueado">
+              @for (n of [0, 1, 2, 3, 4]; track n) {
+                <option [value]="n">{{ n }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-5 form-group">
+            <label [for]="'calc-cor-' + c.id" class="small mb-0">Cor da coluna</label>
+            <div class="d-flex align-items-center">
+              <input [id]="'calc-cor-' + c.id" type="color" class="calc-cor mr-2" [value]="c.cor || '#e9ecef'" [disabled]="bloqueado" (input)="aoEscolherCor(c, $event)" />
+              <span class="small mr-2">{{ c.cor || 'cor padrão' }}</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="bloqueado || !c.cor" (click)="corPadrao(c)">Cor padrão</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="col-md-6 form-group position-relative">
+            <label [for]="'calc-formula-' + c.id" class="small mb-0">Fórmula</label>
+            <textarea
+              [id]="'calc-formula-' + c.id"
+              class="form-control form-control-sm calc-formula"
+              rows="3"
+              spellcheck="false"
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              [attr.aria-expanded]="sugestaoDe == c.id"
+              [attr.aria-controls]="sugestaoDe == c.id ? 'calc-sug-' + c.id : null"
+              [attr.aria-activedescendant]="sugestaoDe == c.id && sugestoes.length ? idSugestao(c.id, sugestaoIdx) : null"
+              [attr.aria-invalid]="errosDe(c.id).length > 0"
+              [attr.aria-describedby]="'calc-erros-' + c.id"
+              [value]="c.formula"
+              [disabled]="bloqueado"
+              placeholder="Ex.: {estoque} - {pedido}"
+              (focus)="aoFocarFormula(c, $event)"
+              (click)="aoMoverCursor(c, $event)"
+              (keyup)="aoMoverCursor(c, $event)"
+              (select)="guardarCursor(c.id, $any($event.target))"
+              (input)="aoDigitar(c, $event)"
+              (keydown)="aoTeclarFormula(c, $event)"
+              (blur)="fecharSugestoes()"
+            ></textarea>
+            @if (sugestaoDe == c.id) {
+              <ul class="list-group calc-sugestoes" role="listbox" [id]="'calc-sug-' + c.id">
+                @for (sg of sugestoes; track sg.id; let k = $index) {
+                  <li class="list-group-item list-group-item-action py-1" role="option" [id]="idSugestao(c.id, k)" [class.active]="k == sugestaoIdx" [attr.aria-selected]="k == sugestaoIdx"
+                    (mousedown)="$event.preventDefault(); escolherSugestao(c, sg.id)">
+                    <i class="fas mr-1" [class.fa-calculator]="sg.calculada" [class.fa-database]="!sg.calculada" aria-hidden="true"></i>{{ sg.rotulo }}
+                    <span class="small text-muted ml-1">{{ '{' + sg.id + '}' }}</span>
+                  </li>
+                }
+              </ul>
+            }
+            <div class="small text-danger mt-1" [id]="'calc-erros-' + c.id" aria-live="polite">
+              @for (e of errosDe(c.id); track e) {
+                <div><i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>{{ e }}</div>
+              }
+            </div>
+          </div>
+
+          <div class="col-md-6 form-group">
+            <span class="small d-block">Prévia ({{ origemAmostra }})</span>
+            <div class="calc-previa">
+              <ng-container *ngTemplateOutlet="formulaChips; context: { $implicit: c.formula }"></ng-container>
+              <span class="mx-2" aria-hidden="true">=</span>
+              <span class="sr-only">resultado</span>
+              <b [class.text-danger]="previaComErro(c)" [class.text-muted]="!previaDisponivel(c)" [attr.title]="previaComErro(c) ? textoPrevia(c) : null">{{ previaComErro(c) ? '⚠ ' : '' }}{{ textoPrevia(c) }}</b>
+            </div>
+            @if (valoresUsados(c)) {
+              <div class="small text-muted mt-1">{{ valoresUsados(c) }}</div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <button type="button" class="btn btn-sm btn-outline-primary mt-2" [disabled]="bloqueado || rascunhoCalc.length >= limites.calculadas" (click)="nova()">
+    <i class="fas fa-plus mr-1" aria-hidden="true"></i>Nova coluna calculada
+  </button>
+  @if (rascunhoCalc.length >= limites.calculadas) {
+    <span class="small text-muted ml-2">Limite de {{ limites.calculadas }} colunas calculadas.</span>
+  }
+
+  <ng-template #formulaChips let-formula>
+    <span class="formula-chips">
+      @for (s of segmentos(formula); track $index) {
+        @if (s.tipo == 'ref') {
+          <span class="f-chip" [class.f-chip-fixo]="s.tipoRef == 'fixo'" [class.f-chip-calc]="s.tipoRef == 'calc'" [class.f-chip-desc]="s.tipoRef == 'desconhecido'" [ngStyle]="estiloChip(s.id!)">
+            <i class="fas" [class.fa-database]="s.tipoRef == 'fixo'" [class.fa-calculator]="s.tipoRef == 'calc'" [class.fa-question]="s.tipoRef == 'desconhecido'" aria-hidden="true"></i>{{ s.tipoRef == 'desconhecido' ? s.texto : rotulo(s.id!) }}<span class="sr-only"> ({{ s.tipoRef == 'fixo' ? 'campo fixo' : s.tipoRef == 'calc' ? 'coluna calculada' : 'desconhecido' }})</span>
+          </span>
+        } @else {
+          <span class="f-sim" [class.f-x]="s.tipo == 'x'">{{ s.texto }}</span>
+        }
+      }
+    </span>
+  </ng-template>
+
+  </div>
+
+  @if (visitouVisoes) {
+    <div role="tabpanel" id="painel-visoes" aria-labelledby="aba-visoes" [hidden]="aba != 'visoes'">
+      <app-relatorio-visoes-lista
+        [relatorioId]="relatorioId"
+        [atualCode]="atualCode"
+        [layoutNova]="layoutNova"
+        [liberar]="liberar"
+        [liberarExclusao]="liberarExclusao"
+        [definirPadrao]="definirPadrao"
+        [padraoEmUso]="padraoEmUso"
+        [editorOcupado]="editorOcupado"
+        (ocupadoMudou)="aoOcupada($event)"
+        (usar)="aoUsar($event)"
+        (previsualizar)="aoPrevisualizar($event)"
+        (editar)="aoEditar($event)"
+        (atualizada)="aoAtualizada($event)"
+        (excluida)="aoExcluida($event)"
+      ></app-relatorio-visoes-lista>
+    </div>
+  }
+
+  <div class="sr-only" aria-live="polite" role="status">{{ aviso }}</div>
+</div>
+
+<div class="modal-footer">
+  @if (aba == 'configurar') {
+    <button type="button" class="btn btn-outline-secondary mr-auto" [disabled]="bloqueado" (click)="restaurarPadrao()">Restaurar padrão</button>
+  }
+  <button type="button" class="btn btn-secondary" [disabled]="salvando" (click)="fechar()">{{ aba == 'configurar' ? 'Cancelar' : 'Fechar' }}</button>
+  @if (aba == 'configurar') {
+    <button type="button" class="btn btn-primary" [disabled]="bloqueado || conflito || !sujo || !validacao.valido" [attr.title]="validacao.valido ? null : 'Corrija as colunas calculadas inválidas para salvar'" (click)="salvar()">
+    {{ salvando ? 'Salvando...' : 'Salvar' }}
+    </button>
+  }
+</div>

@@ -28,16 +28,16 @@ export class AlertService {
     }
 
     /**
-     * Três saídas: confirmar (isConfirmed), negar (isDenied) ou cancelar/fechar (aborta tudo). O foco começa no botão de
-     * negar, então apertar Enter sem ler escolhe a opção mais segura.
+     * Confirmar (isConfirmed), negar (isDenied) ou, com `cancelar`, um terceiro botão "Cancelar". Esc e clicar fora
+     * sempre fecham (dismiss). O foco começa no botão de negar, então apertar Enter sem ler escolhe a opção mais segura.
      */
-    escolher(text: string, confirmar: string, negar: string, titulo: string = 'Atenção'): Promise<SweetAlertResult> {
+    escolher(text: string, confirmar: string, negar: string, titulo: string = 'Atenção', cancelar: boolean = true): Promise<SweetAlertResult> {
         return Swal.fire({
             title: titulo,
             text,
             icon: 'warning',
             showDenyButton: true,
-            showCancelButton: true,
+            showCancelButton: cancelar,
             confirmButtonText: confirmar,
             denyButtonText: negar,
             cancelButtonText: 'Cancelar',

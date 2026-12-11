@@ -2,9 +2,42 @@
   <div class="card card-primary">
     <div class="card-header">
       <h3 class="card-title"><b>Necessidade de Produção</b></h3>
+      <div class="card-tools">
+        @if (visaoErro) {
+          <span class="small mr-2">Não foi possível carregar suas colunas salvas.</span>
+          <button type="button" class="btn btn-sm btn-outline-light mr-2" (click)="carregarVisao()">Tentar novamente</button>
+        }
+        <button type="button" class="btn btn-sm btn-light" [disabled]="!visaoCarregada || carregandoVisao || definindoPadrao" (click)="configurarColunas()">
+          <i class="fas fa-columns mr-1" aria-hidden="true"></i>Colunas
+        </button>
+      </div>
     </div>
 
     <div class="card-body">
+      @if (aviso) {
+        <div class="alert alert-warning alert-dismissible py-2" role="alert">
+ <span>{{ aviso }}</span>
+          <button type="button" class="btn btn-sm btn-outline-dark ml-2" [disabled]="definindoPadrao" (click)="usarPadraoDoSistema()">Usar padrão do sistema</button>
+          <button type="button" class="close py-1" aria-label="Dispensar aviso" (click)="dispensarAviso()"><span aria-hidden="true">&times;</span></button>
+        </div>
+      }
+      @if (visaoCarregada) {
+        <div class="d-flex flex-wrap align-items-center mb-2 visao-barra">
+          <span class="small text-muted mr-1">Visualização:</span>
+          <b>{{ nomeVisao }}</b>
+          @if (previa) {
+            <span class="badge badge-warning ml-2">Prévia</span>
+            <span class="small text-muted ml-2">de {{ previa.donoNome }}; nada foi gravado</span>
+            <span class="ml-auto">
+              <button type="button" class="btn btn-sm btn-outline-secondary mr-1" (click)="sairDaPrevia()">Sair da prévia</button>
+              <button type="button" class="btn btn-sm btn-success" [disabled]="definindoPadrao" (click)="definirPreviaComoPadrao()">Definir prévia como padrão</button>
+            </span>
+          }
+        </div>
+        @if (erroPadrao) {
+          <div class="alert alert-danger py-2" role="alert">{{ erroPadrao }}</div>
+        }
+      }
       <div class="form-row align-items-end filtros">
         <div class="col-xl-2 col-md-3 col-sm-6">
           <label for="necessidade-item-de">Produto de</label>
@@ -51,7 +84,7 @@
 
       <div class="form-check mt-2">
         <input id="necessidade-ocultar" type="checkbox" class="form-check-input" [(ngModel)]="ocultarSemMovimento" />
-        <label for="necessidade-ocultar" class="form-check-label">Ocultar produtos sem estoque, pedido ou venda sem previsão</label>
+        <label for="necessidade-ocultar" class="form-check-label">Ocultar produtos sem movimento (tudo zerado)</label>
       </div>
 
       <div class="callout callout-info ajuda mt-2 mb-3">
@@ -63,8 +96,8 @@
             atender a venda, por exemplo a fábrica e o CD da filial.
           </li>
           <li>
-            <b>Filiais da venda:</b> de onde saem as colunas <b>Pedido</b> e <b>Sem previsão</b>. Entram os pedidos,
-            os contratos de venda futura e as notas de simples faturamento lançados nessas filiais.
+            <b>Filiais da venda:</b> de onde saem as colunas <b>Pedido</b>, <b>Contrato</b>, <b>Sem previsão</b> (simples
+            faturamento) e <b>Em carregamento</b>. Entram os documentos lançados nessas filiais.
           </li>
         </ol>
         <p class="mb-1">
@@ -72,8 +105,8 @@
           uma filial contra o estoque da fábrica mais o da própria filial. Sem nada marcado, o filtro considera todos.
         </p>
         <p class="mb-0 text-muted">
-          <b>A fabricar</b> = Estoque − Pedido; negativo é o que falta produzir. Clique em Pedido ou Sem previsão para
-          ver os documentos. Somente produtos ativos, na unidade de estoque.
+          Clique numa quantidade para ver os documentos por trás dela. Use <b>Colunas</b> para escolher o que mostrar e
+          em que ordem. Somente produtos ativos, na unidade de estoque.
         </p>
       </div>
 
@@ -102,26 +135,28 @@
             <thead class="thead-light">
               <tr>
                 <th>Produto</th>
-                <th>Grupo</th>
-                <th class="text-right" title="Saldo nos depósitos do estoque">Estoque</th>
-                <th class="text-right" title="Pedidos de venda em aberto das filiais da venda, sem os de simples faturamento">Pedido</th>
-                <th class="text-right" title="Estoque - pedido">A fabricar</th>
-                <th class="text-right" title="Das filiais da venda: saldo de contrato de venda futura sem pedido + o que falta entregar do simples faturamento">
-                  Sem previsão
-                </th>
+                @for (coluna of colunas; track coluna.campo.id) {
+                  <th [class.text-right]="coluna.campo.tipo == 'QUANTIDADE'" [title]="tituloColuna(coluna)" [ngStyle]="estiloCabecalho(coluna)">
+                    @if (coluna.calculada) {
+                      <i class="fas fa-calculator mr-1" aria-hidden="true"></i><span class="sr-only">Coluna calculada: </span>
+                    }
+                    {{ coluna.campo.rotulo }}
+                  </th>
+                }
               </tr>
             </thead>
             @for (grupo of grupos; track trackByGrupo($index, grupo)) {
               <tbody>
                 <tr class="grupo-linha">
-                  <th colspan="2">
+                  <th>
                     {{ grupo.nome }}
                     <span class="text-muted font-weight-normal small ml-1">{{ grupo.linhas.length }} produtos</span>
                   </th>
-                  <th class="text-right">{{ numero(grupo.estoque) }}</th>
-                  <th class="text-right">{{ numero(grupo.pedido) }}</th>
-                  <th class="text-right" [class.text-danger]="grupo.aFabricar < 0">{{ numero(grupo.aFabricar) }}</th>
-                  <th class="text-right">{{ numero(grupo.semPrevisao) }}</th>
+                  @for (coluna of colunas; track coluna.campo.id) {
+                    <th class="text-right">
+                      <ng-container *ngTemplateOutlet="celulaTotal; context: { coluna: coluna, valor: grupo.totais.get(coluna.campo.id), erros: grupo.erros.get(coluna.campo.id) }"></ng-container>
+                    </th>
+                  }
                 </tr>
                 @for (linha of grupo.linhas; track linha; let impar = $odd) {
                   <tr [class.zebra]="impar">
@@ -129,35 +164,35 @@
                       <b>{{ linha.itemName }}</b>
                       <div class="text-muted small">{{ linha.itemCode }} · {{ linha.unidade }}</div>
                     </td>
-                    <td class="small">{{ linha.grupo }}</td>
-                    <td class="text-right">{{ numero(linha.estoque) }}</td>
-                    <td class="text-right">
-                      @if (linha.pedido != 0) {
-                        <button
-                          type="button"
-                          class="btn btn-link btn-sm p-0 celula-detalhe"
-                          title="Ver os pedidos"
-                          (click)="abrirDetalhe(linha, 'PEDIDO')"
-                        >{{ numero(linha.pedido) }}</button>
+                    @for (coluna of colunas; track coluna.campo.id) {
+                      @if (coluna.calculada) {
+                        @let erroCelula = textoErro(coluna, linha);
+                        <td class="text-right" [ngStyle]="estiloCelula(coluna)">
+                          @if (erroCelula) {
+                            <span class="calc-erro" [title]="erroCelula" tabindex="0" [attr.aria-label]="'Erro: ' + erroCelula">
+                              <span aria-hidden="true">⚠</span> erro
+                            </span>
+                          } @else {
+                            {{ celulaNumero(coluna, coluna.ler(linha)) }}
+                          }
+                        </td>
+                      } @else if (coluna.campo.tipo == 'QUANTIDADE') {
+                        <td class="text-right">
+                          @if (coluna.campo.detalhe && coluna.ler(linha) != 0) {
+                            <button
+                              type="button"
+                              class="btn btn-link btn-sm p-0 celula-detalhe"
+                              [title]="tituloColuna(coluna) + '\nClique para ver os documentos'"
+                              (click)="abrirDetalhe(linha, coluna.campo.detalhe)"
+                            >{{ numero(coluna.ler(linha)) }}</button>
+                          } @else {
+                            {{ numero(coluna.ler(linha)) }}
+                          }
+                        </td>
                       } @else {
-                        {{ numero(linha.pedido) }}
+                        <td class="small">{{ coluna.ler(linha) }}</td>
                       }
-                    </td>
-                    <td class="text-right a-fabricar" [class.text-danger]="linha.aFabricar < 0">
-                      <b>{{ numero(linha.aFabricar) }}</b>
-                    </td>
-                    <td class="text-right">
-                      @if (linha.semPrevisao != 0) {
-                        <button
-                          type="button"
-                          class="btn btn-link btn-sm p-0 celula-detalhe"
-                          [title]="descricaoSemPrevisao(linha) + '\nClique para ver os contratos e notas'"
-                          (click)="abrirDetalhe(linha, 'SEM_PREVISAO')"
-                        >{{ numero(linha.semPrevisao) }}</button>
-                      } @else {
-                        {{ numero(linha.semPrevisao) }}
-                      }
-                    </td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -165,23 +200,38 @@
             @if (linhas.length == 0) {
               <tbody>
                 <tr>
-                  <td colspan="6" class="text-center text-muted">Nenhum produto na faixa e nos depósitos escolhidos.</td>
+                  <td [attr.colspan]="colunas.length + 1" class="text-center text-muted">Nenhum produto na faixa e nos depósitos escolhidos.</td>
                 </tr>
               </tbody>
             }
             @if (linhas.length > 0) {
+              @let totalGeral = totais();
+              @let errosGerais = errosCalculadas();
               <tfoot>
                 <tr>
-                  <th colspan="2">Total ({{ linhas.length }} produtos)</th>
-                  <th class="text-right">{{ numero(total('estoque')) }}</th>
-                  <th class="text-right">{{ numero(total('pedido')) }}</th>
-                  <th class="text-right" [class.text-danger]="total('aFabricar') < 0">{{ numero(total('aFabricar')) }}</th>
-                  <th class="text-right">{{ numero(total('semPrevisao')) }}</th>
+                  <th>Total ({{ linhas.length }} produtos)</th>
+                  @for (coluna of colunas; track coluna.campo.id) {
+                    <th class="text-right">
+                      <ng-container *ngTemplateOutlet="celulaTotal; context: { coluna: coluna, valor: totalGeral.get(coluna.campo.id), erros: errosGerais.get(coluna.campo.id) }"></ng-container>
+                    </th>
+                  }
                 </tr>
               </tfoot>
             }
           </table>
         </div>
+        <ng-template #celulaTotal let-coluna="coluna" let-valor="valor" let-erros="erros">
+          @if (coluna.campo.tipo == 'QUANTIDADE') {
+            @if (totalInvalido(valor)) {
+              <span class="calc-erro" title="A soma não é um número válido" tabindex="0" aria-label="Erro: a soma não é um número válido"><span aria-hidden="true">⚠</span> erro</span>
+            } @else {
+              {{ celulaNumero(coluna, valor) }}
+            }
+          }
+          @if (erros) {
+            <span class="calc-erro-total" [title]="textoErrosTotal(erros)" tabindex="0" [attr.aria-label]="textoErrosTotal(erros)">*</span>
+          }
+        </ng-template>
       }
     </div>
 
