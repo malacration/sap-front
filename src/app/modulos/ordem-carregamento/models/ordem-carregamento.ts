@@ -16,6 +16,8 @@ export class OrdemCarregamento {
   U_motorista: string 
   U_capacidadeCaminhao: number 
   U_transportadora: string 
+  // Valor pago a transportadoras terceiras; nao e o frete faturado ao cliente.
+  U_custoFrete?: number | null;
   pedidosVenda: any[] = [];
   pedidosVendaCarregados = false;
 

@@ -51,13 +51,16 @@
           </div>
           <div class="col-sm-2">
             <div class="form-group">
-              <app-localidade-search #localidadeSearch (selected)="selectLocalidade($event)"></app-localidade-search>
-              @if (localidade) {
-                <small class="text-muted">
-                  {{ localidade.Name }}
-                  <a href="javascript:void(0)" class="ml-1" (click)="limparLocalidade(localidadeSearch)" title="Buscar todas as localidades">
-                    <i class="fas fa-times"></i> limpar
-                  </a>
+              <app-localidade-search #localidadeSearch (selected)="selectLocalidade($event, localidadeSearch)"></app-localidade-search>
+              @if (localidades.length) {
+                <small class="d-block text-muted">
+                  @for (loc of localidades; track loc.Code) {
+                    <span class="badge badge-info mr-1">
+                      {{ loc.Name }}
+                      <a href="javascript:void(0)" class="text-white ml-1" (click)="removerLocalidade(loc)" [attr.aria-label]="'Remover ' + loc.Name"><i class="fas fa-times"></i></a>
+                    </span>
+                  }
+                  <a href="javascript:void(0)" (click)="limparLocalidades(localidadeSearch)" title="Buscar todas as localidades">limpar</a>
                 </small>
               }
             </div>
@@ -132,6 +135,7 @@
         <button
           class="btn btn-success btn-block"
           (click)="sendOrder()"
+          [disabled]="ordemCarregamento.DocEntry && !pedidosCarregados"
           >
           {{ ordemCarregamento.DocEntry ? 'Atualizar Ordem' : 'Criar Ordem' }}
         </button>
@@ -146,7 +150,7 @@
       }
     </div>
     @if (loading) {
-      <div class="overlay">
+      <div class="overlay overlay-spinner-visivel">
         <i class="fas fa-2x fa-sync-alt fa-spin"></i>
       </div>
     }

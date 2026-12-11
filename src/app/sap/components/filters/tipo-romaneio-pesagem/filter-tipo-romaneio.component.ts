@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { BusinessPlacesService } from '../../../service/business-places.service';
 import { BusinessPlace } from '../../../model/business-place';
 
@@ -6,7 +6,8 @@ import { BusinessPlace } from '../../../model/business-place';
 
 @Component({
   selector: 'filter-tipo-romaneio',
-  templateUrl: './filter-tipo-romaneio.component.html'
+  templateUrl: './filter-tipo-romaneio.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class FilterBusinessPlaceComponent implements OnInit {
   

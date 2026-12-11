@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
 import moment from 'moment';
 import { Branch } from '../../../../sap/model/branch';
 import { Localidade } from '../../../../sap/model/localidade/localidade';
@@ -9,7 +9,6 @@ import { OrdemCarregamento } from '../../models/ordem-carregamento';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { OrderSalesService } from '../../../sap-shared/_services/documents/order-sales.service';
 import { OrdemCarregamentoService } from '../../service/ordem-carregamento.service';
-import { LocalidadeService } from '../../../sap-shared/_services/localidade.service';
 import { OrdemCarregamentoDto } from '../../models/ordem-carregamento-dto';
 import { chaveSelecao, isFaturaReserva } from '../../models/fatura-reserva';
 import { SalesPerson } from '../../../../sap/model/sales-person/sales-person';
@@ -28,7 +27,8 @@ export class FormularioComponent implements OnInit, OnChanges {
   dtFinal: string | null = null;
   
   selectedBranch: Branch | null = null;
-  localidade: Localidade | null = null;
+  localidades: Localidade[] = [];
+  readonly maxLocalidades = 10;
   showStock: boolean = false;
   // '' = todos, 'pedido' ou 'nf-venda-futura' (parametro tipo de /carregamento/search)
   tipoDocumento: string = '';
@@ -39,7 +39,7 @@ export class FormularioComponent implements OnInit, OnChanges {
   temMaisPedidos = false;
   carregandoMais = false;
   // Filtros da busca em tela (Carregar Mais usa estes, nao os campos atuais) e numero da busca.
-  private filtrosBusca: { dataInicial: string; dataFinal: string; filial: string; localidade?: string; vendedor: any; cidade: string; tipo: string; frete: string };
+  private filtrosBusca: { dataInicial: string; dataFinal: string; filial: string; localidades: string[]; vendedor: any; cidade: string; tipo: string; frete: string };
   private buscaAtual = 0;
   paginaFaturas = 0;
   temMaisFaturas = false;
@@ -47,6 +47,9 @@ export class FormularioComponent implements OnInit, OnChanges {
   availableOrders: PedidoVenda[] = [];
   selectedOrders: PedidoVenda[] = [];
   loading = false;
+  // Edicao: so salva depois de carregar os pedidos/retiradas da ordem; lista vazia por erro apagaria tudo no backend.
+  pedidosCarregados = false;
+  private pedidosSub?: Subscription;
   isLoadingOrders = false;
   vendedor: any;
   
@@ -62,7 +65,6 @@ export class FormularioComponent implements OnInit, OnChanges {
   back = new EventEmitter<void>();
 
   constructor(
-    private localidadeService: LocalidadeService,
     private alertService: AlertService,
     private router: Router,
     private route: ActivatedRoute,
@@ -101,10 +103,14 @@ export class FormularioComponent implements OnInit, OnChanges {
       return;
     }
     this.loading = true;
-    this.orderSalesService.getPedidosBy(this.ordemCarregamento.DocEntry).subscribe({
+    this.pedidosCarregados = false;
+    // Troca de ordem no mesmo form: resposta atrasada da anterior nao pode sobrescrever a selecao.
+    this.pedidosSub?.unsubscribe();
+    this.pedidosSub = this.orderSalesService.getPedidosBy(this.ordemCarregamento.DocEntry).subscribe({
       next: (pedidos: PedidoVenda[]) => {
         this.selectedOrders = pedidos;
         this.initialSelectedOrders = [...pedidos];
+        this.pedidosCarregados = true;
         this.loading = false;
       },
       error: () => {
@@ -121,26 +127,29 @@ export class FormularioComponent implements OnInit, OnChanges {
     this.updateOrderName();
   }
 
-  limparLocalidade(busca: { clear(): void }): void {
+  limparLocalidades(busca: { clear(): void }): void {
     busca.clear();
-    this.localidade = null;
+    this.localidades = [];
   }
 
-  selectLocalidade(localidade: Localidade): void {
-    this.localidade = localidade;
-    this.localidadeService.get(localidade.Code).subscribe({
-      next: (loc: Localidade) => {
-        this.localidade = loc;
-        this.updateOrderName();
-      },
-      error: () => {
-        this.alertService.error('Erro ao carregar localidade.');
-      }
-    });
+  removerLocalidade(localidade: Localidade): void {
+    this.localidades = this.localidades.filter(l => l.Code !== localidade.Code);
+  }
+
+  // Cada escolha entra na lista e a busca volta vazia para a proxima (o backend aceita ate 10).
+  selectLocalidade(localidade: Localidade, busca: { clear(): void }): void {
+    busca.clear();
+    if (!localidade || this.localidades.some(l => l.Code === localidade.Code)) return;
+    if (this.localidades.length >= this.maxLocalidades) {
+      this.alertService.error(`Selecione no máximo ${this.maxLocalidades} localidades.`);
+      return;
+    }
+    this.localidades = [...this.localidades, localidade];
   }
 
 updateOrderName(): void {
-    if (this.isNameManuallyEdited) {
+    // Ordem existente mantem o nome salvo; so a nova gera automatico.
+    if (this.isNameManuallyEdited || this.ordemCarregamento?.DocEntry) {
         return;
     }
 
@@ -180,7 +189,7 @@ updateOrderName(): void {
 
     this.filtrosBusca = {
       dataInicial: this.dtInicial || '', dataFinal: this.dtFinal || '', filial: this.selectedBranch.Bplid,
-      localidade: this.localidade?.Code, vendedor: this.vendedor, cidade: this.cidade, tipo: this.tipoDocumento, frete: this.frete,
+      localidades: this.localidades.map(l => l.Code), vendedor: this.vendedor, cidade: this.cidade, tipo: this.tipoDocumento, frete: this.frete,
     };
     const busca = ++this.buscaAtual;
     this.isLoadingOrders = true;
@@ -244,7 +253,7 @@ updateOrderName(): void {
     if (f.tipo === 'nf-venda-futura') {
       return of({ content: [], temMais: false });
     }
-    return this.ordemCarregamentoService.searchPedidos(f.dataInicial, f.dataFinal, f.filial, f.localidade, f.vendedor, f.cidade, f.frete, pagina);
+    return this.ordemCarregamentoService.searchPedidos(f.dataInicial, f.dataFinal, f.filial, f.localidades, f.vendedor, f.cidade, f.frete, pagina);
   }
 
   private buscarFaturas(pagina: number): Observable<{ content: PedidoVenda[]; temMais: boolean }> {
@@ -252,7 +261,7 @@ updateOrderName(): void {
     if (f.tipo === 'pedido') {
       return of({ content: [], temMais: false });
     }
-    return this.ordemCarregamentoService.searchFaturas(f.dataInicial, f.dataFinal, f.filial, f.localidade, f.vendedor, f.cidade, pagina);
+    return this.ordemCarregamentoService.searchFaturas(f.dataInicial, f.dataFinal, f.filial, f.localidades, f.vendedor, f.cidade, pagina);
   }
 
   private naoSelecionados(documentos: PedidoVenda[]): PedidoVenda[] {
@@ -283,6 +292,7 @@ updateOrderName(): void {
   }
 
   sendOrder(): void {
+    if (this.ordemCarregamento?.DocEntry && !this.pedidosCarregados) return;
     if (!this.validateForm()) {
       return;
     }
@@ -305,8 +315,9 @@ updateOrderName(): void {
         .filter(p => isFaturaReserva(p) && Number(p.Quantity) > 0)
         .map(p => ({ docEntry: Number(p.DocEntry), lineNum: Number(p.BaseLine), quantidade: Number(p.Quantity) }));
 
+      // O custo do frete e editado na aba Logistica; campo ausente = backend nao mexe (evita gravar valor velho).
       const dto = new OrdemCarregamentoDto(
-        this.ordemCarregamento,
+        { ...this.ordemCarregamento, U_custoFrete: undefined } as OrdemCarregamento,
         pedidos.map(pedido => pedido.DocEntry),
         toRemove,
         faturasReserva
@@ -321,7 +332,8 @@ updateOrderName(): void {
         },
         error: (err) => {
           console.error(err);
-          this.alertService.error(err?.error?.message || 'Erro ao salvar a ordem.');
+          // O ErrorInterceptor ja mostra o corpo do erro; so avisa aqui quando nao ha corpo.
+          if (!err?.error) this.alertService.error('Erro ao salvar a ordem.');
           this.loading = false;
         }
       });
@@ -340,6 +352,8 @@ updateOrderName(): void {
   }
 
   private hydrateSelectedOrders(): void {
+    this.pedidosSub?.unsubscribe();
+    this.loading = false;
     if (!this.ordemCarregamento) {
       this.selectedOrders = [];
       this.initialSelectedOrders = [];
@@ -350,6 +364,7 @@ updateOrderName(): void {
     if (pedidos.length > 0) {
       this.selectedOrders = [...pedidos];
       this.initialSelectedOrders = [...pedidos];
+      this.pedidosCarregados = true;
       return;
     }
 

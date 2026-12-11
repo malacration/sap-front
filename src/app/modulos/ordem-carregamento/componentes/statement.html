@@ -70,10 +70,20 @@
           </ordem-carregamento-list>
         </div>
         @if (loading) {
-          <div class="overlay">
+          <div class="overlay overlay-spinner-visivel">
             <i class="fas fa-2x fa-sync-alt fa-spin"></i>
           </div>
         }
+      </div>
+    }
+
+    @if (carregandoOrdem && !showView() && !showEdit()) {
+      <div class="text-center p-4"><i class="fas fa-2x fa-sync-alt fa-spin"></i></div>
+    }
+    @if (erroCarga) {
+      <div class="alert alert-danger">
+        Não foi possível carregar a ordem de carregamento.
+        <button type="button" class="btn btn-link p-0 ml-2" (click)="handleFormBack()">Voltar para a lista</button>
       </div>
     }
 
