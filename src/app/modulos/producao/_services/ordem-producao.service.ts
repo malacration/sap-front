@@ -18,10 +18,15 @@ export class OrdemProducaoService {
         this.url = config.getHost()+"/ordens-producao"
     }
 
-    // status vazio = todos; varios status repetem o parametro (?status=A&status=B).
-    listar(page : number, status : Array<string> = []) : Observable<Page<OrdemProducao>> {
+    // status/tipo vazio = todos; varios repetem o parametro (?status=A&status=B). de/ate em AAAA-MM-DD (lancamento).
+    listar(page : number, status : Array<string> = [], tipos : Array<string> = [], de? : string, ate? : string) : Observable<Page<OrdemProducao>> {
         let params = new HttpParams().set('page', page.toString())
         status.forEach(it => params = params.append('status', it))
+        tipos.forEach(it => params = params.append('tipo', it))
+        if(de)
+            params = params.set('de', de)
+        if(ate)
+            params = params.set('ate', ate)
         return this.http.get<Page<any>>(this.url, { params }).pipe(
             map(pagina => ({ ...pagina, content: (pagina.content ?? []).map(OrdemProducao.from) }))
         )

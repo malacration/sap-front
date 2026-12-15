@@ -27,6 +27,14 @@ describe('OrdemProducao', () => {
     expect(ordem.validade).toBe('25/01/2027')
   })
 
+  it('quantidades da listagem saem no formato brasileiro e zero fica em branco', () => {
+    const ordem = OrdemProducao.from({ PlannedQuantity: 15167.5, CompletedQuantity: 69.899, RejectedQuantity: 0 })
+
+    expect(ordem.planejado).toBe('15.167,5')
+    expect(ordem.concluido).toBe('69,899')
+    expect(ordem.rejeitado).toBe('')
+  })
+
   it('ordem de producao a granel (PDC) nao inventa sacos nem peso do saco', () => {
     const ordem = OrdemProducao.from({ ItemNo: 'PDC0000002', PlannedQuantity: 3013.5, Produto: { PesoSaco: 1 } })
 

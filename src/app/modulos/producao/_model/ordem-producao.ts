@@ -8,6 +8,13 @@ export const STATUS_ORDEM_PRODUCAO : Array<Option> = [
     new Option('CANCELADA', 'Cancelada'),
 ]
 
+// Prefixo do produto aceito pelo backend em ?tipo=.
+export const TIPOS_ORDEM_PRODUCAO : Array<Option> = [
+    new Option('INS', 'Insumo (INS)'),
+    new Option('PDC', 'Produto (PDC)'),
+    new Option('PAC', 'Ensacado (PAC)'),
+]
+
 const ROTULO_STATUS_SAP : Record<string, string> = {
     boposPlanned: 'Planejada',
     boposReleased: 'Liberada',
@@ -108,6 +115,9 @@ export class OrdemProducao {
     lancamento : string
     inicio : string
     vencimento : string
+    planejado : string
+    concluido : string
+    rejeitado : string
 
     static from(json : any) : OrdemProducao {
         const ordem = Object.assign(new OrdemProducao(), json)
@@ -117,6 +127,10 @@ export class OrdemProducao {
         ordem.lancamento = dataBr(ordem.PostingDate)
         ordem.inicio = dataBr(ordem.StartDate)
         ordem.vencimento = dataBr(ordem.DueDate)
+        // Premix vem em kg com 3 casas (69.899); zero fica em branco, como o SAP mostra.
+        ordem.planejado = numeroBr(ordem.PlannedQuantity || null, 3)
+        ordem.concluido = numeroBr(ordem.CompletedQuantity || null, 3)
+        ordem.rejeitado = numeroBr(ordem.RejectedQuantity || null, 3)
         return ordem
     }
 
