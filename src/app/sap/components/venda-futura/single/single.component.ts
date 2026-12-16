@@ -11,6 +11,7 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { PixPagamentoStatus, PixService } from '../../../service/pix.service';
 import { ActionReturn } from '../../../../shared/components/action/action.model';
+import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
@@ -96,6 +97,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   @ViewChild('troca', { static: true }) trocaModal: ModalComponent;
   @ViewChild('vincularDevolucao', { static: true }) vincularDevolucaoModal: ModalComponent;
   @ViewChild(GerarPdfComponent) gerarPdfComponent: GerarPdfComponent;
+  @ViewChild('devolucaoEntrega', { static: true }) devolucaoEntrega: DevolucaoEntregaComponent;
   @ViewChild('previewModal', { static: true }) previewModal: ModalComponent;
   @ViewChild('modalPagamentoPix', { static: true }) modalPagamentoPix: ModalComponent;
   @ViewChild('vincularAdiantamento', { static: true }) vincularAdiantamentoModal: ModalComponent;
@@ -428,6 +430,9 @@ export class VendaFuturaSingleComponent implements OnInit {
   action(event: ActionReturn): void {
     if (event.type === 'devolver') {
       this.desfazerConcilicao(event.data.DocEntry);
+    }
+    if (event.type === 'emitirDevolucao') {
+      this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry);
     }
     if (event.type === 'baixarSpread') {
       this.baixarComSpread(event.data.DocEntry, event.data.DocNum);

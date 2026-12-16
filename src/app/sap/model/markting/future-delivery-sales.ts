@@ -104,12 +104,16 @@ export class DocumentLines {
     return Number(this.U_vf_estornada) === 1;
   }
 
+  /** Definido pelo DevolucaoEntregaComponent conforme o papel do usuario (o backend confere de novo). */
+  static podeEmitirDevolucao = false
+
   getActions(): Action[] {
+    const acoes: Action[] = []
     if(this.isVenda() && this.DocumentStatus == "bost_Close" && !this.estornada)
-      return [
-        new Action("Cancelar Conciliação", new ActionReturn("devolver", this), "far fa-times-circle", "danger")
-      ]
-    else
-      return []
+      acoes.push(new Action("Cancelar Conciliação", new ActionReturn("devolver", this), "far fa-times-circle", "danger"))
+    // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
+    if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
+      acoes.push(new Action("Emitir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
+    return acoes
   }
 }

@@ -414,6 +414,8 @@
     </div>
   </section>
 
+  <app-devolucao-entrega #devolucaoEntrega (concluida)="ngOnInit()"></app-devolucao-entrega>
+
   <app-modal #retirada [title]="'Retirada de Produtos'">
     <app-venda-futura-retirada
       [vendaFutura]="selected"
