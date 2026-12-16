@@ -97,6 +97,39 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - aviso da emissao', () => {
+  function montar(resultado: any) {
+    const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const alertas = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: true }),
+      info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
+    component.alertService = alertas;
+    component.vendaFuturaService = {
+      previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [] }),
+      emitirBoletos: () => of(resultado),
+    };
+    component.ngOnInit = () => {};
+    component.selected = { DocEntry: 1 };
+    return { component, alertas };
+  }
+
+  it('mostra a pendencia do BankPlus devolvida pela emissao', async () => {
+    const { component, alertas } = montar({ avisos: ['Adiantamento Nº 90 gerado, mas o boleto nao foi registrado'] });
+    component.confirmEmitirBoletos();
+    await Promise.resolve(); await Promise.resolve();
+    expect(alertas.error).toHaveBeenCalled();
+    expect(alertas.error.calls.mostRecent().args[0]).toContain('Nº 90');
+    expect(alertas.info).not.toHaveBeenCalled();
+  });
+
+  it('sem aviso mostra sucesso', async () => {
+    const { component, alertas } = montar({ avisos: [] });
+    component.confirmEmitirBoletos();
+    await Promise.resolve(); await Promise.resolve();
+    expect(alertas.info).toHaveBeenCalledWith('Adiantamentos gerados com sucesso.');
+    expect(alertas.error).not.toHaveBeenCalled();
+  });
+});
+
 describe('VendaFuturaSingleComponent - vincular adiantamento', () => {
   it('menu so aparece para admin ou vf_adiantamento', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;

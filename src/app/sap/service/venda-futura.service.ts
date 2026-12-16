@@ -149,7 +149,7 @@ export class VendaFuturaService{
     }
 
     emitirBoletos(docEntry : number){
-      return this.http.get<any>(this.url+"/emitir-boletos/"+docEntry)
+      return this.http.get<{ avisos?: string[] } | null>(this.url+"/emitir-boletos/"+docEntry)
     }
 
     previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {

@@ -325,8 +325,10 @@ export class VendaFuturaSingleComponent implements OnInit {
       .then(it => {
         if (it.isConfirmed) {
           this.vendaFuturaService.emitirBoletos(this.selected.DocEntry).subscribe({
-            next: () => {
-              this.alertService.info('Adiantamentos gerados com sucesso.');
+            next: (resultado: { avisos?: string[] } | null) => {
+              const avisos = resultado?.avisos ?? [];
+              if (avisos.length) this.alertService.error(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`, 'Atenção');
+              else this.alertService.info('Adiantamentos gerados com sucesso.');
             },
             error: () => {
               this.loadingCriaBoletos = false;
