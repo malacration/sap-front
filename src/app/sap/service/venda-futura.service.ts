@@ -17,6 +17,15 @@ export interface NegociacaoContrato {
   quantidadeParcelas : number | null
 }
 
+export interface PreviaAdiantamentos {
+  total: number;
+  saldo: number;
+  adiantamentos: Array<{
+    docEntry: number; docNum: number; vencimento: string; valor: number;
+    classe: string; valorConsiderado: number;
+  }>;
+}
+
 @Injectable({
     providedIn: 'root'
   })
@@ -141,6 +150,10 @@ export class VendaFuturaService{
 
     emitirBoletos(docEntry : number){
       return this.http.get<any>(this.url+"/emitir-boletos/"+docEntry)
+    }
+
+    previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {
+      return this.http.get<PreviaAdiantamentos>(`${this.url}/${docEntry}/previa-emissao-adiantamentos`);
     }
 
     vincularDevolucao(docEntryContrato : number, devolucaoDocNum : number, notaSaidaDocEntry : number) : Observable<any> {

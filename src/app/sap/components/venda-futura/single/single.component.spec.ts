@@ -1,5 +1,6 @@
 import { VendaFuturaSingleComponent } from './single.component';
 import { BoletoVf } from '../../../service/DownPaymentService';
+import { of } from 'rxjs';
 
 /**
  * Status do boleto na aba do contrato. Casos reais do HOMOLOG: 172 (pago e devolvido),
@@ -68,5 +69,30 @@ describe('VendaFuturaSingleComponent - status do boleto', () => {
       expect(c.statusBoletoLabel(b)).toBe('Aberto');
       expect(c.statusBoletoClass(b)).toBe('badge-warning');
     });
+  });
+});
+
+describe('VendaFuturaSingleComponent - previa de emissao', () => {
+  it('mostra o valor considerado dos devolvidos e permite cancelar', async () => {
+    const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const confirm = jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false });
+    const emitir = jasmine.createSpy('emitirBoletos');
+    component.alertService = { confirm };
+    component.vendaFuturaService = {
+      previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [
+        { docNum: 2, docEntry: 3, classe: 'DEVOLVIDO', valor: 50, valorConsiderado: 20 }
+      ] }),
+      emitirBoletos: emitir,
+    };
+    component.selected = { DocEntry: 1 };
+
+    component.confirmEmitirBoletos();
+    await Promise.resolve();
+
+    expect(confirm).toHaveBeenCalled();
+    expect(confirm.calls.mostRecent().args[0]).toContain('DEVOLVIDO');
+    expect(confirm.calls.mostRecent().args[0]).toContain('considerado');
+    expect(emitir).not.toHaveBeenCalled();
+    expect(component.loadingCriaBoletos).toBeFalse();
   });
 });

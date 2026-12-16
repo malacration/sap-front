@@ -297,10 +297,21 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   loadingCriaBoletos = false;
   confirmEmitirBoletos(): void {
-    this.alertService.confirm('Ao emitir os boletos, os prazos de pagamento passam a valer imediatamente. Essa ação é irreversível. Confirmar emissão?')
+    this.loadingCriaBoletos = true;
+    this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
+      next: previa => {
+        const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const detalhes = previa.adiantamentos.map(a =>
+          `Nº ${a.docNum} · DocEntry ${a.docEntry}: ${a.classe}, ${moeda(a.valor)}; considerado ${moeda(a.valorConsiderado)}`
+        ).join('\n') || 'Nenhum adiantamento vinculado.';
+        if (Number(previa.saldo) <= 0.01) {
+          this.loadingCriaBoletos = false;
+          this.alertService.info(`Não há saldo a gerar.\n${detalhes}`);
+          return;
+        }
+        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}\nConfirmar emissão?`)
       .then(it => {
         if (it.isConfirmed) {
-          this.loadingCriaBoletos = true;
           this.vendaFuturaService.emitirBoletos(this.selected.DocEntry).subscribe({
             next: () => {
               this.alertService.info('Boletos emitidos com sucesso.');
@@ -313,8 +324,14 @@ export class VendaFuturaSingleComponent implements OnInit {
               this.ngOnInit();
             }
           });
-        }
+        } else this.loadingCriaBoletos = false;
       });
+      },
+      error: () => {
+        this.loadingCriaBoletos = false;
+        this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
+      }
+    });
   }
 
   // ── Navegação e modais ───────────────────────────────────────────────────
