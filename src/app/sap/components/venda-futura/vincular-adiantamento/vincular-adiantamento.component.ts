@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { AlertService } from '../../../../shared/service/alert.service';
 import {
   AdiantamentoContratoService, AdiantamentoDoContrato, CandidatoVinculo, OperacaoContrato, PreviaVinculo,
@@ -25,20 +26,30 @@ export class VincularAdiantamentoComponent {
   substituir = new Set<number>();
   novo: number | null = null;
   resultado: OperacaoContrato | null = null;
+  private previaEmCurso: Subscription | null = null;
 
   constructor(private service: AdiantamentoContratoService, private alertService: AlertService) {}
 
+  /** Só a última prévia vale (como um switchMap): marcar/desmarcar rápido cancela a anterior. */
   carregar(): void {
+    this.previaEmCurso?.unsubscribe();
     this.carregando = true;
     this.resultado = null;
-    this.service.previaVinculo(this.contrato, [...this.substituir]).subscribe({
+    this.previaEmCurso = this.service.previaVinculo(this.contrato, [...this.substituir]).subscribe({
       next: previa => {
+        if (!this.mesmaSelecao(previa)) return;
         this.previa = previa;
         if (this.novo != null && !previa.candidatos.some(c => c.docEntry === this.novo && c.elegivel)) this.novo = null;
         this.carregando = false;
       },
       error: () => { this.carregando = false; },
     });
+  }
+
+  /** A prévia responde para o conjunto de substituições que foi pedido; outro conjunto é resposta velha. */
+  mesmaSelecao(previa: PreviaVinculo | null): boolean {
+    const pedidos = previa?.substituir ?? [];
+    return !!previa && pedidos.length === this.substituir.size && pedidos.every(e => this.substituir.has(e));
   }
 
   reiniciar(): void {
@@ -65,7 +76,8 @@ export class VincularAdiantamentoComponent {
 
   get podeConfirmar(): boolean {
     const c = this.candidatoEscolhido;
-    return !!this.previa && !this.carregando && !this.executando && this.previa.erros.length === 0 && !!c && c.elegivel;
+    return !!this.previa && this.mesmaSelecao(this.previa) && !this.carregando && !this.executando &&
+      this.previa.erros.length === 0 && !!c && c.elegivel;
   }
 
   badgeComparacao(c: CandidatoVinculo): { texto: string; classe: string } {
@@ -95,7 +107,7 @@ export class VincularAdiantamentoComponent {
       this.executando = true;
       this.service.vincular(this.contrato, {
         novoDocEntry: this.novo,
-        substituirDocEntries: [...this.substituir],
+        substituirDocEntries: [...this.previa.substituir],
         valorConferido: this.previa.saldoNecessario,
       }).subscribe({
         next: op => this.acompanhar(op),

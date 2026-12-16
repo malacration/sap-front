@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { VincularAdiantamentoComponent } from './vincular-adiantamento.component';
 import { CandidatoVinculo, OperacaoContrato, PreviaVinculo } from '../../../service/adiantamento-contrato.service';
 
@@ -30,7 +30,7 @@ describe('VincularAdiantamentoComponent', () => {
     alert.error.and.resolveTo({});
     component = new VincularAdiantamentoComponent(service, alert);
     component.contrato = 1;
-    service.previaVinculo.and.returnValue(of(previa()));
+    service.previaVinculo.and.callFake((_: number, substituir: number[]) => of(previa({ substituir })));
     component.reiniciar();
   });
 
@@ -54,6 +54,26 @@ describe('VincularAdiantamentoComponent', () => {
     expect(service.previaVinculo).toHaveBeenCalledWith(1, [3]);
     component.alternarSubstituicao({ ...component.previa.adiantamentos[0], docEntry: 4, substituivel: false });
     expect(service.previaVinculo).toHaveBeenCalledTimes(2);
+  });
+
+  it('resposta velha da previa e descartada e a confirmacao envia o conjunto da previa', () => {
+    const primeira = new Subject<PreviaVinculo>();
+    const segunda = new Subject<PreviaVinculo>();
+    service.previaVinculo.and.returnValues(primeira, segunda);
+    component.alternarSubstituicao(component.previa.adiantamentos[0]);
+    component.alternarSubstituicao(component.previa.adiantamentos[0]);
+    expect(primeira.observed).toBe(false);
+    primeira.next(previa({ substituir: [3], saldoNecessario: 0 }));
+    expect(component.previa.saldoNecessario).toBe(1000);
+    expect(component.carregando).toBe(true);
+    segunda.next(previa({ substituir: [] }));
+    expect(component.carregando).toBe(false);
+
+    component.escolher(component.previa.candidatos[0]);
+    expect(component.podeConfirmar).toBe(true);
+    component.substituir.add(3);
+    expect(component.podeConfirmar).toBe(false);
+    expect(component.mesmaSelecao(previa({ substituir: [3] }))).toBe(true);
   });
 
   it('badge mostra OK, tolerancia ou bloqueado', () => {
