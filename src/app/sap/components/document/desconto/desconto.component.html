@@ -40,13 +40,25 @@
         <input [ngClass]="tipoDesconto" type="number"
           class="form-control" [(ngModel)]="desconto" placeholder="{{placeHolderDesconto}}">
       </div>
-      @if (excedeDescontoMaximo) {
+      @if (excedeDescontoMaximo && carregandoLimite) {
+        <div class="alert alert-info py-2">Carregando o limite de desconto da tabela de preço...</div>
+      }
+      @if (excedeDescontoMaximo && limiteIndisponivel) {
         <div class="alert alert-danger py-2">
+          Não foi possível carregar o limite de desconto desta tabela de preço, então o desconto fica bloqueado.
+          <button type="button" class="btn btn-link btn-sm p-0" (click)="recarregarLimite.emit()">Tentar de novo</button>
+        </div>
+      }
+      @if (excedeDescontoMaximo && !limiteIndisponivel && !carregandoLimite) {
+        <div class="alert py-2" [ngClass]="permiteLiberacao ? 'alert-warning' : 'alert-danger'">
           Desconto acima do limite de {{descontoMaximo}}% permitido para essa tabela de preço.
+          @if (permiteLiberacao) {
+            <span>A troca vai pedir o código de liberação de desconto.</span>
+          }
         </div>
       }
       <div class="form-group right">
-        <button class="btn btn-primary mr-2" [disabled]="excedeDescontoMaximo" (click)="confirmarDesconto()">
+        <button class="btn btn-primary mr-2" [disabled]="bloqueado" (click)="confirmarDesconto()">
           Confirmar Desconto
         </button>
         <button class="btn btn-danger" (click)="cancelar()">

@@ -89,6 +89,7 @@
     </p>
     <div class="form-group">
       <card-itens
+        [permiteLiberacao]="true"
         [geralLoading]="loadingSalvar"
         [title]="'Novos Produtos'"
         (changeItens)="changeItensNovos($event)"
