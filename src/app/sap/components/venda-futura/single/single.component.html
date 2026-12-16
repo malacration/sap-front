@@ -41,7 +41,7 @@
                 @if (loadingCriaBoletos) {
                   <i class="fas fa-sync-alt fa-spin"></i>
                 }
-                {{ loadingCriaBoletos ? 'Emitindo...' : 'Emitir Boletos' }}
+                {{ loadingCriaBoletos ? 'Gerando...' : 'Gerar adiantamentos' }}
               </button>
               @if (podeGerarPix) {
                 <button class="dropdown-item" type="button" [disabled]="gerarPixLoading"
@@ -217,11 +217,11 @@
                 }
               </app-tab>
 
-              <app-tab tabTitle="Boletos">
+              <app-tab tabTitle="Adiantamentos">
                 @if (loadingBoletos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
-                    <p class="mt-2 text-muted small">Carregando boletos...</p>
+                    <p class="mt-2 text-muted small">Carregando adiantamentos...</p>
                   </div>
                 }
 
@@ -229,7 +229,7 @@
                   @if (boletos.length === 0) {
                     <div class="text-center text-muted py-4">
                       <i class="fas fa-file-invoice fa-2x mb-2"></i>
-                      <p>Nenhum boleto encontrado.</p>
+                      <p>Nenhum adiantamento encontrado.</p>
                     </div>
                   }
                   @for (boleto of boletos; track boleto; let i = $index) {
@@ -401,14 +401,14 @@
       @if (loadingCriaBoletos) {
         <div class="overlay d-flex align-items-center justify-content-center flex-column">
           <i class="fas fa-3x fa-sync-alt fa-spin"></i>
-          <p class="mt-3">Emitindo boletos, aguarde...</p>
+          <p class="mt-3">Gerando adiantamentos, aguarde...</p>
         </div>
       }
       @if (gerarPixLoading) {
         <div class="overlay d-flex align-items-center justify-content-center flex-column">
           <i class="fa-3x fa-pulse" [ngClass]="icons.pix.emitir"></i>
           <i class="fas fa-sync-alt fa-spin mt-2"></i>
-          <p class="mt-3">Gerando PIX para os boletos, aguarde...</p>
+          <p class="mt-3">Gerando PIX para os adiantamentos, aguarde...</p>
         </div>
       }
     </div>

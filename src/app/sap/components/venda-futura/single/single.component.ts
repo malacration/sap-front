@@ -319,12 +319,12 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.info(`Não há saldo a gerar.\n${detalhes}`);
           return;
         }
-        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}\nConfirmar emissão?`)
+        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}\nConfirmar geração?`)
       .then(it => {
         if (it.isConfirmed) {
           this.vendaFuturaService.emitirBoletos(this.selected.DocEntry).subscribe({
             next: () => {
-              this.alertService.info('Boletos emitidos com sucesso.');
+              this.alertService.info('Adiantamentos gerados com sucesso.');
             },
             error: () => {
               this.loadingCriaBoletos = false;
@@ -366,7 +366,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.alertService.confirm(
       `Devolver o adiantamento Nº ${boleto.DocNum} (DocEntry ${boleto.DocEntry})? Ele será desvinculado do contrato ` +
       'e receberá uma nota de crédito na sequência Cancelado. Isso não gera um novo adiantamento: ' +
-      'para cobrar o saldo use "Emitir Boletos".'
+      'para cobrar o saldo use "Gerar adiantamentos".'
     ).then(res => {
       if (!res.isConfirmed) return;
       this.devolvendoAdiantamento = boleto.DocEntry;
