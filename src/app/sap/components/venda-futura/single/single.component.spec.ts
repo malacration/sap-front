@@ -96,3 +96,16 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
     expect(component.loadingCriaBoletos).toBeFalse();
   });
 });
+
+describe('VendaFuturaSingleComponent - vincular adiantamento', () => {
+  it('menu so aparece para admin ou vf_adiantamento', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const comPapeis = (papeis: string[]) => ({ hasRole: (r: string) => papeis.includes(r) });
+    c.authService = comPapeis(['vendedor']);
+    expect(c.podeGerirAdiantamentos).toBe(false);
+    c.authService = comPapeis(['vf_adiantamento']);
+    expect(c.podeGerirAdiantamentos).toBe(true);
+    c.authService = comPapeis(['admin']);
+    expect(c.podeGerirAdiantamentos).toBe(true);
+  });
+});

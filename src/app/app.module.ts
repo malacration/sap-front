@@ -76,6 +76,7 @@ import { DocumentCoreComponent } from './sap/components/marketing-document/core/
 import { CotacaoService } from './sap/service/document/cotacao.service';
 import { VendaFuturaStatementComponent } from './sap/components/venda-futura/venda-futura-statement.component';
 import { VendaFuturaSingleComponent } from './sap/components/venda-futura/single/single.component';
+import { VincularAdiantamentoComponent } from './sap/components/venda-futura/vincular-adiantamento/vincular-adiantamento.component';
 import { PedidosVendaService } from './sap/service/document/pedidos-venda.service';
 import { PedidosVendaStatementComponent } from './sap/components/marketing-document/pedido-venda-statement/pedidos-venda-statement.component';
 import { DocumentListSingleComponent } from './sap/components/marketing-document/core/single-document-list/single-document-list.component';
@@ -189,6 +190,7 @@ registerLocaleData(localeBr);
     DocumentCoreComponent,
     VendaFuturaStatementComponent,
     VendaFuturaSingleComponent,
+    VincularAdiantamentoComponent,
     ParceiroNegocioComponent,
     ParceiroNegocioSingleComponent,
     RegiaoComponent,

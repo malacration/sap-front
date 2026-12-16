@@ -68,6 +68,12 @@
                   {{ gerarPixLoading ? 'Gerando PIX...' : 'Gerar PIX (Sem Juros)' }}
                 </button>
               }
+              @if (podeGerirAdiantamentos) {
+                <button class="dropdown-item" type="button"
+                  (click)="menuAberto = null; openModalVincularAdiantamento()">
+                  <i class="fa-solid fa-link"></i> Vincular / substituir adiantamento
+                </button>
+              }
             </div>
           </div>
 
@@ -449,6 +455,13 @@
         </button>
       </div>
     </div>
+  </app-modal>
+
+  <app-modal #vincularAdiantamento [title]="'Vincular / substituir adiantamento'" modalSize="lg">
+    <app-vincular-adiantamento
+      [contrato]="selected?.DocEntry"
+      (concluido)="adiantamentoVinculado()">
+    </app-vincular-adiantamento>
   </app-modal>
 
   <app-modal #modalPagamentoPix [title]="'Status do Pagamento PIX'" modalSize="lg">

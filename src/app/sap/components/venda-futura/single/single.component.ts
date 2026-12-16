@@ -13,6 +13,7 @@ import { PixPagamentoStatus, PixService } from '../../../service/pix.service';
 import { ActionReturn } from '../../../../shared/components/action/action.model';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
+import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 
 
 
@@ -40,6 +41,11 @@ export class VendaFuturaSingleComponent implements OnInit {
   // isso aqui é só pra não oferecer na UI algo que vai dar 403 pro resto dos papéis.
   get podeVerPendentesBaixa(): boolean {
     return this.authService.hasRole('admin');
+  }
+
+  /** Vincular/substituir e devolver adiantamento: financeiro (vf_adiantamento) ou admin; o backend confere de novo. */
+  get podeGerirAdiantamentos(): boolean {
+    return this.authService.hasRole('admin') || this.authService.hasRole('vf_adiantamento');
   }
 
   /** Só quem tem a role pix_admin pode dispensar o juros de mora. */
@@ -90,6 +96,8 @@ export class VendaFuturaSingleComponent implements OnInit {
   @ViewChild(GerarPdfComponent) gerarPdfComponent: GerarPdfComponent;
   @ViewChild('previewModal', { static: true }) previewModal: ModalComponent;
   @ViewChild('modalPagamentoPix', { static: true }) modalPagamentoPix: ModalComponent;
+  @ViewChild('vincularAdiantamento', { static: true }) vincularAdiantamentoModal: ModalComponent;
+  @ViewChild(VincularAdiantamentoComponent) vincularAdiantamentoComponent: VincularAdiantamentoComponent;
 
   pagamentoPixData: PixPagamentoStatus | null = null;
   pagamentoPixLoading = false;
@@ -332,6 +340,19 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
       }
     });
+  }
+
+  // ── Vincular / substituir adiantamento ───────────────────────────────────
+
+  openModalVincularAdiantamento(): void {
+    this.vincularAdiantamentoModal.classeModal = 'modal-lg';
+    this.vincularAdiantamentoModal.openModal();
+    this.vincularAdiantamentoComponent?.reiniciar();
+  }
+
+  adiantamentoVinculado(): void {
+    this.vincularAdiantamentoModal.closeModal();
+    this.carregarBoletos();
   }
 
   // ── Navegação e modais ───────────────────────────────────────────────────
