@@ -108,6 +108,7 @@ import { DocumentosSapComponent } from './sap/components/documentos-sap/document
 import { RegrasAcessoComponent } from './sap/components/regras-acesso/regras-acesso.component';
 import { QuotationService } from './sap/service/document/quotation.service';
 import { TrocaComponent } from './sap/components/venda-futura/troca/troca.component';
+import { SobrasAdiantamentoComponent } from './sap/components/venda-futura/sobras-adiantamento/sobras-adiantamento.component';
 import { DescontoComponent } from './sap/components/document/desconto/desconto.component';
 import { GerarPixComponent } from './shared/components/gerar-pix/gerar-pix.component';
 import { PixLinkComponent } from './shared/components/pix-link/pix-link.component';
@@ -220,6 +221,7 @@ registerLocaleData(localeBr);
     PedidosVendaStatementComponent,
     DescontoComponent,
     TrocaComponent,
+    SobrasAdiantamentoComponent,
     GerarPixComponent,
     PixLinkComponent,
     PixPageComponent,
