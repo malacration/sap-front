@@ -264,7 +264,8 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
   {
     title: 'Aprovações',
     canActivate: [authGuard],
-    data: ["icon:fas fa-clipboard-check", "role:admin", "role:liberacao_trava"],
+    data: ["icon:fas fa-clipboard-check", "role:admin", "role:liberacao_trava",
+           "role:otp_frete_digitacao", "role:libera_inadimplencia_contrato", "role:libera_desconto_contrato"],
     path: 'aprovacoes',
     children: [
       { path: '', redirectTo: 'vendas', pathMatch: 'full' },
@@ -281,8 +282,9 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
       {
         path: 'liberacao-trava',
         title: 'Liberação de Trava',
-        data: ["icon:fas fa-unlock-alt", "role:liberacao_trava", "api:get:/trava/otp",
-              "usa:get:/trava/regras"],
+        data: ["icon:fas fa-unlock-alt", "role:liberacao_trava", "role:otp_frete_digitacao",
+              "role:libera_inadimplencia_contrato", "role:libera_desconto_contrato", "api:get:/trava/otp",
+              "usa:get:/trava/regras/permitidas"],
         canActivate: [authGuard, roleGuard],
         component: LiberacaoTravaComponent
       },

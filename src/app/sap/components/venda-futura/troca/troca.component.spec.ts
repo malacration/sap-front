@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
 import { VendaFutura } from '../../../model/venda/venda-futura';
@@ -7,6 +7,16 @@ import { VendaFutura } from '../../../model/venda/venda-futura';
  * A troca precificava os produtos novos sem o desconto da condicao de pagamento. Agora usa a
  * condicao do pedido original, gravada no contrato (U_condicaoPagamento).
  */
+function previaOk(extra: any = {}) {
+  return Object.assign({
+    contrato: 658, tipoFrete: 'ENTREGA', quantidadeAtual: 400, quantidadeNova: 416, quantidadeAdicionada: 17, quantidadeRemovida: 1,
+    produtosAtual: 21248, produtosNovo: 22096, diferencaProdutos: 848, freteAtual: 2880, freteNovo: 3223.15, diferencaFrete: 343.15,
+    saldoFrete: { freteResidual: 2880, quantidadeResidual: 400, porUnidade: 7.2 }, freteRemovido: null,
+    freteAdicionado: { quantidade: 16, porUnidade: 21.447, total: 343.15, base: 'TABELA' }, diferencaTotal: 1191.15,
+    boletosCancelar: [], boletosEmitir: [], liberacoesNecessarias: [], liberacoesFaltantes: [], erros: [], avisos: [], podeConfirmar: true,
+  }, extra);
+}
+
 describe('TrocaComponent - condicao de pagamento do contrato', () => {
 
   let component: TrocaComponent;
@@ -24,7 +34,8 @@ describe('TrocaComponent - condicao de pagamento do contrato', () => {
         return of(tabela == 3 ? [{ GroupNum: '15', PymntGroup: '30 dias', ListNum: '3', U_desconto: 5, U_juros: 2 }] : []);
       }
     };
-    component = new TrocaComponent({ info: () => Promise.resolve() } as any, {} as any, condicoes as any);
+    component = new TrocaComponent({ info: () => Promise.resolve() } as any, {} as any, condicoes as any,
+      { previa: () => of(previaOk()) } as any);
     component.vendaFutura = Object.assign(new VendaFutura(), { U_condicaoPagamento: 15 });
   });
 
@@ -36,6 +47,8 @@ describe('TrocaComponent - condicao de pagamento do contrato', () => {
     expect(Number(novo.unitPriceLiquid())).toEqual(96.9);
     expect(novo.GroupNum).toEqual('15');
     expect(component.pendenciasCondicao).toEqual([]);
+    expect(component.condicaoOk).toBeTrue();
+    component.carregarPrevia().subscribe();
     expect(component.podeConfirmar).toBeTrue();
   });
 
@@ -43,6 +56,8 @@ describe('TrocaComponent - condicao de pagamento do contrato', () => {
     component.changeItensNovos([item('9')]);
 
     expect(component.pendenciasCondicao.length).toEqual(1);
+    component.carregarPrevia().subscribe();
+    expect(component.previa).toBeNull();
     expect(component.podeConfirmar).toBeFalse();
   });
 
@@ -58,5 +73,132 @@ describe('TrocaComponent - condicao de pagamento do contrato', () => {
     component.changeItensNovos([item('3'), item('3')]);
 
     expect(buscas).toEqual(1);
+  });
+});
+
+
+describe('TrocaComponent - previa, frete e liberacoes', () => {
+
+  let component: TrocaComponent;
+  let troca: any;
+  let alertas: string[];
+
+  function retirar(qtd = 1) {
+    component.itensRetirados = [{ itemCode: 'A', quantidade: qtd, descricao: 'A', lineId: 0, precoNegociado: 53 } as any];
+  }
+
+  beforeEach(() => {
+    alertas = [];
+    troca = {
+      previa: jasmine.createSpy('previa').and.returnValue(of(previaOk())),
+      trocar: jasmine.createSpy('trocar').and.returnValue(of([])),
+      solicitarLiberacao: jasmine.createSpy('solicitar').and.returnValue(of(undefined)),
+      trocarCodigo: jasmine.createSpy('trocarCodigo').and.callFake((_c: number, regra: string) =>
+        of({ nonce: 'n-' + regra, regra, contrato: 658, expiraEm: '' })),
+      cancelarLiberacao: jasmine.createSpy('cancelar').and.returnValue(of(undefined)),
+    };
+    component = new TrocaComponent({ info: (m: string) => { alertas.push(m); return Promise.resolve(); } } as any,
+      {} as any, {} as any, troca);
+    component.vendaFutura = Object.assign(new VendaFutura(), { DocEntry: 658, U_condicaoPagamento: 15 });
+  });
+
+  it('troca so de entrada pode ser confirmada', () => {
+    component.itensNovos = [Object.assign(new Item(), { ItemCode: 'B', PriceList: '3', UnitPrice: 53, quantidade: 10 })];
+    component.carregarPrevia().subscribe();
+    expect(component.temAlteracao).toBeTrue();
+    expect(component.podeConfirmar).toBeTrue();
+  });
+
+  it('erro na previa desliga o confirmar e mostra o motivo', () => {
+    troca.previa.and.returnValue(of(previaOk({ erros: ['Contrato de entrega sem valor de frete.'], podeConfirmar: false })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.podeConfirmar).toBeFalse();
+    expect(component.motivoBloqueio).toContain('sem valor de frete');
+  });
+
+  it('falha HTTP da previa desliga o confirmar', () => {
+    troca.previa.and.returnValue(throwError(() => ({ status: 409, error: { mensagem: 'Contrato ocupado' } })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.erroPrevia).toEqual('Contrato ocupado');
+    expect(component.podeConfirmar).toBeFalse();
+  });
+
+  it('previa desatualizada desliga o confirmar ate o novo calculo', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.podeConfirmar).toBeTrue();
+    component.agendarPrevia();
+    expect(component.podeConfirmar).toBeFalse();
+  });
+
+  it('retirada esconde o frete e nao deixa digitar', () => {
+    troca.previa.and.returnValue(of(previaOk({ tipoFrete: 'RETIRADA', freteAtual: 0, freteNovo: 0, diferencaFrete: 0, freteAdicionado: null })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.retirada).toBeTrue();
+    expect(component.podeDigitarFrete).toBeFalse();
+  });
+
+  it('frete digitado vai no pedido so com o checkbox ligado', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.podeDigitarFrete).toBeTrue();
+    component.freteManualPorUnidade = 1.5;
+    expect(component.montarPedido().freteManualPorUnidade).toBeNull();
+    component.freteManualAtivo = true;
+    expect(component.montarPedido().freteManualPorUnidade).toEqual(1.5);
+    component.freteManualAtivo = false;
+    component.changeFreteManual();
+    expect(component.freteManualPorUnidade).toBeNull();
+  });
+
+  it('codigo vira nonce, vai na previa e libera o confirmar', () => {
+    troca.previa.and.returnValue(of(previaOk({ liberacoesNecessarias: ['FRETE_TROCA'], liberacoesFaltantes: ['FRETE_TROCA'], podeConfirmar: false })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.motivoBloqueio).toContain('Frete digitado');
+
+    component.codigos.FRETE_TROCA = ' ab12cd ';
+    component.validarCodigo('FRETE_TROCA');
+    expect(troca.trocarCodigo).toHaveBeenCalledWith(658, 'FRETE_TROCA', 'AB12CD');
+    expect(component.montarPedido().liberacoes).toEqual(['n-FRETE_TROCA']);
+
+    troca.previa.and.returnValue(of(previaOk({ liberacoesNecessarias: ['FRETE_TROCA'] })));
+    component.carregarPrevia().subscribe();
+    expect(component.liberado('FRETE_TROCA')).toBeTrue();
+    expect(component.podeConfirmar).toBeTrue();
+  });
+
+  it('codigo vazio nao chama o back', () => {
+    component.validarCodigo('INADIMPLENCIA_CONTRATO');
+    expect(troca.trocarCodigo).not.toHaveBeenCalled();
+    expect(alertas.length).toEqual(1);
+  });
+
+  it('solicitar codigo manda so quantidades e valores', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    component.solicitarCodigo('INADIMPLENCIA_CONTRATO');
+    const detalhe: string = troca.solicitarLiberacao.calls.mostRecent().args[2];
+    expect(detalhe).toContain('troca de 1 por 17');
+    expect(detalhe).not.toContain('Cliente');
+  });
+
+  it('confirmar grava pela previa e limpa os nonces usados', () => {
+    retirar();
+    component.liberacoes.set('FRETE_TROCA', { nonce: 'n1', regra: 'FRETE_TROCA', contrato: 658, expiraEm: '' });
+    component.carregarPrevia().subscribe();
+    component.salvarPedido();
+    expect(troca.trocar).toHaveBeenCalled();
+    expect(troca.trocar.calls.mostRecent().args[0].liberacoes).toEqual(['n1']);
+    expect(component.liberacoes.size).toEqual(0);
+  });
+
+  it('nao confirma sem previa', () => {
+    retirar();
+    component.salvarPedido();
+    expect(troca.trocar).not.toHaveBeenCalled();
   });
 });

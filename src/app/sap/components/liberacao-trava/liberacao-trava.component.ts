@@ -1,7 +1,6 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { TravaOtpService, TravaOtpResponse } from '../../service/trava-otp.service';
-import { TravaRegraService, Regra } from '../../service/trava-regra.service';
+import { TravaOtpService, TravaOtpResponse, RegraPermitida, OpcoesOtp } from '../../service/trava-otp.service';
 
 /**
  * Pagina que gera o codigo de liberacao (OTP) das travas da TransactionNotification.
@@ -10,6 +9,11 @@ import { TravaRegraService, Regra } from '../../service/trava-regra.service';
  * restringe por papel. Aqui so exibimos o codigo e o tempo restante. O codigo da
  * janela anterior tambem e aceito pela funcao HANA, entao ha folga de ~1 janela
  * alem do contador mostrado.
+ *
+ * A lista vem de /trava/regras/permitidas: cada papel so ve as regras que pode gerar. As regras de
+ * contrato de venda futura (frete digitado, inadimplencia, desconto) exigem o numero do contrato e
+ * o codigo so vale para ele; a de inadimplencia aceita o novo vencimento do boleto e a de desconto
+ * o desconto maximo liberado.
  */
 @Component({
     selector: 'app-liberacao-trava',
@@ -20,7 +24,10 @@ import { TravaRegraService, Regra } from '../../service/trava-regra.service';
 export class LiberacaoTravaComponent implements OnInit, OnDestroy {
 
   regra = 'DESCONTO';
-  regras: Regra[] = [];
+  regras: RegraPermitida[] = [];
+  contrato: number | null = null;
+  limite: number | null = null;
+  vencimento: string | null = null;
   mostrarAjuda = false;
 
   codigo: string | null = null;
@@ -33,18 +40,52 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
   private timer: any = null;
   private gerarSub: Subscription | null = null;
 
-  constructor(
-    private travaOtpService: TravaOtpService,
-    private travaRegraService: TravaRegraService,
-  ) {}
+  constructor(private travaOtpService: TravaOtpService) {}
 
   ngOnInit(): void {
-    this.travaRegraService.getRegras().subscribe(regras => {
-      this.regras = regras;
-      if (regras.length && !regras.some(r => r.codigo === this.regra)) {
-        this.regra = regras[0].codigo;
-      }
+    this.travaOtpService.regrasPermitidas().subscribe({
+      next: regras => {
+        this.regras = regras;
+        if (regras.length && !regras.some(r => r.codigo === this.regra)) {
+          this.regra = regras[0].codigo;
+        }
+      },
+      error: () => this.erro = 'Nao foi possivel carregar as regras que voce pode liberar.'
     });
+  }
+
+  get regraSelecionada(): RegraPermitida | undefined {
+    return this.regras.find(r => r.codigo === this.regra);
+  }
+
+  /** Trocar de regra descarta o codigo da regra anterior (e o contador que o regeneraria). */
+  mudouRegra(): void {
+    this.pararContagem();
+    this.codigo = null;
+    this.regraGerada = null;
+    this.erro = null;
+    if (!this.regraSelecionada?.aceitaLimite) this.limite = null;
+    if (!this.regraSelecionada?.aceitaVencimento) this.vencimento = null;
+  }
+
+  opcoes(): OpcoesOtp | null {
+    const r = this.regraSelecionada;
+    if (!r?.vinculaContrato) {
+      return {};
+    }
+    if (!this.contrato || this.contrato <= 0) {
+      this.erro = 'Informe o numero do contrato de venda futura.';
+      return null;
+    }
+    if (r.aceitaLimite && this.limite != null && (this.limite < 0 || this.limite > 100)) {
+      this.erro = 'O desconto liberado deve ficar entre 0 e 100%.';
+      return null;
+    }
+    return {
+      contrato: this.contrato,
+      limite: r.aceitaLimite ? this.limite : null,
+      vencimento: r.aceitaVencimento ? this.vencimento : null,
+    };
   }
 
   gerar(): void {
@@ -58,10 +99,14 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
       this.erro = 'Informe a regra.';
       return;
     }
-    this.carregando = true;
     this.erro = null;
+    const opcoes = this.opcoes();
+    if (opcoes == null) {
+      return;
+    }
+    this.carregando = true;
     this.gerarSub?.unsubscribe();
-    this.gerarSub = this.travaOtpService.gerar(regra).subscribe({
+    this.gerarSub = this.travaOtpService.gerar(regra, opcoes).subscribe({
       next: (resp: TravaOtpResponse) => {
         this.codigo = resp.codigo;
         this.regraGerada = resp.regra;
@@ -76,7 +121,7 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
         this.pararContagem();
         this.erro = e?.status === 403
           ? 'Voce nao tem permissao para gerar codigo de liberacao.'
-          : 'Erro ao gerar o codigo. Tente novamente.';
+          : (e?.status === 400 && e?.error?.mensagem) || 'Erro ao gerar o codigo. Tente novamente.';
       }
     });
   }

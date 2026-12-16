@@ -1,5 +1,5 @@
 
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 
 import { AlertService } from '../../../../shared/service/alert.service';
@@ -10,8 +10,10 @@ import { PedidoTroca } from '../../../model/venda/pedido-troca';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { CondicaoPagamento, CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
-import { Observable, forkJoin } from 'rxjs';
-import { map, shareReplay } from 'rxjs/operators';
+import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
+import { catchError, debounceTime, map, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { TrocaContratoService } from '../../../service/troca-contrato.service';
+import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
 
 @Component({
     selector: 'app-venda-futura-troca',
@@ -20,7 +22,7 @@ import { map, shareReplay } from 'rxjs/operators';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class TrocaComponent implements OnInit {
+export class TrocaComponent implements OnInit, OnDestroy {
   
 
   @Input() 
@@ -52,14 +54,171 @@ export class TrocaComponent implements OnInit {
   private condicaoSeq = 0
   private prazosPorTabela = new Map<string, Observable<Array<CondicaoPagamento>>>()
 
+  //Previa (POST troca/previa): mesma regra do POST troca, sem gravar. O botao de confirmar so
+  //libera com a previa em dia, sem erro e sem liberacao faltando.
+  previa : PreviaTroca | null = null
+  carregandoPrevia = false
+  previaDesatualizada = false
+  erroPrevia : string | null = null
+  private previaPedida = new Subject<void>()
+  private previaSub : Subscription | null = null
+
+  //Liberacoes por codigo: o liberador gera o codigo para o contrato, o vendedor digita aqui e o
+  //back devolve um nonce de uso unico, que vai na previa e na troca.
+  liberacoes = new Map<RegraLiberacao, LiberacaoEmitida>()
+  codigos : Partial<Record<RegraLiberacao, string>> = {}
+  solicitando = new Set<RegraLiberacao>()
+  validando = new Set<RegraLiberacao>()
+
+  freteManualAtivo = false
+  freteManualPorUnidade : number | null = null
+
+  readonly descricaoLiberacao = DESCRICAO_LIBERACAO
+  readonly descricaoBase = DESCRICAO_BASE_FRETE
+
   constructor(
     private alertService: AlertService,
     private service : VendaFuturaService,
-    private condicaoPagamentoService : CondicaoPagamentoService){
+    private condicaoPagamentoService : CondicaoPagamentoService,
+    private trocaService : TrocaContratoService){
   }
 
   ngOnInit(): void {
     this.branchId = this.vendaFutura.U_filial
+    this.previaSub = this.previaPedida.pipe(
+      debounceTime(400),
+      switchMap(() => this.carregarPrevia())
+    ).subscribe()
+  }
+
+  ngOnDestroy(): void {
+    this.previaSub?.unsubscribe()
+  }
+
+  get temAlteracao() : boolean {
+    return this.itensRetirados.length > 0 || (this.itensNovos?.length ?? 0) > 0
+  }
+
+  /** Marca a previa como velha e pede outra (com debounce: a quantidade muda por tecla). */
+  agendarPrevia(){
+    this.previaDesatualizada = true
+    if(!this.temAlteracao){
+      this.previa = null
+      this.erroPrevia = null
+      this.previaDesatualizada = false
+      return
+    }
+    this.previaPedida.next()
+  }
+
+  montarPedido() : PedidoTroca {
+    return new PedidoTroca(
+      this.vendaFutura.DocEntry, this.itensRetirados,
+      (this.itensNovos ?? []).map(it => it.getDocumentsLines(-1)),
+      [...this.liberacoes.values()].map(it => it.nonce),
+      this.freteManualAtivo ? this.freteManualPorUnidade : null)
+  }
+
+  carregarPrevia() : Observable<PreviaTroca | null> {
+    if(!this.temAlteracao || this.carregandoCondicao || this.pendenciasNovos()){
+      this.carregandoPrevia = false
+      return of(null)
+    }
+    this.carregandoPrevia = true
+    return this.trocaService.previa(this.montarPedido()).pipe(
+      tap(previa => {
+        this.previa = previa
+        this.erroPrevia = null
+        this.previaDesatualizada = false
+        this.carregandoPrevia = false
+      }),
+      catchError(e => {
+        this.previa = null
+        this.erroPrevia = e?.error?.mensagem || 'Não foi possível calcular a troca. Revise os itens e tente novamente.'
+        this.previaDesatualizada = false
+        this.carregandoPrevia = false
+        return of(null)
+      })
+    )
+  }
+
+  private pendenciasNovos() : boolean {
+    return (this.itensNovos?.length ?? 0) > 0 && this.pendenciasCondicao.length > 0
+  }
+
+  get retirada() : boolean {
+    return this.previa?.tipoFrete == 'RETIRADA'
+  }
+
+  get podeDigitarFrete() : boolean {
+    return this.previa?.tipoFrete == 'ENTREGA' && this.previa.quantidadeAdicionada > this.previa.quantidadeRemovida
+  }
+
+  changeFreteManual(){
+    if(!this.freteManualAtivo)
+      this.freteManualPorUnidade = null
+    this.agendarPrevia()
+  }
+
+  baseFrete(parte : ParteFrete | null) : string {
+    return parte ? this.descricaoBase[parte.base] : ''
+  }
+
+  get regrasPendentes() : Array<RegraLiberacao> {
+    return this.previa?.liberacoesNecessarias ?? []
+  }
+
+  liberado(regra : RegraLiberacao) : boolean {
+    return this.liberacoes.has(regra) && !(this.previa?.liberacoesFaltantes ?? []).includes(regra)
+  }
+
+  solicitarCodigo(regra : RegraLiberacao){
+    if(this.solicitando.has(regra))
+      return
+    this.solicitando.add(regra)
+    this.trocaService.solicitarLiberacao(this.vendaFutura.DocEntry, regra, this.detalheSolicitacao(regra)).subscribe({
+      next: () => {
+        this.solicitando.delete(regra)
+        this.alertService.info('Pedido de liberação enviado. Quando o liberador passar o código, digite-o aqui.')
+      },
+      error: () => this.solicitando.delete(regra)
+    })
+  }
+
+  /** Resumo para o liberador: so quantidades e valores da troca, nenhum dado do cliente. */
+  detalheSolicitacao(regra : RegraLiberacao) : string {
+    const p = this.previa
+    if(!p)
+      return null
+    const partes = [`troca de ${p.quantidadeRemovida} por ${p.quantidadeAdicionada}`]
+    if(regra == 'FRETE_TROCA' && this.freteManualPorUnidade != null)
+      partes.push(`frete digitado R$ ${this.freteManualPorUnidade}/un`)
+    partes.push(`diferença R$ ${p.diferencaTotal}`)
+    return partes.join(', ')
+  }
+
+  validarCodigo(regra : RegraLiberacao){
+    const codigo = (this.codigos[regra] ?? '').trim().toUpperCase()
+    if(!codigo){
+      this.alertService.info('Digite o código recebido do liberador.')
+      return
+    }
+    this.validando.add(regra)
+    this.trocaService.trocarCodigo(this.vendaFutura.DocEntry, regra, codigo).subscribe({
+      next: liberacao => {
+        this.validando.delete(regra)
+        this.liberacoes.set(regra, liberacao)
+        this.codigos[regra] = ''
+        this.agendarPrevia()
+      },
+      error: () => this.validando.delete(regra)
+    })
+  }
+
+  removerLiberacao(regra : RegraLiberacao){
+    this.liberacoes.delete(regra)
+    this.trocaService.cancelarLiberacao(this.vendaFutura.DocEntry, regra).subscribe({ error: () => {} })
+    this.agendarPrevia()
   }
 
   get filteredItems(): Array<Option> {
@@ -70,7 +229,6 @@ export class TrocaComponent implements OnInit {
   }
 
   selecionado($event){
-    console.log($event)
     this.selectedItem = $event
   }
 
@@ -83,8 +241,8 @@ export class TrocaComponent implements OnInit {
   }
 
   removerItem(index: number) {
-    const itemRemovido = this.itensRetirados[index];
     this.itensRetirados.splice(index, 1);
+    this.agendarPrevia()
   }
 
 
@@ -97,39 +255,53 @@ export class TrocaComponent implements OnInit {
           this.selectedItem.U_description,
           this.selectedItem.LineId,
           this.selectedItem.U_precoNegociado));
-      console.log(this.selectedItem.U_precoNegociado)
       this.clearForm()
-      console.log(this.itensRetirados)
+      this.agendarPrevia()
     }
   }
 
+  /** Condicao de pagamento aplicada aos produtos novos (nao depende da previa). */
+  get condicaoOk() : boolean {
+    return !this.carregandoCondicao && ((this.itensNovos?.length ?? 0) == 0 || this.pendenciasCondicao.length == 0)
+  }
+
   get podeConfirmar() : boolean {
-    return !this.carregandoCondicao && (this.itensNovos?.length == 0 || this.pendenciasCondicao.length == 0)
+    return this.condicaoOk && this.temAlteracao && !this.carregandoPrevia && !this.previaDesatualizada
+      && !this.erroPrevia && this.previa?.podeConfirmar === true
+  }
+
+  /** Por que o botao esta desligado, na ordem em que o vendedor resolve. */
+  get motivoBloqueio() : string | null {
+    if(!this.temAlteracao) return 'Informe os itens que saem e/ou os produtos novos.'
+    if(!this.condicaoOk) return this.pendenciasCondicao.join(' ') || 'Aguarde o cálculo do desconto da condição de pagamento.'
+    if(this.carregandoPrevia || this.previaDesatualizada) return 'Calculando a troca...'
+    if(this.erroPrevia) return this.erroPrevia
+    if(this.previa?.erros?.length) return this.previa.erros.join(' ')
+    if(this.previa?.liberacoesFaltantes?.length)
+      return 'Falta liberação: ' + this.previa.liberacoesFaltantes.map(it => this.descricaoLiberacao[it] ?? it).join(', ') + '.'
+    return null
   }
 
   salvarPedido(){
     if(!this.podeConfirmar){
-      this.alertService.info(this.pendenciasCondicao.join('\n') || 'Aguarde o cálculo do desconto da condição de pagamento.')
+      this.alertService.info(this.motivoBloqueio || 'Aguarde o cálculo da troca.')
       return
     }
     this.loadingSalvar = true
-    let pedido = new PedidoTroca(
-      this.vendaFutura.DocEntry,this.itensRetirados,
-      this.itensNovos.map(it => it.getDocumentsLines(-1))
-    )
-    this.service.trocar(pedido).subscribe({
-      next: (it) => {
-        this.alertService.info("Troca realizada com sucesso. Os boletos serão ajustados automaticamente.").then(it =>{
+    this.trocaService.trocar(this.montarPedido()).subscribe({
+      next: () => {
+        this.loadingSalvar = false
+        this.liberacoes.clear()
+        this.alertService.info("Troca realizada com sucesso. Os boletos foram ajustados conforme a prévia.").then(() =>{
           this.clearForm()
           this.closeModal.emit()
           this.eventoTrocou.emit()
         })
-      }, 
-      complete: () => {
-          this.loadingSalvar=false
       },
-      error: (error) => {
-        this.loadingSalvar=false
+      error: () => {
+        this.loadingSalvar = false
+        //409 de liberacao faltando ou contrato mudou: a previa mostra o que falta agora
+        this.agendarPrevia()
       }
     })
   }
@@ -137,7 +309,7 @@ export class TrocaComponent implements OnInit {
   clearForm(){
     this.selectedItem = null;
     this.quantity = null
-    this.selectComponent.unselect()
+    this.selectComponent?.unselect()
   }
 
   changeItensNovos($event){
@@ -156,12 +328,14 @@ export class TrocaComponent implements OnInit {
     if(condicao == null){
       this.carregandoCondicao = false
       this.pendenciasCondicao = ['O contrato não possui condição de pagamento. Feche e abra a troca novamente para atualizá-lo.']
+      this.agendarPrevia()
       return
     }
     const tabelas = [...new Set(this.itensNovos.map(it => String(it.PriceList)))]
     if(tabelas.length == 0){
       this.carregandoCondicao = false
       this.pendenciasCondicao = []
+      this.agendarPrevia()
       return
     }
     this.carregandoCondicao = true
@@ -184,6 +358,7 @@ export class TrocaComponent implements OnInit {
         })
         this.pendenciasCondicao = pendencias
         this.carregandoCondicao = false
+        this.agendarPrevia()
       },
       error : () => {
         if(seq != this.condicaoSeq)

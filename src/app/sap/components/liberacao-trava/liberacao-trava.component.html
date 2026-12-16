@@ -28,12 +28,35 @@
 
               <div class="form-group">
                 <label for="regra">Regra</label>
-                <select id="regra" class="form-control" [(ngModel)]="regra">
-                  @for (r of regras; track r) {
-                    <option [ngValue]="r.codigo">{{ r.descricao }}</option>
+                <select id="regra" class="form-control" [(ngModel)]="regra" (ngModelChange)="mudouRegra()">
+                  @for (r of regras; track r.codigo) {
+                    <option [ngValue]="r.codigo">{{ r.descricao || r.codigo }}</option>
                   }
                 </select>
               </div>
+
+              @if (regraSelecionada?.vinculaContrato) {
+                <div class="form-group">
+                  <label for="contrato">Contrato de venda futura</label>
+                  <input id="contrato" type="number" min="1" class="form-control" [(ngModel)]="contrato"
+                    placeholder="Número do contrato" />
+                  <small class="text-muted">O código só libera este contrato, uma vez.</small>
+                </div>
+              }
+              @if (regraSelecionada?.aceitaLimite) {
+                <div class="form-group">
+                  <label for="limite">Desconto máximo liberado (%)</label>
+                  <input id="limite" type="number" min="0" max="100" step="0.01" class="form-control" [(ngModel)]="limite"
+                    placeholder="Opcional: sem valor, libera o desconto pedido" />
+                </div>
+              }
+              @if (regraSelecionada?.aceitaVencimento) {
+                <div class="form-group">
+                  <label for="vencimento">Novo vencimento do boleto</label>
+                  <input id="vencimento" type="date" class="form-control" [(ngModel)]="vencimento" />
+                  <small class="text-muted">Obrigatório quando o boleto substituído pela troca já venceu.</small>
+                </div>
+              }
 
               <button class="btn btn-primary" (click)="gerar()" [disabled]="carregando">
                 <i class="fas fa-key"></i>
@@ -48,7 +71,8 @@
 
               @if (codigo && !erro) {
                 <div class="text-center mt-4">
-                  <div class="text-muted">Código para <strong>{{ regraGerada }}</strong></div>
+                  <div class="text-muted">Código para <strong>{{ regraGerada }}</strong>
+                    @if (regraSelecionada?.vinculaContrato && contrato) { <span>· contrato {{ contrato }}</span> }</div>
                   <div style="font-size: 48px; font-weight: bold; letter-spacing: 6px;">
                     {{ codigo }}
                   </div>
@@ -98,6 +122,10 @@
                 <ul class="pl-3 mb-0">
                   <li>O código <strong>muda a cada ~2 minutos</strong>. Se demorar, gere um novo (o anterior ainda vale por um tempinho).</li>
                   <li>Cada regra tem <strong>seu próprio código</strong>: um código de “Desconto” não libera “Custo”.</li>
+                  <li>
+                    Nas regras de <strong>contrato de venda futura</strong> (frete digitado, inadimplência, desconto da troca),
+                    informe o contrato: o vendedor digita o código na tela de troca e ele vale só para aquele contrato, uma vez.
+                  </li>
                   <li>Gere o código <strong>só na hora de usar</strong> e passe apenas para quem precisa — é uma autorização.</li>
                   <li>Se aparecer <strong>“sem permissão”</strong>, seu usuário não pode gerar código; fale com um gestor.</li>
                 </ul>

@@ -6,16 +6,19 @@
     </p>
     <ul>
       <li>
-        <b>Se a troca aumentar o valor do contrato:</b> a diferença será cobrada em um <b>novo boleto</b>, com vencimento na <b>mesma data da última parcela</b> já existente.
+        <b>Se a troca aumentar o valor do contrato:</b> a diferença é cobrada em um <b>novo boleto</b>, com o <b>mesmo vencimento do último boleto</b> do contrato.
       </li>
       <li>
-        <b>Se o cliente quiser outras condições de pagamento</b> para esse valor a mais, não use a troca: <b>encerre este contrato e crie um novo acordo</b>.
+        <b>Se a troca reduzir o valor:</b> só boletos <b>em aberto e sem pagamento</b> são devolvidos, e o saldo sai em um boleto novo com o <b>vencimento original</b>. Boleto pago ou parcialmente pago não é devolvido pela troca.
       </li>
       <li>
-        <b>Recomendação:</b> mantenha o total da troca próximo ao valor atual do contrato. Assim as parcelas já acordadas são preservadas, e qualquer valor adicional pode ser tratado em um contrato separado.
+        <b>Frete (contrato de entrega):</b> só a quantidade <b>a mais</b> paga frete, pela tabela da região. Quantidade retirada abate o frete pelo <b>frete residual</b> do contrato; a troca nunca aumenta o frete por remover produto.
       </li>
       <li>
-        <b>Se a troca reduzir o valor do contrato:</b> os <b>últimos boletos em aberto</b> serão cancelados até o saldo refletir a mudança, e <b>novos boletos</b> poderão ser gerados. Avise o cliente sobre os novos títulos.
+        <b>Boleto vencido no contrato:</b> a troca precisa de <b>liberação de inadimplência</b>, com o novo vencimento informado pelo liberador.
+      </li>
+      <li>
+        <b>Se o cliente quiser outras condições de pagamento</b> para o valor a mais, não use a troca: <b>encerre este contrato e crie um novo acordo</b>.
       </li>
     </ul>
     <p class="mb-0">
@@ -113,37 +116,147 @@
 </div>
 
 
-@if (totalBalanco() != 0) {
-  <div class="row mt-3">
+@if (temAlteracao) {
+  <div class="card mt-3" [ngClass]="previa?.erros?.length || erroPrevia ? 'card-danger' : 'card-info'">
+    <div class="card-header">
+      Resultado da troca
+      @if (carregandoPrevia || previaDesatualizada) {
+        <small class="ml-2"><i class="fas fa-sync fa-spin"></i> calculando...</small>
+      }
+    </div>
+    <div class="card-body">
+      @if (erroPrevia) {
+        <div class="alert alert-danger py-2 mb-2">{{ erroPrevia }}</div>
+      }
+      @if (!previa && !erroPrevia && !carregandoPrevia) {
+        <div class="text-muted">{{ motivoBloqueio }}</div>
+      }
+      @if (previa) {
+        @for (erro of previa.erros; track erro) {
+          <div class="alert alert-danger py-2 mb-2">{{ erro }}</div>
+        }
+        @for (aviso of previa.avisos; track aviso) {
+          <div class="alert alert-warning py-2 mb-2">{{ aviso }}</div>
+        }
+
+        <table class="table table-sm mb-2">
+          <tbody>
+            <tr>
+              <td>Produtos</td>
+              <td class="text-right">{{ previa.produtosAtual | currency }} → {{ previa.produtosNovo | currency }}</td>
+              <td class="text-right" [ngClass]="previa.diferencaProdutos > 0 ? 'text-success' : previa.diferencaProdutos < 0 ? 'text-danger' : ''">
+                {{ previa.diferencaProdutos | currency }}
+              </td>
+            </tr>
+            @if (!retirada) {
+              <tr>
+                <td>
+                  Frete
+                  @if (previa.diferencaFrete > 0) { <i class="fas fa-arrow-up text-success" title="Frete sobe"></i> }
+                  @if (previa.diferencaFrete < 0) { <i class="fas fa-arrow-down text-danger" title="Frete desce"></i> }
+                </td>
+                <td class="text-right">{{ previa.freteAtual | currency }} → {{ previa.freteNovo | currency }}</td>
+                <td class="text-right" [ngClass]="previa.diferencaFrete > 0 ? 'text-success' : previa.diferencaFrete < 0 ? 'text-danger' : ''">
+                  {{ previa.diferencaFrete | currency }}
+                </td>
+              </tr>
+            }
+            <tr class="font-weight-bold">
+              <td>Total {{ retirada ? '' : '(com frete)' }}</td>
+              <td class="text-right">{{ previa.quantidadeAtual }} → {{ previa.quantidadeNova }} un</td>
+              <td class="text-right" [ngClass]="previa.diferencaTotal > 0 ? 'text-success' : previa.diferencaTotal < 0 ? 'text-danger' : ''">
+                {{ previa.diferencaTotal | currency }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        @if (!retirada) {
+          <div class="small text-muted mb-2">
+            @if (previa.freteRemovido) {
+              <div>
+                Sai: {{ previa.freteRemovido.quantidade }} un × {{ previa.freteRemovido.porUnidade | currency:'BRL':'symbol':'1.2-4' }}
+                = <b>{{ previa.freteRemovido.total | currency }}</b> ({{ baseFrete(previa.freteRemovido) }})
+              </div>
+            }
+            @if (previa.freteAdicionado) {
+              <div>
+                Entra: {{ previa.freteAdicionado.quantidade }} un × {{ previa.freteAdicionado.porUnidade | currency:'BRL':'symbol':'1.2-4' }}
+                = <b>{{ previa.freteAdicionado.total | currency }}</b> ({{ baseFrete(previa.freteAdicionado) }}@if (previa.freteAdicionado.tabela?.faixaQuantidade) {, faixa a partir de {{ previa.freteAdicionado.tabela.faixaQuantidade }} un, {{ previa.freteAdicionado.tabela.distanciaKm }} km})
+              </div>
+            }
+            @if (previa.saldoFrete?.porUnidade != null) {
+              <div>Frete residual do contrato: {{ previa.saldoFrete.porUnidade | currency:'BRL':'symbol':'1.2-4' }} por unidade.</div>
+            }
+          </div>
+
+          @if (podeDigitarFrete) {
+            <div class="form-group mb-2">
+              <div class="custom-control custom-checkbox">
+                <input type="checkbox" class="custom-control-input" id="freteManual" [(ngModel)]="freteManualAtivo" (ngModelChange)="changeFreteManual()">
+                <label class="custom-control-label" for="freteManual">Digitar o frete por unidade da quantidade adicionada (precisa de liberação)</label>
+              </div>
+              @if (freteManualAtivo) {
+                <input type="number" min="0" step="0.01" class="form-control mt-1" style="max-width: 220px"
+                  placeholder="R$ por unidade" [(ngModel)]="freteManualPorUnidade" (ngModelChange)="agendarPrevia()">
+              }
+            </div>
+          }
+        }
+
+        @if (previa.boletosCancelar.length || previa.boletosEmitir.length) {
+          <div class="small mb-2">
+            @for (b of previa.boletosCancelar; track b.docEntry) {
+              <div>Devolve o boleto nº {{ b.docNum }} ({{ b.valor | currency }}, venc. {{ b.vencimento | date:'dd/MM/yyyy' }})</div>
+            }
+            @for (b of previa.boletosEmitir; track $index) {
+              <div>
+                Emite boleto de {{ b.valor | currency }},
+                @if (b.vencimento) { venc. {{ b.vencimento | date:'dd/MM/yyyy' }} }
+                @else { vencimento a definir pela liberação de inadimplência }
+                @if (b.vencimentoOriginal && b.vencimento) { <span class="text-muted">(original {{ b.vencimentoOriginal | date:'dd/MM/yyyy' }})</span> }
+              </div>
+            }
+          </div>
+        }
+
+        @for (regra of regrasPendentes; track regra) {
+          <div class="border rounded p-2 mb-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <span><i class="fas fa-lock"></i> {{ descricaoLiberacao[regra] || regra }}</span>
+              @if (liberado(regra)) {
+                <span class="text-success">
+                  <i class="fas fa-check"></i> Liberado
+                  <button class="btn btn-link btn-sm p-0 ml-2" (click)="removerLiberacao(regra)">remover</button>
+                </span>
+              }
+            </div>
+            @if (!liberado(regra)) {
+              <div class="form-inline mt-2">
+                <button class="btn btn-outline-secondary btn-sm mr-2 mb-1" (click)="solicitarCodigo(regra)" [disabled]="solicitando.has(regra)">
+                  <i class="fas fa-paper-plane"></i> Solicitar código
+                </button>
+                <input type="text" maxlength="12" class="form-control form-control-sm mr-2 mb-1" style="max-width: 140px"
+                  placeholder="Código" [(ngModel)]="codigos[regra]" (keyup.enter)="validarCodigo(regra)">
+                <button class="btn btn-primary btn-sm mb-1" (click)="validarCodigo(regra)" [disabled]="validando.has(regra)">
+                  Usar código
+                </button>
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+  </div>
+}
+
+@if (temAlteracao && !loadingSalvar) {
+  <div class="row">
     <div class="col">
-      <div [ngClass]="totalBalanco() > 0 ? 'alert alert-success' : 'alert alert-danger'" role="alert">
-        <h4 class="alert-heading">
-          <i [ngClass]="totalBalanco() > 0 ? 'fas fa-arrow-up' : 'fas fa-arrow-down'"></i>
-          Resultado Financeiro
-        </h4>
-        <hr>
-          @if (totalBalanco() > 0) {
-            <p class="mb-0 fs-5">
-              O contrato será <strong>acrescido</strong> no valor de:
-              <strong>{{ totalBalanco() | currency }}</strong>
-            </p>
-          }
-          @if (totalBalanco() < 0) {
-            <p class="mb-0 fs-5">
-              O contrato será <strong>reduzido</strong> no valor de:
-              <strong>{{ totalBalanco() | currency }}</strong>
-            </p>
-          }
-        </div>
-      </div>
+      <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="!podeConfirmar">Confirmar troca dos produtos</button>
+      @if (!podeConfirmar && motivoBloqueio) {
+        <small class="text-muted d-block mt-1">{{ motivoBloqueio }}</small>
+      }
     </div>
-  }
-
-
-  @if (itensRetirados?.length > 0 && !loadingSalvar) {
-    <div class="row">
-      <div class="col">
-        <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="!podeConfirmar">Confirmar troca dos produtos</button>
-      </div>
-    </div>
-  }
+  </div>
+}

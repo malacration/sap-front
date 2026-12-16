@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
@@ -7,6 +7,25 @@ export interface TravaOtpResponse {
   regra: string;
   codigo: string;
   expiraEmSegundos: number;
+  contrato?: number | null;
+}
+
+/** Regra que o usuario logado pode gerar (GET /trava/regras/permitidas). */
+export interface RegraPermitida {
+  codigo: string;
+  descricao: string | null;
+  /** Regra de contrato de venda futura: o codigo vale so para o contrato informado. */
+  vinculaContrato: boolean;
+  /** O liberador pode informar o desconto maximo (%) liberado. */
+  aceitaLimite: boolean;
+  /** O liberador pode informar o novo vencimento do boleto. */
+  aceitaVencimento: boolean;
+}
+
+export interface OpcoesOtp {
+  contrato?: number | null;
+  limite?: number | null;
+  vencimento?: string | null;
 }
 
 /**
@@ -26,7 +45,16 @@ export class TravaOtpService {
     this.url = config.getHost() + '/trava';
   }
 
-  gerar(regra: string): Observable<TravaOtpResponse> {
-    return this.http.get<TravaOtpResponse>(this.url + '/otp?regra=' + encodeURIComponent(regra));
+  gerar(regra: string, opcoes: OpcoesOtp = {}): Observable<TravaOtpResponse> {
+    let params = new HttpParams().set('regra', regra);
+    if (opcoes.contrato != null) params = params.set('contrato', String(opcoes.contrato));
+    if (opcoes.limite != null) params = params.set('limite', String(opcoes.limite));
+    if (opcoes.vencimento) params = params.set('vencimento', opcoes.vencimento);
+    return this.http.get<TravaOtpResponse>(this.url + '/otp', { params });
+  }
+
+  /** So as regras que o papel do usuario pode gerar (o backend filtra). */
+  regrasPermitidas(): Observable<RegraPermitida[]> {
+    return this.http.get<RegraPermitida[]>(this.url + '/regras/permitidas');
   }
 }
