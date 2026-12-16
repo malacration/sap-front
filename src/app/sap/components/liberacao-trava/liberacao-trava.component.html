@@ -47,7 +47,15 @@
                 <div class="form-group">
                   <label for="limite">Desconto máximo liberado (%)</label>
                   <input id="limite" type="number" min="0" max="100" step="0.01" class="form-control" [(ngModel)]="limite"
-                    placeholder="Opcional: sem valor, libera o desconto pedido" />
+                    placeholder="Obrigatório" />
+                </div>
+              }
+              @if (regraSelecionada?.aceitaFrete) {
+                <div class="form-group">
+                  <label for="frete">Frete aprovado (R$ por unidade)</label>
+                  <input id="frete" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="frete"
+                    placeholder="Obrigatório" />
+                  <small class="text-muted">A troca só aceita exatamente este valor de frete por unidade.</small>
                 </div>
               }
               @if (regraSelecionada?.aceitaVencimento) {

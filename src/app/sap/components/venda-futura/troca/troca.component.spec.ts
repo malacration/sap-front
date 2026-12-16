@@ -203,6 +203,15 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.podeConfirmar).toBeTrue();
   });
 
+  it('codigo de frete preenche o frete digitado com o valor aprovado', () => {
+    troca.trocarCodigo.and.returnValue(of({ nonce: 'n-f', regra: 'FRETE_TROCA', contrato: 658, expiraEm: '', frete: 30 }));
+    retirar();
+    component.codigos['FRETE_TROCA'] = '123456';
+    component.validarCodigo('FRETE_TROCA');
+    expect(component.freteManualAtivo).toBeTrue();
+    expect(component.freteManualPorUnidade).toEqual(30);
+  });
+
   it('codigo vazio nao chama o back', () => {
     component.validarCodigo('INADIMPLENCIA_CONTRATO');
     expect(troca.trocarCodigo).not.toHaveBeenCalled();

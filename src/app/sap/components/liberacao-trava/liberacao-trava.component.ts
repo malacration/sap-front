@@ -28,6 +28,7 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
   contrato: number | null = null;
   limite: number | null = null;
   vencimento: string | null = null;
+  frete: number | null = null;
   mostrarAjuda = false;
 
   codigo: string | null = null;
@@ -66,6 +67,7 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
     this.erro = null;
     if (!this.regraSelecionada?.aceitaLimite) this.limite = null;
     if (!this.regraSelecionada?.aceitaVencimento) this.vencimento = null;
+    if (!this.regraSelecionada?.aceitaFrete) this.frete = null;
   }
 
   opcoes(): OpcoesOtp | null {
@@ -77,14 +79,19 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
       this.erro = 'Informe o numero do contrato de venda futura.';
       return null;
     }
-    if (r.aceitaLimite && this.limite != null && (this.limite < 0 || this.limite > 100)) {
-      this.erro = 'O desconto liberado deve ficar entre 0 e 100%.';
+    if (r.aceitaLimite && (this.limite == null || this.limite < 0 || this.limite > 100)) {
+      this.erro = 'Informe o desconto maximo liberado, entre 0 e 100%.';
+      return null;
+    }
+    if (r.aceitaFrete && (this.frete == null || this.frete < 0)) {
+      this.erro = 'Informe o frete por unidade aprovado.';
       return null;
     }
     return {
       contrato: this.contrato,
       limite: r.aceitaLimite ? this.limite : null,
       vencimento: r.aceitaVencimento ? this.vencimento : null,
+      frete: r.aceitaFrete ? this.frete : null,
     };
   }
 

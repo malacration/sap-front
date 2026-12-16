@@ -65,6 +65,8 @@ export interface LiberacaoEmitida {
   expiraEm: string
   limite?: number | null
   vencimento?: string | null
+  /** Frete por unidade aprovado pelo liberador (FRETE_TROCA): a troca exige este valor. */
+  frete?: number | null
 }
 
 export const DESCRICAO_LIBERACAO: Record<RegraLiberacao, string> = {

@@ -20,12 +20,15 @@ export interface RegraPermitida {
   aceitaLimite: boolean;
   /** O liberador pode informar o novo vencimento do boleto. */
   aceitaVencimento: boolean;
+  /** O liberador informa o frete por unidade aprovado (obrigatorio): a troca exige o mesmo valor. */
+  aceitaFrete?: boolean;
 }
 
 export interface OpcoesOtp {
   contrato?: number | null;
   limite?: number | null;
   vencimento?: string | null;
+  frete?: number | null;
 }
 
 /**
@@ -50,6 +53,7 @@ export class TravaOtpService {
     if (opcoes.contrato != null) params = params.set('contrato', String(opcoes.contrato));
     if (opcoes.limite != null) params = params.set('limite', String(opcoes.limite));
     if (opcoes.vencimento) params = params.set('vencimento', opcoes.vencimento);
+    if (opcoes.frete != null) params = params.set('frete', String(opcoes.frete));
     return this.http.get<TravaOtpResponse>(this.url + '/otp', { params });
   }
 

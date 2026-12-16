@@ -209,6 +209,11 @@ export class TrocaComponent implements OnInit, OnDestroy {
         this.validando.delete(regra)
         this.liberacoes.set(regra, liberacao)
         this.codigos[regra] = ''
+        //o back so aceita o frete aprovado no codigo: ja preenche com ele
+        if(regra == 'FRETE_TROCA' && liberacao.frete != null){
+          this.freteManualAtivo = true
+          this.freteManualPorUnidade = Number(liberacao.frete)
+        }
         this.agendarPrevia()
       },
       error: () => this.validando.delete(regra)

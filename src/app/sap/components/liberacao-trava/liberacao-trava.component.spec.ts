@@ -8,6 +8,7 @@ describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () 
     { codigo: 'CUSTO', descricao: 'Custo', vinculaContrato: false, aceitaLimite: false, aceitaVencimento: false },
     { codigo: 'INADIMPLENCIA_CONTRATO', descricao: 'Inadimplencia', vinculaContrato: true, aceitaLimite: false, aceitaVencimento: true },
     { codigo: 'DESCONTO_CONTRATO', descricao: 'Desconto', vinculaContrato: true, aceitaLimite: true, aceitaVencimento: false },
+    { codigo: 'FRETE_TROCA', descricao: 'Frete', vinculaContrato: true, aceitaLimite: false, aceitaVencimento: false, aceitaFrete: true },
   ];
   let gerar: jasmine.Spy;
   let component: LiberacaoTravaComponent;
@@ -21,7 +22,7 @@ describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () 
   afterEach(() => component.ngOnDestroy());
 
   it('usa so as regras permitidas e seleciona a primeira quando a padrao nao vem', () => {
-    expect(component.regras.length).toEqual(3);
+    expect(component.regras.length).toEqual(4);
     expect(component.regra).toEqual('CUSTO');
   });
 
@@ -45,7 +46,7 @@ describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () 
     component.limite = 10;
     component.vencimento = '2026-12-30';
     component.gerar();
-    expect(gerar).toHaveBeenCalledWith('INADIMPLENCIA_CONTRATO', { contrato: 658, limite: null, vencimento: '2026-12-30' });
+    expect(gerar).toHaveBeenCalledWith('INADIMPLENCIA_CONTRATO', { contrato: 658, limite: null, vencimento: '2026-12-30', frete: null });
   });
 
   it('desconto leva o limite e recusa limite fora de 0..100', () => {
@@ -54,9 +55,25 @@ describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () 
     component.limite = 150;
     component.gerar();
     expect(gerar).not.toHaveBeenCalled();
+    component.limite = null;
+    component.gerar();
+    expect(gerar).not.toHaveBeenCalled();
+    expect(component.erro).toContain('desconto maximo');
     component.limite = 17;
     component.gerar();
-    expect(gerar).toHaveBeenCalledWith('DESCONTO_CONTRATO', { contrato: 658, limite: 17, vencimento: null });
+    expect(gerar).toHaveBeenCalledWith('DESCONTO_CONTRATO', { contrato: 658, limite: 17, vencimento: null, frete: null });
+  });
+
+  it('frete exige o valor aprovado por unidade', () => {
+    component.regra = 'FRETE_TROCA';
+    component.mudouRegra();
+    component.contrato = 658;
+    component.gerar();
+    expect(gerar).not.toHaveBeenCalled();
+    expect(component.erro).toContain('frete');
+    component.frete = 30;
+    component.gerar();
+    expect(gerar).toHaveBeenCalledWith('FRETE_TROCA', { contrato: 658, limite: null, vencimento: null, frete: 30 });
   });
 
   it('trocar de regra descarta o codigo anterior', () => {
