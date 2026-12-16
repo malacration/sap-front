@@ -267,6 +267,18 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
+                            @if (podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
+                              <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
+                                [disabled]="devolvendoAdiantamento === boleto.DocEntry"
+                                (click)="devolverAdiantamento(boleto)">
+                                @if (devolvendoAdiantamento === boleto.DocEntry) {
+                                  <i class="fas fa-sync-alt fa-spin"></i>
+                                } @else {
+                                  <i class="fa-solid fa-rotate-left"></i>
+                                }
+                                Devolver
+                              </button>
+                            }
                           </div>
                         </div>
                       </div>

@@ -14,6 +14,7 @@ import { ActionReturn } from '../../../../shared/components/action/action.model'
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
+import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 
 
 
@@ -35,6 +36,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     private futureDeliverySalesService: FutureDeliverySalesService,
     private pixService: PixService,
     private authService: AuthService,
+    private adiantamentoContratoService: AdiantamentoContratoService,
   ) {}
 
   // Só admin enxerga a aba - o backend também restringe (pendentes-baixa/baixar-com-spread),
@@ -348,6 +350,50 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.vincularAdiantamentoModal.classeModal = 'modal-lg';
     this.vincularAdiantamentoModal.openModal();
     this.vincularAdiantamentoComponent?.reiniciar();
+  }
+
+  // ── Devolver adiantamento aberto ─────────────────────────────────────────
+
+  devolvendoAdiantamento: number | null = null;
+
+  /** Aberto e sem nada recebido; com várias parcelas, o botão fica só no primeiro card do adiantamento. */
+  podeDevolverAdiantamento(boleto: BoletoVf, i: number): boolean {
+    if (boleto.DocStatus !== 'O' || boleto.StatusPagamento !== 'ABERTO' || Number(boleto.PaidToDate ?? 0) > 0) return false;
+    return i === 0 || this.boletos[i - 1]?.DocEntry !== boleto.DocEntry;
+  }
+
+  devolverAdiantamento(boleto: BoletoVf): void {
+    this.alertService.confirm(
+      `Devolver o adiantamento Nº ${boleto.DocNum} (DocEntry ${boleto.DocEntry})? Ele será desvinculado do contrato ` +
+      'e receberá uma nota de crédito na sequência Cancelado. Isso não gera um novo adiantamento: ' +
+      'para cobrar o saldo use "Emitir Boletos".'
+    ).then(res => {
+      if (!res.isConfirmed) return;
+      this.devolvendoAdiantamento = boleto.DocEntry;
+      const terminar = (op: OperacaoContrato) => {
+        this.devolvendoAdiantamento = null;
+        if (op.situacao === 'CONCLUIDO') {
+          const notas = op.documentos.map(d => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join(', ');
+          this.alertService.info(`Adiantamento devolvido.${notas ? ' Nota de crédito: ' + notas + '.' : ''}`);
+        } else {
+          this.alertService.error(op.mensagem ?? 'Não foi possível devolver o adiantamento.');
+        }
+        this.carregarBoletos();
+      };
+      this.adiantamentoContratoService.devolver(this.selected.DocEntry, boleto.DocEntry).subscribe({
+        next: op => {
+          if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { terminar(op); return; }
+          this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
+            next: terminar,
+            error: () => {
+              this.devolvendoAdiantamento = null;
+              this.alertService.info('A devolução continua em andamento. Atualize a tela em instantes para conferir.');
+            },
+          });
+        },
+        error: () => { this.devolvendoAdiantamento = null; },
+      });
+    });
   }
 
   adiantamentoVinculado(): void {

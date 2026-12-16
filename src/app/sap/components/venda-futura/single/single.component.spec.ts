@@ -109,3 +109,58 @@ describe('VendaFuturaSingleComponent - vincular adiantamento', () => {
     expect(c.podeGerirAdiantamentos).toBe(true);
   });
 });
+
+describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
+  const boleto = (b: Partial<BoletoVf>) => ({ DocEntry: 3, DocNum: 30, DocStatus: 'O', StatusPagamento: 'ABERTO', PaidToDate: 0, ...b }) as BoletoVf;
+
+  const montar = () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 };
+    c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error']);
+    c.alertService.info.and.resolveTo({});
+    c.alertService.error.and.resolveTo({});
+    c.adiantamentoContratoService = jasmine.createSpyObj('AdiantamentoContratoService', ['devolver', 'aguardar']);
+    c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    return c;
+  };
+
+  it('so oferece em adiantamento aberto sem recebimento, uma vez por DocEntry', () => {
+    const c = montar();
+    c.boletos = [boleto({}), boleto({}), boleto({ DocEntry: 4 })];
+    expect(c.podeDevolverAdiantamento(c.boletos[0], 0)).toBe(true);
+    expect(c.podeDevolverAdiantamento(c.boletos[1], 1)).toBe(false);
+    expect(c.podeDevolverAdiantamento(c.boletos[2], 2)).toBe(true);
+    expect(c.podeDevolverAdiantamento(boleto({ StatusPagamento: 'PARCIAL' }), 0)).toBe(false);
+    expect(c.podeDevolverAdiantamento(boleto({ PaidToDate: 10 }), 0)).toBe(false);
+    expect(c.podeDevolverAdiantamento(boleto({ DocStatus: 'C' }), 0)).toBe(false);
+  });
+
+  it('confirma, acompanha a operacao e recarrega', async () => {
+    const c = montar();
+    c.alertService.confirm.and.resolveTo({ isConfirmed: true });
+    c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'PENDENTE', documentos: [] }));
+    c.adiantamentoContratoService.aguardar.and.returnValue(of({ id: 'd', situacao: 'CONCLUIDO',
+      documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] }));
+    c.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.adiantamentoContratoService.devolver).toHaveBeenCalledWith(1, 3);
+    expect(c.alertService.info.calls.mostRecent().args[0]).toContain('Nº 900 (DocEntry 90)');
+    expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.devolvendoAdiantamento).toBeNull();
+  });
+
+  it('erro mostra a mensagem do backend; cancelar nao envia', async () => {
+    const c = montar();
+    c.alertService.confirm.and.resolveTo({ isConfirmed: true });
+    c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'ERRO', mensagem: 'PIX ainda valido', documentos: [] }));
+    c.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.alertService.error).toHaveBeenCalledWith('PIX ainda valido');
+
+    const d = montar();
+    d.alertService.confirm.and.resolveTo({ isConfirmed: false });
+    d.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(d.adiantamentoContratoService.devolver).not.toHaveBeenCalled();
+  });
+});
