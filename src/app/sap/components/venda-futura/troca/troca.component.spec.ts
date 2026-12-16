@@ -144,6 +144,19 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.podeConfirmar).toBeTrue();
   });
 
+  it('retirada valida contra o saldo disponivel, nao contra o contratado', () => {
+    component.selectedItem = { U_itemCode: 'A', U_description: 'A', LineId: 0, U_precoNegociado: 53, U_quantity: 400, qtdDisponivel: 10 } as any;
+    component.quantity = 20;
+    component.validateEhAdiciona();
+    expect(component.itensRetirados.length).toEqual(0);
+    expect(alertas.length).toEqual(1);
+
+    component.selectedItem = { U_itemCode: 'A', U_description: 'A', LineId: 0, U_precoNegociado: 53, U_quantity: 400, qtdDisponivel: 10 } as any;
+    component.quantity = 10;
+    component.validateEhAdiciona();
+    expect(component.itensRetirados.length).toEqual(1);
+  });
+
   it('previa desatualizada desliga o confirmar ate o novo calculo', () => {
     retirar();
     component.carregarPrevia().subscribe();

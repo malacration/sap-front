@@ -233,7 +233,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
   }
 
   validateEhAdiciona() {
-    if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.U_quantity) {
+    if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.qtdDisponivel) {
       this.alertService.info("A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
     } else {
       this.adiciona();
@@ -247,7 +247,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
 
   adiciona() {
-    if (this.selectedItem && this.quantity && this.quantity <= this.selectedItem.U_quantity) {
+    if (this.selectedItem && this.quantity && this.quantity <= this.selectedItem.qtdDisponivel) {
       this.itensRetirados.push(
         new ItemRetirada(
           this.selectedItem.U_itemCode,
