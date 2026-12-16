@@ -105,6 +105,13 @@ export class ItensComponent implements OnInit {
     this.changeItens.emit(this.itens)
   }
 
+  //o desconto tambem altera o item no lugar: sem o emit a previa da troca nao
+  //fica desatualizada e o confirmar seguia liberado com valores antigos
+  descontoChange(item, $event){
+    item.aplicaDesconto($event)
+    this.changeItens.emit(this.itens)
+  }
+
   /** Tenta de novo ler o limite das tabelas que falharam. */
   recarregarLimites(){
     Object.keys(this.comissaoPorTabela)

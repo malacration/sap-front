@@ -54,4 +54,18 @@ describe('ItensComponent - limite de desconto da comissao', () => {
     expect(chamadas).toEqual(2);
     expect(component.descontoMaximoDoItem(novo)).toEqual(5);
   });
+
+  it('mudar o desconto aplica no item e avisa o pai (a previa da troca fica desatualizada)', () => {
+    const component = new ItensComponent({ getByIdTabela: () => of({ Code: '1', U_desconto: 12 }) } as any);
+    const novo = item();
+    component.addItem(novo);
+    const emitidos: any[] = [];
+    component.changeItens.subscribe(it => emitidos.push(it));
+    spyOn(novo, 'aplicaDesconto');
+
+    component.descontoChange(novo, 5);
+
+    expect(novo.aplicaDesconto).toHaveBeenCalledWith(5);
+    expect(emitidos.length).toEqual(1);
+  });
 });

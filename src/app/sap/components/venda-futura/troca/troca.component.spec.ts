@@ -2,6 +2,7 @@ import { of, throwError } from 'rxjs';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
 import { VendaFutura } from '../../../model/venda/venda-futura';
+import { ItensComponent } from '../../document/itens/itens.component';
 
 /**
  * A troca precificava os produtos novos sem o desconto da condicao de pagamento. Agora usa a
@@ -123,6 +124,24 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     component.carregarPrevia().subscribe();
     expect(component.erroPrevia).toEqual('Contrato ocupado');
     expect(component.podeConfirmar).toBeFalse();
+  });
+
+  it('desconto alterado no produto novo desatualiza a previa e desliga o confirmar', () => {
+    const condicoes = { getByTabelaParaContrato: () => of([{ GroupNum: '15', PymntGroup: '30 dias', ListNum: '3', U_desconto: 0, U_juros: 0 }]) };
+    component = new TrocaComponent({ info: () => Promise.resolve() } as any, {} as any, condicoes as any, troca);
+    component.vendaFutura = Object.assign(new VendaFutura(), { DocEntry: 658, U_condicaoPagamento: 15 });
+    const itens = new ItensComponent({ getByIdTabela: () => of({ Code: '1', U_desconto: 12 }) } as any);
+    itens.changeItens.subscribe(lista => component.changeItensNovos(lista));
+    itens.addItem(Object.assign(new Item(), { ItemCode: 'B', ItemDescription: 'B', PriceList: '3', UnitPrice: 53 }));
+    component.carregarPrevia().subscribe();
+    expect(component.podeConfirmar).toBeTrue();
+
+    itens.descontoChange(itens.itens[0], 5);
+
+    expect(component.previaDesatualizada).toBeTrue();
+    expect(component.podeConfirmar).toBeFalse();
+    component.carregarPrevia().subscribe();
+    expect(component.podeConfirmar).toBeTrue();
   });
 
   it('previa desatualizada desliga o confirmar ate o novo calculo', () => {

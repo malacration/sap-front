@@ -48,7 +48,7 @@
                 <desconto [valor]="item.antesDescontoFinanceiroNumber()" [descontoMaximo]="descontoMaximoDoItem(item)"
                   [limiteIndisponivel]="limiteIndisponivel(item)" [carregandoLimite]="carregandoLimite(item)"
                   [permiteLiberacao]="permiteLiberacao" (recarregarLimite)="recarregarLimites()"
-                  (descontoPercentual)="item.aplicaDesconto($event)"></desconto>
+                  (descontoPercentual)="descontoChange(item, $event)"></desconto>
               </div>
             </div>
             <div class="col-3 m-0 p-0 ml-2 text-center">
