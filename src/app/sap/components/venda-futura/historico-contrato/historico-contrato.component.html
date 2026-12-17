@@ -1,0 +1,58 @@
+@if (loading) {
+  <div class="tab-loading">
+    <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
+    <p class="mt-2 text-muted small">Carregando histórico...</p>
+  </div>
+}
+@if (!loading && erro) {
+  <div class="alert alert-warning py-2 mt-3">
+    {{ erro }}
+    <button type="button" class="btn btn-link btn-sm p-0" (click)="carregar()">Tentar de novo</button>
+  </div>
+}
+@if (!loading && !erro && eventos.length === 0) {
+  <div class="text-center text-muted py-4">
+    <i class="fas fa-history fa-2x mb-2"></i>
+    <p>Nenhum evento registrado para este contrato.</p>
+  </div>
+}
+@if (!loading && eventos.length > 0) {
+  <table class="table table-sm table-bordered mt-2">
+    <thead>
+      <tr>
+        <th>Quando</th>
+        <th>Evento</th>
+        <th>Quem</th>
+        @if (mostraUsuario) { <th>Usuário</th> }
+        <th>Documento</th>
+        <th class="text-right">Valor</th>
+        <th>Detalhe</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (evento of eventos; track $index) {
+        <tr>
+          <td class="text-nowrap">{{ quando(evento) }}</td>
+          <td>{{ evento.descricao }}</td>
+          <td>
+            {{ evento.nome }}
+            @if (evento.email) { <div class="text-muted small">{{ evento.email }}</div> }
+          </td>
+          @if (mostraUsuario) { <td>{{ evento.usuario }}</td> }
+          <td class="text-nowrap">{{ documento(evento) }}</td>
+          <td class="text-right text-nowrap">
+            @if (evento.valor != null) { {{ evento.valor | currency:'BRL' }} }
+          </td>
+          <td>
+            {{ evento.detalhe }}
+            @if (temFrete(evento)) {
+              <div class="text-muted small">
+                Frete: {{ evento.freteAntes | currency:'BRL' }} → {{ evento.freteDepois | currency:'BRL' }}
+              </div>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
