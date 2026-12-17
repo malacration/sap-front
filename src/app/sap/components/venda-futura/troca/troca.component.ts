@@ -133,6 +133,29 @@ export class TrocaComponent implements OnInit, OnDestroy {
     return TEXTOS_TROCA[this.modo ?? 'TROCA']
   }
 
+  /**
+   * Contrato abaixo do minimo de entrega depois da troca (decisao P1 do supervisor, pendente de avaliacao
+   * do usuario): a troca segue permitida e a quantidade incluida usa o frete por unidade do contrato.
+   * Nulo quando nao se aplica. O mesmo texto aparece junto do frete e no dialogo de confirmacao.
+   */
+  get avisoAbaixoMinimo() : string | null {
+    const p = this.previa
+    const parte = p?.freteAdicionado
+    if(!p || this.retirada || parte?.base != 'CONTRATO_ABAIXO_MINIMO')
+      return null
+    const minimo = parte.tabela?.minimoEntrega
+    const porUnidade = Number(parte.porUnidade).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })
+    return `Abaixo do mínimo de entrega: depois desta operação o contrato fica com ${p.quantidadeNova} un`
+      + (minimo != null ? `, abaixo do mínimo de ${minimo} un da região` : ', abaixo do mínimo de entrega da região')
+      + `. O frete da quantidade incluída usa o frete por unidade do contrato (${porUnidade}/un), não a tabela.`
+  }
+
+  /** Avisos do back, sem o de abaixo do minimo (que a tela mostra em destaque junto do frete). */
+  get avisosGerais() : string[] {
+    const avisos = this.previa?.avisos ?? []
+    return this.avisoAbaixoMinimo ? avisos.filter(a => !a.includes('abaixo do minimo de entrega')) : avisos
+  }
+
   /** Regiao e localidade do frete, com o papel delas no calculo. Nulo em retirada ou sem dado. */
   get descricaoLocalFrete() : string | null {
     const l = this.previa?.localFrete
@@ -363,6 +386,18 @@ export class TrocaComponent implements OnInit, OnDestroy {
       this.alertService.info(this.motivoBloqueio || 'Aguarde o cálculo da troca.')
       return
     }
+    const aviso = this.avisoAbaixoMinimo
+    if(!aviso){
+      this.gravar()
+      return
+    }
+    this.alertService.confirm(`${aviso} Deseja confirmar mesmo assim?`).then(r => {
+      if(r?.isConfirmed && this.podeConfirmar)
+        this.gravar()
+    })
+  }
+
+  private gravar(){
     this.loadingSalvar = true
     const sucesso = this.textos.sucesso
     const versao = this.versaoPedido

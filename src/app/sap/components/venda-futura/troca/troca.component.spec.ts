@@ -407,4 +407,67 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     component.agendarPrevia();
     expect(component.previaMudouNaConfirmacao).toBeFalse();
   });
+
+  function abaixoDoMinimo(extra: any = {}) {
+    return previaOk(Object.assign({
+      quantidadeNova: 30, avisos: ['Depois da troca o contrato fica abaixo do minimo de entrega da regiao (50 unidades). Mantido o frete por unidade do contrato.', 'Outro aviso'],
+      freteAdicionado: { quantidade: 10, porUnidade: 6, total: 60, base: 'CONTRATO_ABAIXO_MINIMO',
+        tabela: { regiao: 'R1', localidade: 36, distanciaKm: 300, faixaQuantidade: null, valorKm: null, custoTransporte: 1, quantidadeReferencia: 30, minimoEntrega: 50, porUnidade: null } },
+    }, extra));
+  }
+
+  function comConfirmacao(resposta: boolean) {
+    const confirm = jasmine.createSpy('confirm').and.returnValue(Promise.resolve({ isConfirmed: resposta }));
+    (component as any).alertService.confirm = confirm;
+    return confirm;
+  }
+
+  it('abaixo do minimo mostra o aviso em destaque e tira o repetido da lista geral', () => {
+    troca.previa.and.returnValue(of(abaixoDoMinimo()));
+    incluir();
+    component.carregarPrevia().subscribe();
+    expect(component.avisoAbaixoMinimo).toContain('fica com 30 un, abaixo do mínimo de 50 un da região');
+    expect(component.avisoAbaixoMinimo).toContain('frete por unidade do contrato (R$');
+    expect(component.avisosGerais).toEqual(['Outro aviso']);
+    expect(component.podeConfirmar).toBeTrue();
+  });
+
+  it('acima do minimo nao tem aviso e confirma sem dialogo', () => {
+    const confirm = comConfirmacao(true);
+    incluir();
+    component.carregarPrevia().subscribe();
+    expect(component.avisoAbaixoMinimo).toBeNull();
+    component.salvarPedido();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(troca.trocar).toHaveBeenCalled();
+  });
+
+  it('abaixo do minimo o dialogo repete o aviso e so grava se confirmado', async () => {
+    troca.previa.and.returnValue(of(abaixoDoMinimo()));
+    const confirm = comConfirmacao(false);
+    incluir();
+    component.carregarPrevia().subscribe();
+
+    component.salvarPedido();
+    await confirm.calls.mostRecent().returnValue;
+    expect(confirm.calls.mostRecent().args[0]).toContain(component.avisoAbaixoMinimo!);
+    expect(troca.trocar).not.toHaveBeenCalled();
+
+    comConfirmacao(true);
+    component.salvarPedido();
+    await Promise.resolve(); await Promise.resolve();
+    expect(troca.trocar).toHaveBeenCalled();
+  });
+
+  it('previa mudou enquanto o dialogo estava aberto: nao grava', async () => {
+    troca.previa.and.returnValue(of(abaixoDoMinimo()));
+    const confirm = comConfirmacao(true);
+    incluir();
+    component.carregarPrevia().subscribe();
+    component.salvarPedido();
+    component.agendarPrevia();
+    await confirm.calls.mostRecent().returnValue;
+    await Promise.resolve();
+    expect(troca.trocar).not.toHaveBeenCalled();
+  });
 });

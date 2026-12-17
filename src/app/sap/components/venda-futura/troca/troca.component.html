@@ -142,7 +142,7 @@
         @for (erro of previa.erros; track erro) {
           <div class="alert alert-danger py-2 mb-2">{{ erro }}</div>
         }
-        @for (aviso of previa.avisos; track aviso) {
+        @for (aviso of avisosGerais; track aviso) {
           <div class="alert alert-warning py-2 mb-2">{{ aviso }}</div>
         }
 
@@ -181,6 +181,12 @@
         @if (resultadoFinanceiro; as resultado) {
           <div class="mb-2">
             <b>{{ resultado.rotulo }}@if (resultado.valor) {: <span [ngClass]="resultado.classe">{{ resultado.valor | currency }}</span>}</b>
+          </div>
+        }
+
+        @if (avisoAbaixoMinimo; as abaixo) {
+          <div class="alert alert-warning py-2 mb-2" role="alert">
+            <i class="fas fa-exclamation-triangle"></i> <b>{{ abaixo }}</b>
           </div>
         }
 
