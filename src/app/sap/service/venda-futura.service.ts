@@ -100,9 +100,10 @@ export class VendaFuturaService{
         );
     }
 
+    /** Muda estado no SAP: POST e so para vf_devolucao_entrega/admin da filial da nota (o backend confere). */
     cancelarConciliacao(docEntry) : Observable<string>{
       let url = this.url+"/devolver/"+docEntry
-      return this.http.get<string>(url)
+      return this.http.post<string>(url, {})
     }
 
     baixarComSpread(docEntry: number, spread: number): Observable<any> {

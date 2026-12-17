@@ -109,7 +109,8 @@ export class DocumentLines {
 
   getActions(): Action[] {
     const acoes: Action[] = []
-    if(this.isVenda() && this.DocumentStatus == "bost_Close" && !this.estornada)
+    // cancelar a conciliacao muda a nota no SAP: mesmo papel da devolucao pelo portal
+    if(this.isVenda() && this.DocumentStatus == "bost_Close" && !this.estornada && DocumentLines.podeEmitirDevolucao)
       acoes.push(new Action("Cancelar Conciliação", new ActionReturn("devolver", this), "far fa-times-circle", "danger"))
     // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
     if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
