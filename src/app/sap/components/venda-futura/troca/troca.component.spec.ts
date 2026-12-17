@@ -359,4 +359,52 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     component.carregarPrevia().subscribe();
     expect(component.descricaoLocalFrete).toBeNull();
   });
+
+  it('confirmar manda a impressao digital da previa', () => {
+    troca.previa.and.returnValue(of(previaOk({ assinatura: 'abc123' })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    component.salvarPedido();
+    expect(troca.trocar.calls.mostRecent().args[0].previaEsperada).toEqual({ diferencaTotal: 1191.15, freteNovo: 3223.15, assinatura: 'abc123' });
+  });
+
+  it('previa divergente na gravacao vira a previa da tela e pede nova confirmacao', () => {
+    troca.previa.and.returnValue(of(previaOk({ assinatura: 'a1' })));
+    retirar();
+    component.liberacoes.set('FRETE_TROCA', { nonce: 'n1', regra: 'FRETE_TROCA', contrato: 658, expiraEm: '' });
+    component.carregarPrevia().subscribe();
+    const nova = previaOk({ diferencaTotal: 1300, freteNovo: 3300, assinatura: 'a2' });
+    troca.trocar.and.returnValue(throwError(() => ({ status: 409, error: { codigo: 'PREVIA_DIVERGENTE', mensagem: 'mudou', previa: nova } })));
+
+    component.salvarPedido();
+
+    expect(component.previa).toBe(nova);
+    expect(component.previaMudouNaConfirmacao).toBeTrue();
+    expect(component.loadingSalvar).toBeFalse();
+    expect(component.podeConfirmar).toBeTrue();
+    expect(component.liberacoes.size).toEqual(1, 'o back nao consumiu: o nonce continua valendo');
+
+    troca.trocar.and.returnValue(of([]));
+    component.salvarPedido();
+    expect(troca.trocar.calls.mostRecent().args[0].previaEsperada).toEqual({ diferencaTotal: 1300, freteNovo: 3300, assinatura: 'a2' });
+  });
+
+  it('previa divergente sem previa no corpo pede outra ao back', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    troca.trocar.and.returnValue(throwError(() => ({ status: 409, error: { codigo: 'PREVIA_DIVERGENTE', mensagem: 'mudou' } })));
+    component.salvarPedido();
+    expect(component.previaDesatualizada).toBeTrue();
+    expect(component.podeConfirmar).toBeFalse();
+    expect(component.previaMudouNaConfirmacao).toBeTrue();
+  });
+
+  it('qualquer mudanca depois da previa divergente apaga o aviso', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    troca.trocar.and.returnValue(throwError(() => ({ status: 409, error: { codigo: 'PREVIA_DIVERGENTE', previa: previaOk() } })));
+    component.salvarPedido();
+    component.agendarPrevia();
+    expect(component.previaMudouNaConfirmacao).toBeFalse();
+  });
 });

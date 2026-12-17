@@ -80,6 +80,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
   //Sobe a cada mudanca: resposta pedida antes da ultima mudanca e descartada, senao ela marcaria a
   //previa como em dia (e liberaria o confirmar) com os itens antigos durante o debounce.
   private versaoPedido = 0
+  //A gravacao recalculou e o resultado nao bateu com a previa confirmada: a tela mostra a previa nova
+  //e pede outra confirmacao. Some na proxima mudanca.
+  previaMudouNaConfirmacao = false
 
   //Liberacoes por codigo: o liberador gera o codigo para o contrato, o vendedor digita aqui e o
   //back devolve um nonce de uso unico, que vai na previa e na troca.
@@ -157,6 +160,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
   /** Marca a previa como velha e pede outra (com debounce: a quantidade muda por tecla). */
   agendarPrevia(){
     this.versaoPedido++
+    this.previaMudouNaConfirmacao = false
     this.previaDesatualizada = true
     if(!this.temAlteracao){
       this.previa = null
@@ -361,7 +365,12 @@ export class TrocaComponent implements OnInit, OnDestroy {
     }
     this.loadingSalvar = true
     const sucesso = this.textos.sucesso
-    this.trocaService.trocar(this.montarPedido()).subscribe({
+    const versao = this.versaoPedido
+    const pedido = this.montarPedido()
+    const p = this.previa!
+    pedido.previaEsperada = { diferencaTotal: p.diferencaTotal, freteNovo: p.freteNovo, assinatura: p.assinatura ?? '' }
+    this.previaMudouNaConfirmacao = false
+    this.trocaService.trocar(pedido).subscribe({
       next: () => {
         this.loadingSalvar = false
         this.liberacoes.clear()
@@ -371,10 +380,22 @@ export class TrocaComponent implements OnInit, OnDestroy {
           this.eventoTrocou.emit()
         })
       },
-      error: () => {
+      error: (e) => {
         this.loadingSalvar = false
+        //valores mudaram entre a previa e a gravacao: o back devolve a previa recalculada dentro da trava,
+        //que vira a previa da tela; o vendedor confere e confirma de novo (o botao volta com ela)
+        const nova = e?.error?.codigo == 'PREVIA_DIVERGENTE' ? e.error.previa as PreviaTroca | undefined : undefined
+        if(nova && versao == this.versaoPedido){
+          this.previa = nova
+          this.erroPrevia = null
+          this.previaDesatualizada = false
+          this.carregandoPrevia = false
+          this.previaMudouNaConfirmacao = true
+          return
+        }
         //409 de liberacao faltando ou contrato mudou: a previa mostra o que falta agora
         this.agendarPrevia()
+        this.previaMudouNaConfirmacao = e?.error?.codigo == 'PREVIA_DIVERGENTE'
       }
     })
   }

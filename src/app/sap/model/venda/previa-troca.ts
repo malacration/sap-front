@@ -68,6 +68,8 @@ export interface PreviaTroca {
   avisos: Array<string>
   podeConfirmar: boolean
   localFrete?: LocalFrete | null
+  /** Hash do plano; volta na confirmacao (PedidoTroca.previaEsperada). */
+  assinatura?: string
 }
 
 export interface LiberacaoEmitida {

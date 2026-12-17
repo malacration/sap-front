@@ -5,6 +5,13 @@ import { ItemRetirada } from "./item-retirada"
 
 
 
+/** Impressao digital da previa confirmada (PreviaTroca.assinatura + valores que o vendedor viu). */
+export interface PreviaEsperada {
+    diferencaTotal : number
+    freteNovo : number
+    assinatura : string
+}
+
 export class PedidoTroca{
     docEntry : number
     itemSaida : Array<ItemRetirada> 
@@ -13,6 +20,8 @@ export class PedidoTroca{
     liberacoes : Array<string> = []
     /** Frete digitado por unidade para a quantidade liquida adicionada (exige FRETE_TROCA). */
     freteManualPorUnidade : number | null = null
+    /** So na confirmacao: o que o vendedor viu. O back recalcula dentro da trava e recusa (409) se divergir. */
+    previaEsperada : PreviaEsperada | null = null
     
     constructor(
         docEntry : number, 

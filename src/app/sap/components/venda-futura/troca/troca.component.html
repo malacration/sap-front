@@ -133,6 +133,12 @@
         <div class="text-muted">{{ motivoBloqueio }}</div>
       }
       @if (previa) {
+        @if (previaMudouNaConfirmacao) {
+          <div class="alert alert-warning py-2 mb-2">
+            <i class="fas fa-exclamation-triangle"></i>
+            <b>Os valores mudaram desde a prévia que você confirmou.</b> Nada foi gravado. Revise os valores abaixo e confirme de novo.
+          </div>
+        }
         @for (erro of previa.erros; track erro) {
           <div class="alert alert-danger py-2 mb-2">{{ erro }}</div>
         }
