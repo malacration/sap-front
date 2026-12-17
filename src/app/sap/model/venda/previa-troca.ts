@@ -14,6 +14,17 @@ export interface FreteTabela {
   quantidadeReferencia: number
   minimoEntrega: number | null
   porUnidade: number | null
+  regiaoNome?: string | null
+}
+
+/** Regiao e localidade do frete (so contrato de entrega); nomes podem faltar no cadastro. */
+export interface LocalFrete {
+  regiao: string | null
+  regiaoNome: string | null
+  localidade: number | null
+  localidadeNome: string | null
+  /** A tabela de frete foi consultada com esta regiao e localidade (quantidade adicionada). */
+  usadoNaTabela: boolean
 }
 
 export interface ParteFrete {
@@ -56,6 +67,7 @@ export interface PreviaTroca {
   erros: Array<string>
   avisos: Array<string>
   podeConfirmar: boolean
+  localFrete?: LocalFrete | null
 }
 
 export interface LiberacaoEmitida {

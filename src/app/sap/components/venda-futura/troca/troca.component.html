@@ -180,6 +180,9 @@
 
         @if (!retirada) {
           <div class="small text-muted mb-2">
+            @if (descricaoLocalFrete; as local) {
+              <div><i class="fas fa-map-marker-alt"></i> {{ local }}</div>
+            }
             @if (previa.freteRemovido) {
               <div>
                 Sai: {{ previa.freteRemovido.quantidade }} un × {{ previa.freteRemovido.porUnidade | currency:'BRL':'symbol':'1.2-4' }}

@@ -339,4 +339,24 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     component.salvarPedido();
     expect(alertas[0]).toContain('Produtos removidos do contrato.');
   });
+
+  it('mostra a regiao e a localidade usadas na tabela de frete', () => {
+    troca.previa.and.returnValue(of(previaOk({ localFrete: { regiao: 'R1', regiaoNome: 'Norte', localidade: 36, localidadeNome: 'Porto Velho', usadoNaTabela: true } })));
+    incluir();
+    component.carregarPrevia().subscribe();
+    expect(component.descricaoLocalFrete).toEqual('Região R1 - Norte, localidade 36 - Porto Velho (usadas na tabela de frete da quantidade adicionada).');
+  });
+
+  it('na remocao a localidade e a regiao sao so referencia, e cadastro faltando nao quebra', () => {
+    troca.previa.and.returnValue(of(previaOk({ localFrete: { regiao: null, regiaoNome: null, localidade: 36, localidadeNome: null, usadoNaTabela: false } })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.descricaoLocalFrete).toEqual('Localidade do contrato 36, região vigente não identificada (referência: este frete não consulta a tabela).');
+  });
+
+  it('sem local do frete (retirada ou back antigo) nao mostra nada', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.descricaoLocalFrete).toBeNull();
+  });
 });

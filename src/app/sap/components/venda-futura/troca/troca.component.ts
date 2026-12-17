@@ -130,6 +130,20 @@ export class TrocaComponent implements OnInit, OnDestroy {
     return TEXTOS_TROCA[this.modo ?? 'TROCA']
   }
 
+  /** Regiao e localidade do frete, com o papel delas no calculo. Nulo em retirada ou sem dado. */
+  get descricaoLocalFrete() : string | null {
+    const l = this.previa?.localFrete
+    if(!l || (l.regiao == null && l.localidade == null))
+      return null
+    const nome = (codigo : string | number | null, nome : string | null) =>
+      codigo == null ? 'não identificada' : nome ? `${codigo} - ${nome}` : `${codigo}`
+    const regiao = nome(l.regiao, l.regiaoNome)
+    const localidade = nome(l.localidade, l.localidadeNome)
+    return l.usadoNaTabela
+      ? `Região ${regiao}, localidade ${localidade} (usadas na tabela de frete da quantidade adicionada).`
+      : `Localidade do contrato ${localidade}, região vigente ${regiao} (referência: este frete não consulta a tabela).`
+  }
+
   /** Complemento (cliente paga a mais) ou credito (abate do contrato), com o valor sem sinal. */
   get resultadoFinanceiro() : { rotulo : string, valor : number, classe : string } | null {
     if(!this.previa)
