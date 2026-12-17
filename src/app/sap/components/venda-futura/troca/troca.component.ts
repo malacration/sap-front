@@ -388,21 +388,31 @@ export class TrocaComponent implements OnInit, OnDestroy {
     }
     const aviso = this.avisoAbaixoMinimo
     if(!aviso){
-      this.gravar()
+      this.gravar(this.previa!)
       return
     }
+    //o dialogo descreve ESTA previa: se o pedido ou a previa mudarem com ele aberto (mesmo que uma
+    //previa nova ja tenha chegado), o aceite nao vale para a nova
+    const versao = this.versaoPedido
+    const mostrada = this.previa!
     this.alertService.confirm(`${aviso} Deseja confirmar mesmo assim?`).then(r => {
-      if(r?.isConfirmed && this.podeConfirmar)
-        this.gravar()
+      if(!r?.isConfirmed)
+        return
+      if(versao != this.versaoPedido || mostrada !== this.previa || !this.podeConfirmar){
+        this.previaMudouNaConfirmacao = true
+        this.alertService.info('A prévia mudou enquanto a confirmação estava aberta. Nada foi gravado: revise os valores e confirme de novo.')
+        return
+      }
+      this.gravar(mostrada)
     })
   }
 
-  private gravar(){
+  /** Grava pela previa que o vendedor confirmou (a impressao digital vai junto). */
+  private gravar(p : PreviaTroca){
     this.loadingSalvar = true
     const sucesso = this.textos.sucesso
     const versao = this.versaoPedido
     const pedido = this.montarPedido()
-    const p = this.previa!
     pedido.previaEsperada = { diferencaTotal: p.diferencaTotal, freteNovo: p.freteNovo, assinatura: p.assinatura ?? '' }
     this.previaMudouNaConfirmacao = false
     this.trocaService.trocar(pedido).subscribe({

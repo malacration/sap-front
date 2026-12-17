@@ -459,7 +459,7 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(troca.trocar).toHaveBeenCalled();
   });
 
-  it('previa mudou enquanto o dialogo estava aberto: nao grava', async () => {
+  it('previa mudou enquanto o dialogo estava aberto: nao grava e pede nova confirmacao', async () => {
     troca.previa.and.returnValue(of(abaixoDoMinimo()));
     const confirm = comConfirmacao(true);
     incluir();
@@ -469,5 +469,48 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     await confirm.calls.mostRecent().returnValue;
     await Promise.resolve();
     expect(troca.trocar).not.toHaveBeenCalled();
+    expect(component.previaMudouNaConfirmacao).toBeTrue();
+    expect(alertas.some(a => a.includes('mudou enquanto a confirmação estava aberta'))).toBeTrue();
+  });
+
+  it('mudanca e previa nova ja calculada com o dialogo aberto: o aceite nao grava a previa nova', async () => {
+    troca.previa.and.returnValue(of(abaixoDoMinimo({ assinatura: 'velha', diferencaTotal: 100 })));
+    let aceitar!: (r: any) => void;
+    const confirm = jasmine.createSpy('confirm').and.returnValue(new Promise(r => aceitar = r));
+    (component as any).alertService.confirm = confirm;
+    incluir();
+    component.carregarPrevia().subscribe();
+    component.salvarPedido();
+
+    // com o dialogo aberto: o vendedor muda o pedido e a previa nova chega e fica valida
+    troca.previa.and.returnValue(of(abaixoDoMinimo({ assinatura: 'nova', diferencaTotal: 900 })));
+    component.agendarPrevia();
+    component.carregarPrevia().subscribe();
+    expect(component.podeConfirmar).toBeTrue();
+    expect(component.previa?.assinatura).toEqual('nova');
+
+    aceitar({ isConfirmed: true });
+    await confirm.calls.mostRecent().returnValue;
+    await Promise.resolve();
+
+    expect(troca.trocar).not.toHaveBeenCalled();
+    expect(component.previaMudouNaConfirmacao).toBeTrue();
+
+    // nova confirmacao, agora da previa nova
+    comConfirmacao(true);
+    component.salvarPedido();
+    await Promise.resolve(); await Promise.resolve();
+    expect(troca.trocar.calls.mostRecent().args[0].previaEsperada.assinatura).toEqual('nova');
+  });
+
+  it('aceite da mesma previa grava com a impressao digital dela', async () => {
+    troca.previa.and.returnValue(of(abaixoDoMinimo({ assinatura: 'mostrada' })));
+    const confirm = comConfirmacao(true);
+    incluir();
+    component.carregarPrevia().subscribe();
+    component.salvarPedido();
+    await confirm.calls.mostRecent().returnValue;
+    await Promise.resolve();
+    expect(troca.trocar.calls.mostRecent().args[0].previaEsperada.assinatura).toEqual('mostrada');
   });
 });
