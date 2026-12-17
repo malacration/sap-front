@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
 import { VendaFutura } from '../../../model/venda/venda-futura';
@@ -220,6 +220,7 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
 
   it('solicitar codigo manda so quantidades e valores', () => {
     retirar();
+    component.itensNovos = [Object.assign(new Item(), { ItemCode: 'B', PriceList: '3', UnitPrice: 53, quantidade: 17 })];
     component.carregarPrevia().subscribe();
     component.solicitarCodigo('INADIMPLENCIA_CONTRATO');
     const detalhe: string = troca.solicitarLiberacao.calls.mostRecent().args[2];
@@ -241,5 +242,101 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     retirar();
     component.salvarPedido();
     expect(troca.trocar).not.toHaveBeenCalled();
+  });
+
+  function incluir() {
+    component.itensNovos = [Object.assign(new Item(), { ItemCode: 'B', PriceList: '3', UnitPrice: 53, quantidade: 10 })];
+  }
+
+  it('sem item dos dois lados nao ha resultado nem confirmar', () => {
+    expect(component.modo).toBeNull();
+    expect(component.temAlteracao).toBeFalse();
+    expect(component.podeConfirmar).toBeFalse();
+    expect(component.motivoBloqueio).toContain('produtos a remover e/ou');
+    component.carregarPrevia().subscribe();
+    expect(troca.previa).not.toHaveBeenCalled();
+  });
+
+  it('so remover pode ser confirmado e mostra o credito do cliente', () => {
+    troca.previa.and.returnValue(of(previaOk({ quantidadeAdicionada: 0, quantidadeRemovida: 10, diferencaProdutos: -529.1,
+      diferencaFrete: -60, freteAdicionado: null, diferencaTotal: -589.1 })));
+    retirar(10);
+    component.carregarPrevia().subscribe();
+    expect(component.modo).toEqual('REMOCAO');
+    expect(component.podeConfirmar).toBeTrue();
+    expect(component.textos.confirmar).toEqual('Confirmar remoção dos produtos');
+    expect(component.textos.resultado).toEqual('Resultado da remoção');
+    expect(component.resultadoFinanceiro).toEqual({ rotulo: 'Crédito do cliente (reduz o contrato)', valor: 589.1, classe: 'text-danger' });
+    expect(component.montarPedido().itemRecebido).toEqual([]);
+  });
+
+  it('so incluir pode ser confirmado e mostra o complemento', () => {
+    incluir();
+    component.carregarPrevia().subscribe();
+    expect(component.modo).toEqual('INCLUSAO');
+    expect(component.podeConfirmar).toBeTrue();
+    expect(component.textos.confirmar).toEqual('Confirmar inclusão dos produtos');
+    expect(component.resultadoFinanceiro).toEqual({ rotulo: 'Complemento a cobrar do cliente', valor: 1191.15, classe: 'text-success' });
+    expect(component.montarPedido().itemSaida).toEqual([]);
+  });
+
+  it('os dois lados e troca, e diferenca zero nao e credito nem complemento', () => {
+    troca.previa.and.returnValue(of(previaOk({ diferencaTotal: 0 })));
+    retirar();
+    incluir();
+    component.carregarPrevia().subscribe();
+    expect(component.modo).toEqual('TROCA');
+    expect(component.textos.confirmar).toEqual('Confirmar troca dos produtos');
+    expect(component.resultadoFinanceiro).toEqual({ rotulo: 'Sem diferença de valor', valor: 0, classe: '' });
+  });
+
+  it('so remover recusado pelo back desliga o confirmar com o motivo', () => {
+    troca.previa.and.returnValue(of(previaOk({ diferencaTotal: -589.1, podeConfirmar: false,
+      erros: ['Valor insuficiente nos adiantamentos em aberto e sem pagamento para abater R$ 589.10'] })));
+    retirar(10);
+    component.carregarPrevia().subscribe();
+    expect(component.podeConfirmar).toBeFalse();
+    expect(component.motivoBloqueio).toContain('Valor insuficiente');
+    expect(component.resultadoFinanceiro?.rotulo).toContain('Crédito');
+  });
+
+  it('desfazer a unica remocao limpa a previa', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.previa).not.toBeNull();
+    component.removerItem(0);
+    expect(component.modo).toBeNull();
+    expect(component.previa).toBeNull();
+    expect(component.podeConfirmar).toBeFalse();
+  });
+
+  it('resposta de uma previa pedida antes da ultima mudanca e descartada', () => {
+    const resposta = new Subject<any>();
+    troca.previa.and.returnValue(resposta);
+    retirar();
+    component.carregarPrevia().subscribe();
+    incluir();
+    component.agendarPrevia();
+    resposta.next(previaOk());
+    expect(component.previa).toBeNull();
+    expect(component.previaDesatualizada).toBeTrue();
+    expect(component.podeConfirmar).toBeFalse();
+  });
+
+  it('quantidade zero ou negativa nao entra na remocao', () => {
+    component.selectedItem = { U_itemCode: 'A', U_description: 'A', LineId: 0, U_precoNegociado: 53, U_quantity: 400, qtdDisponivel: 10 } as any;
+    component.quantity = 0;
+    component.validateEhAdiciona();
+    component.quantity = -3;
+    component.validateEhAdiciona();
+    expect(component.itensRetirados.length).toEqual(0);
+    expect(alertas.every(a => a.includes('maior que zero'))).toBeTrue();
+  });
+
+  it('mensagem de sucesso segue o modo', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    component.salvarPedido();
+    expect(alertas[0]).toContain('Produtos removidos do contrato.');
   });
 });

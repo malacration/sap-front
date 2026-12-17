@@ -15,6 +15,21 @@ import { catchError, debounceTime, map, shareReplay, switchMap, tap } from 'rxjs
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
 import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
 
+export type ModoTroca = 'TROCA' | 'REMOCAO' | 'INCLUSAO'
+
+interface TextosTroca {
+  resultado : string
+  confirmar : string
+  sucesso : string
+}
+
+//"remover", nao "retirar": retirada, na venda futura, e a entrega da mercadoria
+const TEXTOS_TROCA : Record<ModoTroca, TextosTroca> = {
+  TROCA: { resultado: 'Resultado da troca', confirmar: 'Confirmar troca dos produtos', sucesso: 'Troca realizada com sucesso.' },
+  REMOCAO: { resultado: 'Resultado da remoção', confirmar: 'Confirmar remoção dos produtos', sucesso: 'Produtos removidos do contrato.' },
+  INCLUSAO: { resultado: 'Resultado da inclusão', confirmar: 'Confirmar inclusão dos produtos', sucesso: 'Produtos incluídos no contrato.' },
+}
+
 @Component({
     selector: 'app-venda-futura-troca',
     templateUrl: './troca.component.html',
@@ -62,6 +77,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
   erroPrevia : string | null = null
   private previaPedida = new Subject<void>()
   private previaSub : Subscription | null = null
+  //Sobe a cada mudanca: resposta pedida antes da ultima mudanca e descartada, senao ela marcaria a
+  //previa como em dia (e liberaria o confirmar) com os itens antigos durante o debounce.
+  private versaoPedido = 0
 
   //Liberacoes por codigo: o liberador gera o codigo para o contrato, o vendedor digita aqui e o
   //back devolve um nonce de uso unico, que vai na previa e na troca.
@@ -96,16 +114,41 @@ export class TrocaComponent implements OnInit, OnDestroy {
   }
 
   get temAlteracao() : boolean {
-    return this.itensRetirados.length > 0 || (this.itensNovos?.length ?? 0) > 0
+    return this.modo != null
+  }
+
+  /** A troca pode so remover, so incluir ou os dois. Nulo = nada informado ainda. */
+  get modo() : ModoTroca | null {
+    const remove = this.itensRetirados.length > 0
+    const inclui = (this.itensNovos?.length ?? 0) > 0
+    if(remove && inclui) return 'TROCA'
+    if(remove) return 'REMOCAO'
+    return inclui ? 'INCLUSAO' : null
+  }
+
+  get textos() : TextosTroca {
+    return TEXTOS_TROCA[this.modo ?? 'TROCA']
+  }
+
+  /** Complemento (cliente paga a mais) ou credito (abate do contrato), com o valor sem sinal. */
+  get resultadoFinanceiro() : { rotulo : string, valor : number, classe : string } | null {
+    if(!this.previa)
+      return null
+    const diferenca = Number(this.previa.diferencaTotal)
+    if(diferenca > 0) return { rotulo: 'Complemento a cobrar do cliente', valor: diferenca, classe: 'text-success' }
+    if(diferenca < 0) return { rotulo: 'Crédito do cliente (reduz o contrato)', valor: -diferenca, classe: 'text-danger' }
+    return { rotulo: 'Sem diferença de valor', valor: 0, classe: '' }
   }
 
   /** Marca a previa como velha e pede outra (com debounce: a quantidade muda por tecla). */
   agendarPrevia(){
+    this.versaoPedido++
     this.previaDesatualizada = true
     if(!this.temAlteracao){
       this.previa = null
       this.erroPrevia = null
       this.previaDesatualizada = false
+      this.carregandoPrevia = false
       return
     }
     this.previaPedida.next()
@@ -125,14 +168,19 @@ export class TrocaComponent implements OnInit, OnDestroy {
       return of(null)
     }
     this.carregandoPrevia = true
+    const versao = this.versaoPedido
     return this.trocaService.previa(this.montarPedido()).pipe(
       tap(previa => {
+        if(versao != this.versaoPedido)
+          return
         this.previa = previa
         this.erroPrevia = null
         this.previaDesatualizada = false
         this.carregandoPrevia = false
       }),
       catchError(e => {
+        if(versao != this.versaoPedido)
+          return of(null)
         this.previa = null
         this.erroPrevia = e?.error?.mensagem || 'Não foi possível calcular a troca. Revise os itens e tente novamente.'
         this.previaDesatualizada = false
@@ -190,7 +238,10 @@ export class TrocaComponent implements OnInit, OnDestroy {
     const p = this.previa
     if(!p)
       return null
-    const partes = [`troca de ${p.quantidadeRemovida} por ${p.quantidadeAdicionada}`]
+    const partes = [
+      this.modo == 'REMOCAO' ? `remoção de ${p.quantidadeRemovida}`
+      : this.modo == 'INCLUSAO' ? `inclusão de ${p.quantidadeAdicionada}`
+      : `troca de ${p.quantidadeRemovida} por ${p.quantidadeAdicionada}`]
     if(regra == 'FRETE_TROCA' && this.freteManualPorUnidade != null)
       partes.push(`frete digitado R$ ${this.freteManualPorUnidade}/un`)
     partes.push(`diferença R$ ${p.diferencaTotal}`)
@@ -238,7 +289,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
   }
 
   validateEhAdiciona() {
-    if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.qtdDisponivel) {
+    if (this.selectedItem && this.quantity != null && this.quantity <= 0) {
+      this.alertService.info("A quantidade a remover precisa ser maior que zero.");
+    } else if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.qtdDisponivel) {
       this.alertService.info("A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
     } else {
       this.adiciona();
@@ -252,7 +305,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
 
   adiciona() {
-    if (this.selectedItem && this.quantity && this.quantity <= this.selectedItem.qtdDisponivel) {
+    if (this.selectedItem && this.quantity > 0 && this.quantity <= this.selectedItem.qtdDisponivel) {
       this.itensRetirados.push(
         new ItemRetirada(
           this.selectedItem.U_itemCode,
@@ -277,7 +330,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
   /** Por que o botao esta desligado, na ordem em que o vendedor resolve. */
   get motivoBloqueio() : string | null {
-    if(!this.temAlteracao) return 'Informe os itens que saem e/ou os produtos novos.'
+    if(!this.temAlteracao) return 'Informe os produtos a remover e/ou os produtos a incluir.'
     if(!this.condicaoOk) return this.pendenciasCondicao.join(' ') || 'Aguarde o cálculo do desconto da condição de pagamento.'
     if(this.carregandoPrevia || this.previaDesatualizada) return 'Calculando a troca...'
     if(this.erroPrevia) return this.erroPrevia
@@ -293,11 +346,12 @@ export class TrocaComponent implements OnInit, OnDestroy {
       return
     }
     this.loadingSalvar = true
+    const sucesso = this.textos.sucesso
     this.trocaService.trocar(this.montarPedido()).subscribe({
       next: () => {
         this.loadingSalvar = false
         this.liberacoes.clear()
-        this.alertService.info("Troca realizada com sucesso. Os boletos foram ajustados conforme a prévia.").then(() =>{
+        this.alertService.info(`${sucesso} Os adiantamentos foram ajustados conforme a prévia.`).then(() =>{
           this.clearForm()
           this.closeModal.emit()
           this.eventoTrocou.emit()
