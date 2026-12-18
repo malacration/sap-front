@@ -348,6 +348,72 @@ export class VendaFuturaSingleComponent implements OnInit {
     });
   }
 
+  // ── Equalizar títulos financeiros (só admin) ─────────────────────────────
+
+  equalizando = false;
+
+  /** Cancela os adiantamentos sem pagamento e emite o que falta em cada parcela da condição. */
+  equalizarTitulos(): void {
+    const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const data = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+    const linha = (t: { docNum: number; vencimento: string; valor: number }) => `Nº ${t.docNum} · venc. ${data(t.vencimento)} · ${moeda(t.valor)}`;
+    this.equalizando = true;
+    this.adiantamentoContratoService.previaEqualizacao(this.selected.DocEntry).subscribe({
+      next: previa => {
+        if (previa.bloqueios.length) {
+          this.equalizando = false;
+          this.alertService.error(`Não é possível equalizar:\n${previa.bloqueios.join('\n')}`);
+          return;
+        }
+        if (!previa.cancelar.length && !previa.novos.length) {
+          this.equalizando = false;
+          this.alertService.info('Os títulos do contrato já estão equalizados.');
+          return;
+        }
+        const texto = [
+          `Total do contrato: ${moeda(previa.total)}`,
+          `Mantidos (com pagamento): ${previa.mantidos.map(linha).join('; ') || 'nenhum'}`,
+          `Cancelados (sem pagamento): ${previa.cancelar.map(linha).join('; ') || 'nenhum'}`,
+          `Novos: ${previa.novos.map(n => `venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('; ') || 'nenhum'}`,
+          'Confirmar a equalização?',
+        ].join('\n');
+        this.alertService.confirm(texto).then(res => {
+          if (!res.isConfirmed) { this.equalizando = false; return; }
+          this.adiantamentoContratoService.equalizar(this.selected.DocEntry).subscribe({
+            next: op => {
+              if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { this.terminarEqualizacao(op); return; }
+              this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
+                next: fim => this.terminarEqualizacao(fim),
+                error: () => {
+                  this.equalizando = false;
+                  this.alertService.info('A equalização continua em andamento. Atualize a tela em instantes para conferir.');
+                },
+              });
+            },
+            error: () => { this.equalizando = false; },
+          });
+        });
+      },
+      error: () => { this.equalizando = false; },
+    });
+  }
+
+  private terminarEqualizacao(op: OperacaoContrato): void {
+    this.equalizando = false;
+    if (op.situacao !== 'CONCLUIDO') {
+      this.alertService.error(op.mensagem ?? 'Não foi possível equalizar os títulos.');
+    } else {
+      const doc = (d: { docNum: number | null; docEntry: number }) => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`;
+      const de = (tipo: string) => op.documentos.filter(d => d.tipo === tipo).map(doc).join(', ');
+      const semBoleto = de('ADIANTAMENTO_SEM_BOLETO');
+      const msg = [`Títulos equalizados.`, de('DEVOLUCAO') && `Devoluções: ${de('DEVOLUCAO')}.`,
+        de('ADIANTAMENTO') && `Adiantamentos novos: ${de('ADIANTAMENTO')}.`,
+        semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`].filter(Boolean).join('\n');
+      if (semBoleto) this.alertService.error(msg, 'Atenção'); else this.alertService.info(msg);
+    }
+    this.carregarBoletos();
+  }
+
   // ── Vincular / substituir adiantamento ───────────────────────────────────
 
   openModalVincularAdiantamento(): void {

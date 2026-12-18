@@ -1,0 +1,75 @@
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Status de contratos com devolução — venda futura</h3></div>
+  <div class="card-body">
+    <p class="text-muted">
+      Lista contratos entregues ou concluídos que receberam devolução de entrega ou tiveram nota cancelada e cuja
+      entrega líquida não fecha mais com o contratado. Esses contratos deveriam estar abertos: enquanto não voltam,
+      o saldo do cliente não concilia. A rotina automática só corrige devoluções dos últimos 30 dias.
+    </p>
+    <button type="button" class="btn btn-primary mr-2" [disabled]="ocupado" (click)="verificar()">
+      <i class="fas fa-search" [class.fa-spin]="carregando"></i>
+      {{carregando ? 'Verificando contratos...' : 'Gerar prévia'}}
+    </button>
+    <button type="button" class="btn btn-warning" [disabled]="ocupado || !selecionados.size" (click)="reabrir([...selecionados])">
+      <i class="fas fa-rotate-left"></i> {{aplicando ? 'Reabrindo...' : 'Voltar selecionados para aberto'}}
+      @if (selecionados.size) {
+        <span>({{selecionados.size}})</span>
+      }
+    </button>
+    @if (totalProcessar) {
+      <p class="mt-2" aria-live="polite">{{processados}} de {{totalProcessar}} contratos processados.</p>
+    }
+    @if (erro) {
+      <div class="alert alert-danger mt-3" role="alert">{{erro}}</div>
+    }
+
+    @if (contratos) {
+      @if (!contratos.length) {
+        <div class="alert alert-success mt-3">Nenhum contrato entregue ou concluído com entrega desfeita por devolução.</div>
+      } @else {
+        <div class="d-flex flex-wrap align-items-end my-3">
+          <div class="mr-3 flex-grow-1">
+            <label for="filtro-status-contrato">Filtrar por contrato ou cliente</label>
+            <input id="filtro-status-contrato" class="form-control" [(ngModel)]="filtro" [disabled]="ocupado">
+          </div>
+          <button type="button" class="btn btn-outline-secondary mr-2 mt-2" [disabled]="ocupado" (click)="selecionarVisiveis()">Selecionar visíveis</button>
+          <button type="button" class="btn btn-link mt-2" [disabled]="ocupado" (click)="selecionados.clear()">Limpar seleção</button>
+        </div>
+        <p class="text-muted">{{contratos.length}} contrato(s) encontrado(s), {{visiveis.length}} exibido(s).</p>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped">
+            <thead><tr><th>Selecionar</th><th>Contrato / cliente</th><th>Status</th><th>Itens divergentes (contratado × entregue)</th><th>Ação</th></tr></thead>
+            <tbody>
+              @for (c of visiveis; track c.contrato) {
+                <tr>
+                  <td><input type="checkbox" [attr.aria-label]="'Selecionar contrato ' + c.contrato"
+                    [checked]="selecionados.has(c.contrato)" [disabled]="ocupado || !!resultados[c.contrato]"
+                    (change)="selecionar(c, $any($event.target).checked)"></td>
+                  <td><strong>{{c.contrato}}</strong> · Nº {{c.docNum}} · Filial {{c.filial}}<br>{{c.cliente}}<br>{{c.nomeCliente}}</td>
+                  <td><span class="badge badge-secondary">{{c.status}}</span></td>
+                  <td>
+                    @for (i of divergentes(c); track i.item) {
+                      <div>{{i.item}}: {{i.contratado | number:'1.0-4':'pt-BR'}} × {{i.entregue | number:'1.0-4':'pt-BR'}}</div>
+                    }
+                  </td>
+                  <td style="min-width: 220px;">
+                    @if (resultados[c.contrato]; as r) {
+                      <div class="alert p-2 mb-0" role="status"
+                        [ngClass]="r.status === 'APLICADO' ? 'alert-success' : r.status === 'IGNORADO' ? 'alert-info' : 'alert-danger'">
+                        {{r.mensagem}}
+                      </div>
+                    } @else {
+                      <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="ocupado" (click)="reabrir([c.contrato])">
+                        Voltar para aberto
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+</div>
