@@ -1,7 +1,6 @@
 import { of, throwError } from 'rxjs';
 import { DevolucaoEntregaComponent } from './devolucao-entrega.component';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
-import { VendaFuturaService } from '../../../service/venda-futura.service';
 
 describe('DevolucaoEntregaComponent', () => {
 
@@ -109,22 +108,10 @@ describe('DevolucaoEntregaComponent', () => {
     expect(linha.getActions().map(a => a.retorno.type)).toContain('emitirDevolucao');
   });
 
-  it('cancelar conciliacao (fluxo antigo) so aparece para quem tem o papel de devolucao', () => {
+  it('nota fechada nao estornada so oferece emitir devolucao (cancelar conciliacao foi removido)', () => {
     const linha = Object.assign(new DocumentLines(), { DocObjectCode: 'oInvoices', DocumentStatus: 'bost_Close', U_vf_estornada: 0 });
-    expect(linha.getActions().map(a => a.retorno.type)).not.toContain('devolver');
+    expect(linha.getActions().length).toEqual(0);
     DocumentLines.podeEmitirDevolucao = true;
-    expect(linha.getActions().map(a => a.retorno.type)).toContain('devolver');
-  });
-});
-
-describe('VendaFuturaService - cancelar conciliacao', () => {
-  it('usa POST no /devolver', () => {
-    const http = jasmine.createSpyObj('HttpClient', ['post', 'get']);
-    http.post.and.returnValue(of('ok'));
-    const service = new VendaFuturaService({ getHost: () => 'http://x' } as any, http);
-    service.cancelarConciliacao(270040).subscribe();
-    expect(http.post).toHaveBeenCalled();
-    expect(http.post.calls.mostRecent().args[0]).toContain('/devolver/270040');
-    expect(http.get).not.toHaveBeenCalled();
+    expect(linha.getActions().map(a => a.retorno.type)).toEqual(['emitirDevolucao']);
   });
 });

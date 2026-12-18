@@ -100,18 +100,11 @@ export class DocumentLines {
     return this.isVenda() ? this.Quantity : this.Quantity * -1;
   }
 
-  get estornada(): boolean {
-    return Number(this.U_vf_estornada) === 1;
-  }
-
   /** Definido pelo DevolucaoEntregaComponent conforme o papel do usuario (o backend confere de novo). */
   static podeEmitirDevolucao = false
 
   getActions(): Action[] {
     const acoes: Action[] = []
-    // cancelar a conciliacao muda a nota no SAP: mesmo papel da devolucao pelo portal
-    if(this.isVenda() && this.DocumentStatus == "bost_Close" && !this.estornada && DocumentLines.podeEmitirDevolucao)
-      acoes.push(new Action("Cancelar Conciliação", new ActionReturn("devolver", this), "far fa-times-circle", "danger"))
     // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
     if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
       acoes.push(new Action("Emitir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))

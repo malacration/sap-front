@@ -419,20 +419,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.gerarPdfComponent.baixarPdf();
   }
 
-  desfazerConcilicao(docEntry): void {
-    this.alertService.confirm('Deseja liberar a nota fiscal Nº ' + docEntry + ' para devolução? A conciliação com o pagamento será desfeita.').then(it => {
-      if (it.isConfirmed) {
-        this.alertService.loading(this.vendaFuturaService.cancelarConciliacao(docEntry)).then(() =>
-          this.alertService.info('Nota fiscal liberada. Finalize a devolução diretamente no SAP B1.')
-        );
-      }
-    });
-  }
-
   action(event: ActionReturn): void {
-    if (event.type === 'devolver') {
-      this.desfazerConcilicao(event.data.DocEntry);
-    }
     if (event.type === 'emitirDevolucao') {
       this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry);
     }
