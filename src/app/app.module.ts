@@ -90,6 +90,7 @@ import { RegiaoComponent } from './sap/components/regiao/regiao.component';
 import { NormalizacaoCadastroComponent } from './sap/components/normalizacao-cadastro/normalizacao-cadastro.component';
 import { LancamentoRetornoComponent } from './sap/components/lancamento-retorno/lancamento-retorno.component';
 import { SanitizacaoContratoComponent } from './sap/components/sanitizacao-contrato/sanitizacao-contrato.component';
+import { SanitizacaoStatusContratoComponent } from './sap/components/sanitizacao-status-contrato/sanitizacao-status-contrato.component';
 import { RegiaoFretePdfComponent } from './sap/components/regiao/regiao-frete-pdf/regiao-frete-pdf.component';
 import { LocalidadeComponent } from './sap/components/localidade/localidade.component';
 import { MapaRelacoesComponent } from './sap/components/mapa-relacoes/mapa-relacoes.component';
@@ -200,6 +201,7 @@ registerLocaleData(localeBr);
     NormalizacaoCadastroComponent,
     LancamentoRetornoComponent,
     SanitizacaoContratoComponent,
+    SanitizacaoStatusContratoComponent,
     RegiaoFretePdfComponent,
     LocalidadeComponent,
     MapaRelacoesComponent,

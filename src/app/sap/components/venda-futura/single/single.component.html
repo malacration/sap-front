@@ -43,6 +43,13 @@
                 }
                 {{ loadingCriaBoletos ? 'Gerando...' : 'Gerar adiantamentos' }}
               </button>
+              @if (podeVerPendentesBaixa) {
+                <button class="dropdown-item" type="button" [disabled]="equalizando"
+                  (click)="menuAberto = null; equalizarTitulos()">
+                  <i class="fas" [ngClass]="equalizando ? 'fa-sync-alt fa-spin' : 'fa-scale-balanced'"></i>
+                  {{ equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
+                </button>
+              }
               @if (podeGerarPix) {
                 <button class="dropdown-item" type="button" [disabled]="gerarPixLoading"
                   (click)="menuAberto = null; gerarPixContrato(true)">
