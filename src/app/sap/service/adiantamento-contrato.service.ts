@@ -60,6 +60,23 @@ export interface PreviaVinculo {
   erros: string[];
 }
 
+export interface TituloEqualizacao {
+  docEntry: number;
+  docNum: number;
+  vencimento: string;
+  valor: number;
+  classe: string;
+}
+
+/** Prévia do "Equalizar títulos financeiros": o que fica, o que é cancelado e o que é emitido. */
+export interface PreviaEqualizacao {
+  total: number;
+  mantidos: TituloEqualizacao[];
+  cancelar: TituloEqualizacao[];
+  novos: Array<{ vencimento: string; valor: number }>;
+  bloqueios: string[];
+}
+
 export interface PedidoVinculo {
   novoDocEntry: number;
   substituirDocEntries: number[];
@@ -86,6 +103,14 @@ export class AdiantamentoContratoService {
 
   devolver(contrato: number, docEntry: number): Observable<OperacaoContrato> {
     return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamento/${docEntry}/devolver`, {});
+  }
+
+  previaEqualizacao(contrato: number): Observable<PreviaEqualizacao> {
+    return this.http.get<PreviaEqualizacao>(`${this.url}/${contrato}/adiantamentos/equalizacao/previa`);
+  }
+
+  equalizar(contrato: number): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/equalizar`, {});
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {
