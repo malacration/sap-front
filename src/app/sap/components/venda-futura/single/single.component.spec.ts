@@ -1,5 +1,6 @@
 import { VendaFuturaSingleComponent } from './single.component';
 import { BoletoVf } from '../../../service/DownPaymentService';
+import { of } from 'rxjs';
 
 /**
  * Status do boleto na aba do contrato. Casos reais do HOMOLOG: 172 (pago e devolvido),
@@ -68,5 +69,131 @@ describe('VendaFuturaSingleComponent - status do boleto', () => {
       expect(c.statusBoletoLabel(b)).toBe('Aberto');
       expect(c.statusBoletoClass(b)).toBe('badge-warning');
     });
+  });
+});
+
+describe('VendaFuturaSingleComponent - previa de emissao', () => {
+  it('mostra o valor considerado dos devolvidos e permite cancelar', async () => {
+    const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const confirm = jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false });
+    const emitir = jasmine.createSpy('emitirBoletos');
+    component.alertService = { confirm };
+    component.vendaFuturaService = {
+      previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [
+        { docNum: 2, docEntry: 3, classe: 'DEVOLVIDO', valor: 50, valorConsiderado: 20 }
+      ] }),
+      emitirBoletos: emitir,
+    };
+    component.selected = { DocEntry: 1 };
+
+    component.confirmEmitirBoletos();
+    await Promise.resolve();
+
+    expect(confirm).toHaveBeenCalled();
+    expect(confirm.calls.mostRecent().args[0]).toContain('DEVOLVIDO');
+    expect(confirm.calls.mostRecent().args[0]).toContain('considerado');
+    expect(emitir).not.toHaveBeenCalled();
+    expect(component.loadingCriaBoletos).toBeFalse();
+  });
+});
+
+describe('VendaFuturaSingleComponent - aviso da emissao', () => {
+  function montar(resultado: any) {
+    const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const alertas = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: true }),
+      info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
+    component.alertService = alertas;
+    component.vendaFuturaService = {
+      previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [] }),
+      emitirBoletos: () => of(resultado),
+    };
+    component.ngOnInit = () => {};
+    component.selected = { DocEntry: 1 };
+    return { component, alertas };
+  }
+
+  it('mostra a pendencia do BankPlus devolvida pela emissao', async () => {
+    const { component, alertas } = montar({ avisos: ['Adiantamento Nº 90 gerado, mas o boleto nao foi registrado'] });
+    component.confirmEmitirBoletos();
+    await Promise.resolve(); await Promise.resolve();
+    expect(alertas.error).toHaveBeenCalled();
+    expect(alertas.error.calls.mostRecent().args[0]).toContain('Nº 90');
+    expect(alertas.info).not.toHaveBeenCalled();
+  });
+
+  it('sem aviso mostra sucesso', async () => {
+    const { component, alertas } = montar({ avisos: [] });
+    component.confirmEmitirBoletos();
+    await Promise.resolve(); await Promise.resolve();
+    expect(alertas.info).toHaveBeenCalledWith('Adiantamentos gerados com sucesso.');
+    expect(alertas.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('VendaFuturaSingleComponent - vincular adiantamento', () => {
+  it('menu so aparece para admin ou vf_adiantamento', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const comPapeis = (papeis: string[]) => ({ hasRole: (r: string) => papeis.includes(r) });
+    c.authService = comPapeis(['vendedor']);
+    expect(c.podeGerirAdiantamentos).toBe(false);
+    c.authService = comPapeis(['vf_adiantamento']);
+    expect(c.podeGerirAdiantamentos).toBe(true);
+    c.authService = comPapeis(['admin']);
+    expect(c.podeGerirAdiantamentos).toBe(true);
+  });
+});
+
+describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
+  const boleto = (b: Partial<BoletoVf>) => ({ DocEntry: 3, DocNum: 30, DocStatus: 'O', StatusPagamento: 'ABERTO', PaidToDate: 0, ...b }) as BoletoVf;
+
+  const montar = () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 };
+    c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error']);
+    c.alertService.info.and.resolveTo({});
+    c.alertService.error.and.resolveTo({});
+    c.adiantamentoContratoService = jasmine.createSpyObj('AdiantamentoContratoService', ['devolver', 'aguardar']);
+    c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    return c;
+  };
+
+  it('so oferece em adiantamento aberto sem recebimento, uma vez por DocEntry', () => {
+    const c = montar();
+    c.boletos = [boleto({}), boleto({}), boleto({ DocEntry: 4 })];
+    expect(c.podeDevolverAdiantamento(c.boletos[0], 0)).toBe(true);
+    expect(c.podeDevolverAdiantamento(c.boletos[1], 1)).toBe(false);
+    expect(c.podeDevolverAdiantamento(c.boletos[2], 2)).toBe(true);
+    expect(c.podeDevolverAdiantamento(boleto({ StatusPagamento: 'PARCIAL' }), 0)).toBe(false);
+    expect(c.podeDevolverAdiantamento(boleto({ PaidToDate: 10 }), 0)).toBe(false);
+    expect(c.podeDevolverAdiantamento(boleto({ DocStatus: 'C' }), 0)).toBe(false);
+  });
+
+  it('confirma, acompanha a operacao e recarrega', async () => {
+    const c = montar();
+    c.alertService.confirm.and.resolveTo({ isConfirmed: true });
+    c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'PENDENTE', documentos: [] }));
+    c.adiantamentoContratoService.aguardar.and.returnValue(of({ id: 'd', situacao: 'CONCLUIDO',
+      documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] }));
+    c.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.adiantamentoContratoService.devolver).toHaveBeenCalledWith(1, 3);
+    expect(c.alertService.info.calls.mostRecent().args[0]).toContain('Nº 900 (DocEntry 90)');
+    expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.devolvendoAdiantamento).toBeNull();
+  });
+
+  it('erro mostra a mensagem do backend; cancelar nao envia', async () => {
+    const c = montar();
+    c.alertService.confirm.and.resolveTo({ isConfirmed: true });
+    c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'ERRO', mensagem: 'PIX ainda valido', documentos: [] }));
+    c.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.alertService.error).toHaveBeenCalledWith('PIX ainda valido');
+
+    const d = montar();
+    d.alertService.confirm.and.resolveTo({ isConfirmed: false });
+    d.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(d.adiantamentoContratoService.devolver).not.toHaveBeenCalled();
   });
 });

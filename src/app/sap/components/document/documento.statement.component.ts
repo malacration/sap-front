@@ -25,6 +25,13 @@ import { OfflineQueueService } from '../../../core/offline/offline-queue.service
 import { OfflineCatalogRepository } from '../../../core/offline/offline-catalog.repository';
 import { AuthService } from '../../../shared/service/auth.service';
 
+/** Texto do motivo de autorizacao (RegraAutorizacao.motivo no sap-service); motivo novo sai cru. */
+export const MOTIVOS_AUTORIZACAO : { [motivo : string] : string } = {
+  CLIENTE_EM_ATRASO : 'cliente com título em atraso',
+  CLIENTE_ESTOURA_LIMITE_CREDITO : 'limite de crédito do cliente excedido',
+  DESCONTO_ACIMA_COMISSAO : 'desconto acima do limite da comissão da tabela de preço',
+}
+
 @Component({
     selector: 'app-document-statement',
     templateUrl: './document.statement.component.html',
@@ -630,7 +637,7 @@ export class DocumentStatementComponent implements OnInit {
   }
 
   concluirEnvioPendente(pendentes: Array<any>, redirectRoute: string){
-    const motivos = [...new Set(pendentes.map(p => p.motivo))].join(', ')
+    const motivos = [...new Set(pendentes.map(p => MOTIVOS_AUTORIZACAO[p.motivo] ?? p.motivo))].join(', ')
     this.alertService.info(
       `Seu documento foi enviado para autorização (motivo: ${motivos}) e aguarda liberação antes de ser criado no SAP.`
     ).then(() => {
