@@ -79,7 +79,7 @@ export class SelecaoLoteComponent implements OnChanges, OnInit {
   }
 
   isDisable(){
-    const total = this.totalSelecionado()
+    const total = this.parcial ? Number(this.totalSelecionado().toFixed(10)) : this.totalSelecionado()
     if (this.parcial) {
       return !Number.isFinite(total) || total <= 0 || total > this.quantidade || this.lotes.some(lote => {
         const selecionada = Number(lote.quantitySelecionadaEditable ?? 0)

@@ -1,78 +1,53 @@
 <app-modal #modal [title]="'Emitir devolução da entrega'" [fechamentoBloqueado]="executando">
   <div class="p-2">
-    @if (carregando) {
-      <div class="text-center p-4">
-        <i class="fas fa-sync-alt fa-spin fa-2x text-secondary"></i>
-        <p class="mt-2 text-muted small">Conferindo a nota, as devoluções anteriores e a conciliação...</p>
-      </div>
+    @if (carregando) { <p>Consultando itens e devoluções anteriores...</p> }
+    @if (erroPrevia) { <div class="alert alert-danger">{{ erroPrevia }}</div> }
+    @if (pendente) {
+      <div class="alert alert-warning">Há uma confirmação pendente para esta nota. Retome a mesma operação para verificar o resultado.</div>
+      <button class="btn btn-warning" [disabled]="executando" (click)="enviarPendente()">Retomar confirmação</button>
     }
-    @if (erroPrevia) {
-      <div class="alert alert-danger py-2">{{ erroPrevia }}</div>
-    }
-
-    @if (previa && !carregando) {
-      <div class="row mb-2">
-        <div class="col-sm-4">NF: <b>{{ previa.notaNum }}</b></div>
-        <div class="col-sm-5">Cliente: <b>{{ previa.clienteNome ?? previa.cliente }}</b></div>
-        <div class="col-sm-3">Filial: <b>{{ previa.filial }}</b></div>
-      </div>
-      <p class="small text-muted mb-2">
-        Somente entrega ainda não apropriada. Será emitido um documento fiscal de devolução no SAP, e a nota,
-        a devolução e a reclassificação são conciliadas automaticamente. A quantidade devolvida volta ao saldo do contrato.
-      </p>
-
-      @for (bloqueio of previa.bloqueios; track bloqueio) {
-        <div class="alert alert-danger py-1 px-2 mb-1 small">{{ bloqueio }}</div>
+    @if (itens && !carregando) {
+      <p>Nota fiscal: <b>{{ itens.notaNum }}</b></p>
+      @for (bloqueio of itens.bloqueios; track $index) {
+        <div class="alert alert-danger py-1">{{ bloqueio.mensagem }}</div>
       }
-
-      <table class="table table-sm table-bordered mt-2">
-        <thead>
-          <tr>
-            <th>Linha</th><th>Item</th><th class="text-right">Entregue</th><th class="text-right">Já devolvido</th>
-            <th class="text-right">Disponível</th><th style="width: 140px">Devolver</th>
-          </tr>
-        </thead>
+      <table class="table table-sm table-bordered">
+        <thead><tr><th>Linha</th><th>Item</th><th>Entregue</th><th>Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
         <tbody>
-          @for (linha of previa.linhas; track linha.linha) {
+          @for (linha of itens.linhas; track linha.linha) {
             <tr>
-              <td>{{ linha.linha }}</td>
-              <td>{{ linha.item }} <span class="text-muted small">{{ linha.descricao }}</span>
-                @if (linha.lotes > 1) { <span class="badge badge-secondary ml-1">{{ linha.lotes }} lotes</span> }
-              </td>
-              <td class="text-right">{{ linha.entregue }} {{ linha.unidade }}</td>
-              <td class="text-right">{{ linha.devolvido }}</td>
-              <td class="text-right">{{ linha.disponivel }}</td>
+              <td>{{ linha.linha }}</td><td>{{ linha.item }} {{ linha.descricao }}</td>
+              <td>{{ linha.entregue }} {{ linha.unidade }}</td><td>{{ linha.devolvido }}</td><td>{{ linha.disponivel }}</td>
               <td>
-                <input type="number" class="form-control form-control-sm" min="0" [max]="linha.disponivel"
-                  [disabled]="linha.disponivel <= 0 || previa.bloqueios.length > 0 || executando || !!resultado"
-                  [class.is-invalid]="quantidadeInvalida(linha.linha)"
-                  [(ngModel)]="quantidades[linha.linha]">
+                @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
+                @else {
+                  <input type="number" class="form-control form-control-sm" min="0" [max]="linha.disponivel"
+                    [disabled]="!!pendente || executando || !!resultado || itens.bloqueios.length > 0"
+                    [class.is-invalid]="quantidadeInvalida(linha.linha)" [(ngModel)]="quantidades[linha.linha]" (ngModelChange)="alterar()">
+                }
               </td>
             </tr>
+            @if (linha.gerenciadoPorLote && !pendente && !resultado && itens.bloqueios.length === 0) {
+              <tr><td colspan="6">
+                <selecao-lote [itemCode]="linha.item" [quantidade]="linha.disponivel" [lotesDisponiveis]="lotesDisponiveis[linha.linha]" (input)="editarLotes(linha.linha)"
+                  [parcial]="true" (lotesSelecionados)="selecionarLotes(linha.linha, $event)"></selecao-lote>
+              </td></tr>
+            }
           }
         </tbody>
       </table>
-      <p class="small text-muted">Item com vários lotes: só a linha inteira pode ser devolvida por aqui; parcial é feita no SAP.</p>
-
-      <div class="d-flex justify-content-between align-items-center">
-        <div>Valor estimado: <b>{{ moeda(valorEstimado) }}</b></div>
-        <div>
-          <button class="btn btn-danger mr-2" [disabled]="!podeConfirmar" (click)="confirmar()">
-            @if (executando) { <i class="fas fa-spinner fa-spin mr-1"></i> }
-            Emitir devolução
-          </button>
-          <button class="btn btn-secondary" [disabled]="executando" (click)="fechar()">Fechar</button>
-        </div>
-      </div>
-
-      @if (resultado) {
-        <div class="alert alert-success mt-3 mb-0">
-          Devolução emitida.
-          @for (doc of resultado.documentos; track doc.docEntry) {
-            <div class="small">{{ doc.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Lançamento de estorno' }} nº {{ doc.docNum ?? doc.docEntry }}</div>
-          }
-        </div>
+      <button class="btn btn-primary mr-2" [disabled]="!podeConsultar" (click)="consultarPrevia()">Calcular prévia</button>
+      @if (previa) {
+        @for (bloqueio of previa.bloqueios; track $index) { <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}</div> }
+        @for (aviso of previa.avisos; track $index) { <div class="alert alert-warning mt-2">{{ aviso }}</div> }
+        @if (previa.selecao) {
+          <p class="mt-2">Valor estimado da devolução: <b>{{ moeda(previa.selecao.valorDevolucao) }}</b></p>
+        }
+        <!-- Front A: appropriation details belong here. -->
       }
+      <button class="btn btn-danger mr-2" [disabled]="!podeConfirmar" (click)="confirmar()">Emitir devolução</button>
+      @if (resultado) { <div class="alert alert-success mt-3">Devolução emitida.</div> }
     }
+    <button class="btn btn-secondary" [disabled]="executando" (click)="fechar()">Fechar</button>
   </div>
 </app-modal>

@@ -43,4 +43,13 @@ describe('SelecaoLoteComponent', () => {
     component.lotes[0].quantitySelecionadaEditable = 5;
     expect(component.isDisable()).toBeFalse();
   });
+
+  it('accepts fractional batches whose sum is the available total', () => {
+    const component = new SelecaoLoteComponent({ get: () => of([]) } as unknown as BatchStockService);
+    component.lotesDisponiveis = [lote(0.1), lote(0.2)];
+    component.parcial = true; component.quantidade = 0.3; component.change();
+    component.lotes[0].quantitySelecionadaEditable = 0.1;
+    component.lotes[1].quantitySelecionadaEditable = 0.2;
+    expect(component.isDisable()).toBeFalse();
+  });
 });

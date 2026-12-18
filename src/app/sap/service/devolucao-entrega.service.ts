@@ -34,6 +34,28 @@ export interface PedidoDevolucaoEntrega {
   linhas: Array<{ linha: number; quantidade: number }>;
 }
 
+export interface BloqueioDevolucao { codigo: string; mensagem: string; }
+export interface LoteDevolucao { lote: string; entregue: number; devolvido: number; disponivel: number; }
+export interface LinhaDevolucaoV2 extends Omit<LinhaDevolucaoEntrega, 'lotes'> {
+  gerenciadoPorLote: boolean;
+  lotes: LoteDevolucao[];
+}
+export interface ItensDevolucao {
+  contrato: number; nota: number; notaNum: string | null; versao: string;
+  linhas: LinhaDevolucaoV2[]; bloqueios: BloqueioDevolucao[];
+}
+export interface PedidoDevolucaoV2 {
+  chave: string;
+  linhas: Array<{ linha: number; item: string; quantidade: number; lotes: Array<{ lote: string; quantidade: number }> }>;
+  previaEsperada?: { assinatura: string; valorDevolucao: number; valorLiberado: number };
+}
+export interface PreviaDevolucaoV2 {
+  contrato: number; nota: number; notaNum: string | null; cliente: string; clienteNome: string | null; filial: string;
+  selecao: { valorMercadoria: number; valorFrete: number; valorDevolucao: number; estimado: boolean } | null;
+  apropriacao: { valorLiberado: number };
+  bloqueios: BloqueioDevolucao[]; avisos: string[]; assinatura: string;
+}
+
 /** Devolução de nota de entrega de venda futura pelo portal (DevolucaoEntregaVendaFuturaController). */
 @Injectable({ providedIn: 'root' })
 export class DevolucaoEntregaService {
@@ -45,6 +67,18 @@ export class DevolucaoEntregaService {
 
   previa(contrato: number, nota: number): Observable<PreviaDevolucaoEntrega> {
     return this.http.get<PreviaDevolucaoEntrega>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`);
+  }
+
+  itens(contrato: number, nota: number): Observable<ItensDevolucao> {
+    return this.http.get<ItensDevolucao>(`${this.url}/${contrato}/entregas/${nota}/devolucao/itens`);
+  }
+
+  previaSelecao(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<PreviaDevolucaoV2> {
+    return this.http.post<PreviaDevolucaoV2>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`, pedido);
+  }
+
+  devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido);
   }
 
   devolver(contrato: number, nota: number, pedido: PedidoDevolucaoEntrega): Observable<OperacaoContrato> {
