@@ -92,7 +92,7 @@ export class SelecaoLoteComponent implements OnChanges, OnInit {
   confirmar(){
     if (this.isDisable()) return
     const lotes = this.lotes.filter(it => it.quantitySelecionadaEditable > 0)
-      .map(it => Object.assign(new BatchStock(), it, { Quantity: it.quantitySelecionadaEditable }))
+    lotes.forEach(it => { it.Quantity = it.quantitySelecionadaEditable })
     this.lotesSelecionados.emit(lotes)
   }
 }
