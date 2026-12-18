@@ -70,4 +70,13 @@ describe('DevolucaoEntregaComponent', () => {
     expect(c.pendente).toBeNull();
     expect(localStorage.getItem(storageKey)).toBeNull();
   });
+
+  it('invalidates the preview and selected batch when a batch is edited', () => {
+    const c = criar(); c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia();
+    c.lotesSelecionados[0] = [{ DistNumber: 'A', Quantity: 25 } as any];
+    c.editarLotes(0);
+    expect(c.previa).toBeNull();
+    expect(c.lotesSelecionados[0]).toBeUndefined();
+    expect(c.quantidades[0]).toBe(0);
+  });
 });
