@@ -552,6 +552,16 @@
               fiscal de devolução no SAP B1, lança o estorno da reclassificação e concilia nota,
               devolução e reclassificação automaticamente. A quantidade devolvida volta ao saldo
               do contrato.</p>
+            <div class="callout callout--warn">
+              <div class="callout__title">Em homologação: por enquanto a devolução é feita no SAP B1</div>
+              <p>Enquanto os parâmetros fiscais da devolução não forem validados, a prévia mostra o
+                bloqueio <em>“Os parâmetros fiscais da devolução ainda não foram validados”</em> e o botão
+                <strong>Emitir devolução</strong> não grava nada. Nesse período, faça a devolução no SAP B1
+                com base na nota de entrega (procure o financeiro para o procedimento). O portal lança o
+                estorno da reclassificação e a conciliação automaticamente em alguns minutos e marca a
+                entrega como devolvida, para que o adiantamento não seja apropriado sobre a mercadoria que
+                voltou.</p>
+            </div>
             <ol class="steps-inline">
               <li>Na aba <strong>Entregas</strong>, localize a nota de saída.</li>
               <li>Clique em <span class="btnex btnex--warning">Emitir devolução</span> (exige o perfil
@@ -573,8 +583,13 @@
               <p>A prévia mostra um <strong>bloqueio</strong> (em vermelho) e a devolução é feita
                 diretamente no SAP B1 quando, por exemplo: o cliente tem outra devolução dos mesmos
                 itens sem vínculo com a nota; o lote não tem cadastro único no SAP; a entrega tem
-                ganho de sobra ou perda de spread lançado; ou faltam dados da nota para calcular o
-                valor. O valor final é sempre o da nota de crédito gerada no SAP.</p>
+                ganho de sobra ou perda de spread lançado; a nota tem frete fora das linhas; outra
+                devolução da nota ainda não teve o estorno; os parâmetros fiscais ainda não foram
+                validados; ou faltam dados da nota para calcular o valor. O valor final é sempre o da
+                nota de crédito gerada no SAP.</p>
+              <p>Se uma confirmação pendente terminar em erro (por exemplo, outra pessoa devolveu a mesma
+                quantidade), use <strong>Descartar e recomeçar</strong>: a quantidade disponível é recarregada
+                e a nova devolução recebe uma nova confirmação.</p>
               <p>Se a prévia mudar entre o cálculo e a confirmação (outra pessoa devolveu ao mesmo
                 tempo, por exemplo), nada é gravado: o sistema avisa e pede uma nova confirmação.</p>
             </div>
@@ -866,7 +881,7 @@
             <tr><td>Quantidade maior que a disponível (retirada ou troca)</td><td><em>”A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.”</em></td></tr>
             <tr><td>Trocar com entregas em aberto</td><td><em>”Existe entregas programadas para esse contrato, cancele elas para realizar a troca!”</em></td></tr>
             <tr><td>Troca reduz mais do que os boletos cobrem</td><td><em>”Valor insuficiente nos boletos pendentes para ajustar o pagamento.”</em></td></tr>
-            <tr><td>Emitir devolução de entrega</td><td>Sucesso: <em>”Devolução emitida.”</em><br>Entrega já apropriada: <em>”A entrega já teve o adiantamento apropriado: a devolução é feita manualmente no SAP”</em></td></tr>
+            <tr><td>Emitir devolução de entrega</td><td>Sucesso: <em>”Devolução emitida.”</em><br>Em homologação: <em>”Os parâmetros fiscais da devolução ainda não foram validados.”</em> (faça a devolução no SAP B1)<br>Frete no cabeçalho: <em>”A nota tem R$ … de frete fora das linhas, que a devolução pelo portal ainda não leva (em homologação). Faça a devolução no SAP.”</em></td></tr>
             <tr><td>Vincular Devolução — sucesso</td><td><em>”Devolução vinculada e conciliada com sucesso.”</em></td></tr>
             <tr><td>Vincular Devolução — total diverge</td><td><em>”O total da devolução não bate com a nota de saída informada”</em></td></tr>
             <tr><td>Vincular Devolução — nota já conciliada com devolução</td><td><em>”A nota de saída já está conciliada com uma devolução (provável cancelamento em duplicidade)”</em></td></tr>
