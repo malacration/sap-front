@@ -40,7 +40,7 @@ export class DevolucaoEntregaComponent implements OnInit {
     if (this.executando || this.carregando) return;
     this.contrato = contrato; this.nota = nota; this.itens = null; this.previa = null;
     this.quantidades = {}; this.lotesSelecionados = {}; this.lotesDisponiveis = {};
-    this.resultado = null; this.erroPrevia = null; this.revisao++;
+    this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.revisao++;
     try {
       const gravado = localStorage.getItem(this.chaveArmazenamento());
       this.pendente = gravado ? JSON.parse(gravado) : null;
@@ -126,13 +126,9 @@ export class DevolucaoEntregaComponent implements OnInit {
         this.enviarPendente();
       });
   }
-  /**
-   * A operação pendente terminou em erro (ex.: outra devolução levou a quantidade, período fechado): repetir
-   * falha igual para sempre. Descartar é seguro: o back recusa nova devolução enquanto houver devolução da nota
-   * sem o estorno, e o disponível já desconta o que tiver sido gravado (descartarPendente recarrega os itens).
-   */
+  /** Only a server-confirmed pre-write refusal allows discarding the retry key. */
   descartarConfirmacao(): void {
-    if (!this.pendente || this.executando) return;
+    if (!this.pendente || this.executando || !this.erroPendente) return;
     this.alertService.confirm('Descartar a confirmação pendente e começar de novo? Se a devolução tiver sido gravada, ' +
       'ela aparece nas devoluções desta nota.').then(result => {
         if (!result.isConfirmed || this.executando) return;
@@ -149,7 +145,7 @@ export class DevolucaoEntregaComponent implements OnInit {
       error: err => {
         this.executando = false;
         if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
-        else this.erroPendente = true;
+        else this.erroPendente = err?.error?.codigo === 'NADA_GRAVADO';
         this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
         this.ref.markForCheck();
       },
@@ -166,7 +162,7 @@ export class DevolucaoEntregaComponent implements OnInit {
         this.descartarPendente();
         this.alertService.error(final.mensagem ?? 'A prévia mudou desde a confirmação; confira de novo.');
       } else {
-        this.erroPendente = true;
+        this.erroPendente = final.codigo === 'NADA_GRAVADO';
         this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
       }
       this.ref.markForCheck();
@@ -202,7 +198,7 @@ export class DevolucaoEntregaComponent implements OnInit {
    * classe Java, SQL) ou sem resposta vira a mensagem amigavel [padrao].
    */
   static mensagemErro(err: any, padrao: string): string {
-    const msg = err?.error?.message;
+    const msg = err?.error?.mensagem ?? err?.error?.message;
     if (typeof msg !== 'string' || !msg.trim() || msg.length > 300) return padrao;
     return /no endpoint|\/back\/|exception|\bat [a-z]+\.|java\.|org\.|sql|http\/|status code/i.test(msg) ? padrao : msg.trim();
   }

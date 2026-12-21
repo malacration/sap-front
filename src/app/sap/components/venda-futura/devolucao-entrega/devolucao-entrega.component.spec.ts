@@ -139,7 +139,7 @@ describe('DevolucaoEntregaComponent', () => {
   it('offers to discard a pending return whose operation failed, with a new key', async () => {
     let loads = 0;
     const c = criar({ itens: () => { loads++; return of(itens); }, devolverV2: () => of({
-      id: 'op', situacao: 'ERRO', mensagem: 'Período fechado.', documentos: [],
+      id: 'op', situacao: 'ERRO', codigo: 'NADA_GRAVADO', mensagem: 'Período fechado.', documentos: [],
     }) });
     c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
     expect(c.pendente).not.toBeNull();
@@ -152,4 +152,26 @@ describe('DevolucaoEntregaComponent', () => {
     expect((c as any).chave).not.toBe(chaveAntiga);
     expect(loads).toBe(2);
   });
+  it('preserves the retry key for partial or unknown outcomes and resets discard on reopen', async () => {
+    for (const codigo of ['GRAVADO_PARCIAL', undefined]) {
+      const c = criar({ devolverV2: () => of({ id: 'op', situacao: 'ERRO', codigo, mensagem: 'Retome.', documentos: [] }) });
+      c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+      const chave = c.pendente!.chave;
+      expect(c.erroPendente).toBeFalse();
+      c.descartarConfirmacao();
+      expect(c.pendente!.chave).toBe(chave);
+      c.erroPendente = true; c.abrir(658, 270040);
+      expect(c.erroPendente).toBeFalse();
+      localStorage.removeItem(storageKey);
+    }
+  });
+
+  it('allows discard only for an explicit pre-write HTTP refusal', async () => {
+    const c = criar({ devolverV2: () => throwError(() => ({ status: 409, error: { codigo: 'NADA_GRAVADO' } })) });
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+    expect(c.erroPendente).toBeTrue();
+    c.descartarConfirmacao(); await Promise.resolve();
+    expect(c.pendente).toBeNull();
+  });
+
 });
