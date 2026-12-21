@@ -1,0 +1,95 @@
+<div class="p-2">
+  @if (carregando && !previa) {
+    <div class="text-center p-4">
+      <i class="fas fa-sync-alt fa-spin fa-2x text-secondary"></i>
+      <p class="mt-2 text-muted small">Consultando adiantamentos do contrato e do cliente...</p>
+    </div>
+  }
+
+  @if (previa) {
+    <h6 class="font-weight-bold">Resumo do contrato</h6>
+    <div class="row mb-2">
+      <div class="col-sm-4">Total: <b>{{ moeda(previa.total) }}</b></div>
+      <div class="col-sm-4">Saldo a cobrir: <b>{{ moeda(previa.saldoAtual) }}</b></div>
+      <div class="col-sm-4">Necessário para o vínculo: <b class="saldo-necessario">{{ moeda(previa.saldoNecessario) }}</b></div>
+    </div>
+
+    @for (erro of previa.erros; track erro) {
+      <div class="alert alert-danger py-1 px-2 mb-1 small erro-previa">{{ erro }}</div>
+    }
+
+    <h6 class="font-weight-bold mt-3">Adiantamentos do contrato</h6>
+    <p class="small text-muted mb-1">Marque os adiantamentos abertos que o novo vai substituir (serão devolvidos e desvinculados).</p>
+    @if (previa.adiantamentos.length === 0) {
+      <p class="small text-muted">Nenhum adiantamento vinculado.</p>
+    }
+    <ul class="list-group mb-3">
+      @for (a of previa.adiantamentos; track a.docEntry) {
+        <li class="list-group-item py-1 adiantamento-contrato" [class.text-muted]="!a.substituivel">
+          <div class="custom-control custom-checkbox">
+            <input type="checkbox" class="custom-control-input" [id]="'subst-' + a.docEntry"
+              [disabled]="!a.substituivel || carregando || executando"
+              [checked]="substituir.has(a.docEntry)" (change)="alternarSubstituicao(a)">
+            <label class="custom-control-label" [for]="'subst-' + a.docEntry">
+              Nº {{ a.docNum }} · DocEntry {{ a.docEntry }} — {{ moeda(a.valor) }}
+              <span class="badge badge-pill badge-secondary ml-1">{{ a.classe }}</span>
+              <small class="text-muted ml-1">venc. {{ a.vencimento | date:'dd/MM/yyyy':'':'pt-BR' }}; conta {{ moeda(a.valorConsiderado) }}</small>
+            </label>
+          </div>
+          @for (m of a.motivos; track m) {
+            <small class="d-block text-muted motivo">⚠️ {{ m }}</small>
+          }
+        </li>
+      }
+    </ul>
+
+    <h6 class="font-weight-bold">Adiantamento novo</h6>
+    @if (previa.candidatos.length === 0) {
+      <p class="small text-muted">Nenhum adiantamento do cliente nesta filial fora do contrato.</p>
+    }
+    <ul class="list-group mb-3">
+      @for (c of previa.candidatos; track c.docEntry) {
+        <li class="list-group-item py-1 candidato" [class.text-muted]="!c.elegivel" [class.active-candidato]="novo === c.docEntry">
+          <div class="custom-control custom-radio">
+            <input type="radio" name="novoAdiantamento" class="custom-control-input" [id]="'novo-' + c.docEntry"
+              [disabled]="!c.elegivel || executando" [checked]="novo === c.docEntry" (change)="escolher(c)">
+            <label class="custom-control-label" [for]="'novo-' + c.docEntry">
+              Nº {{ c.docNum }} · DocEntry {{ c.docEntry }} — {{ c.data | date:'dd/MM/yyyy':'':'pt-BR' }} — {{ moeda(c.valor) }}
+              <span class="badge badge-pill ml-1" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
+            </label>
+          </div>
+          @if (c.aviso) {
+            <small class="d-block text-warning">{{ c.aviso }}</small>
+          }
+          @for (m of c.motivos; track m) {
+            <small class="d-block text-muted motivo">{{ m }}</small>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (candidatoEscolhido; as c) {
+      <div class="alert alert-light border py-2 comparacao">
+        Valor novo {{ moeda(c.valor) }} × necessário {{ moeda(previa.saldoNecessario) }} → diferença {{ moeda(c.diferenca) }}
+        <span class="badge badge-pill ml-1" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
+      </div>
+    }
+
+    @if (resultado?.situacao === 'CONCLUIDO') {
+      <div class="alert alert-success py-2">Vínculo concluído. {{ documentosTexto(resultado) }}</div>
+    }
+
+    <div class="text-right">
+      <button type="button" class="btn btn-outline-secondary btn-sm mr-2" [disabled]="carregando || executando" (click)="carregar()">
+        <i class="fas fa-sync-alt" [class.fa-spin]="carregando"></i> Atualizar prévia
+      </button>
+      <button type="button" class="btn btn-primary btn-sm confirmar" [disabled]="!podeConfirmar" (click)="confirmar()">
+        @if (executando) {
+          <i class="fas fa-sync-alt fa-spin"></i> Processando...
+        } @else {
+          <i class="fa-solid fa-link"></i> Vincular
+        }
+      </button>
+    </div>
+  }
+</div>

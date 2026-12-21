@@ -1,0 +1,146 @@
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { AlertService } from '../../../../shared/service/alert.service';
+import {
+  AdiantamentoContratoService, AdiantamentoDoContrato, CandidatoVinculo, OperacaoContrato, PreviaVinculo,
+} from '../../../service/adiantamento-contrato.service';
+
+/**
+ * Vincular um adiantamento pago e livre do cliente ao contrato e, opcionalmente, devolver
+ * (nota de crédito, sequência Cancelado) os adiantamentos abertos que ele substitui.
+ * A prévia é só informativa: o backend revalida tudo na hora de gravar.
+ */
+@Component({
+  selector: 'app-vincular-adiantamento',
+  templateUrl: './vincular-adiantamento.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
+})
+export class VincularAdiantamentoComponent {
+  @Input() contrato: number;
+  @Output() concluido = new EventEmitter<OperacaoContrato>();
+
+  previa: PreviaVinculo | null = null;
+  carregando = false;
+  executando = false;
+  substituir = new Set<number>();
+  novo: number | null = null;
+  resultado: OperacaoContrato | null = null;
+  private previaEmCurso: Subscription | null = null;
+
+  constructor(private service: AdiantamentoContratoService, private alertService: AlertService) {}
+
+  /** Só a última prévia vale (como um switchMap): marcar/desmarcar rápido cancela a anterior. */
+  carregar(): void {
+    this.previaEmCurso?.unsubscribe();
+    this.carregando = true;
+    this.resultado = null;
+    this.previaEmCurso = this.service.previaVinculo(this.contrato, [...this.substituir]).subscribe({
+      next: previa => {
+        if (!this.mesmaSelecao(previa)) return;
+        this.previa = previa;
+        if (this.novo != null && !previa.candidatos.some(c => c.docEntry === this.novo && c.elegivel)) this.novo = null;
+        this.carregando = false;
+      },
+      error: () => { this.carregando = false; },
+    });
+  }
+
+  /** A prévia responde para o conjunto de substituições que foi pedido; outro conjunto é resposta velha. */
+  mesmaSelecao(previa: PreviaVinculo | null): boolean {
+    const pedidos = previa?.substituir ?? [];
+    return !!previa && pedidos.length === this.substituir.size && pedidos.every(e => this.substituir.has(e));
+  }
+
+  reiniciar(): void {
+    this.previa = null;
+    this.substituir.clear();
+    this.novo = null;
+    this.carregar();
+  }
+
+  alternarSubstituicao(a: AdiantamentoDoContrato): void {
+    if (!a.substituivel) return;
+    if (this.substituir.has(a.docEntry)) this.substituir.delete(a.docEntry);
+    else this.substituir.add(a.docEntry);
+    this.carregar();
+  }
+
+  escolher(c: CandidatoVinculo): void {
+    if (c.elegivel) this.novo = c.docEntry;
+  }
+
+  get candidatoEscolhido(): CandidatoVinculo | null {
+    return this.previa?.candidatos.find(c => c.docEntry === this.novo) ?? null;
+  }
+
+  get podeConfirmar(): boolean {
+    const c = this.candidatoEscolhido;
+    return !!this.previa && this.mesmaSelecao(this.previa) && !this.carregando && !this.executando &&
+      this.previa.erros.length === 0 && !!c && c.elegivel;
+  }
+
+  badgeComparacao(c: CandidatoVinculo): { texto: string; classe: string } {
+    if (!c.elegivel) return { texto: 'Bloqueado', classe: 'badge-danger' };
+    if (Number(c.diferenca) === 0) return { texto: 'OK', classe: 'badge-success' };
+    return { texto: 'Dentro da tolerância', classe: 'badge-warning' };
+  }
+
+  moeda(valor: number): string {
+    return Number(valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  descricaoConfirmacao(): string {
+    const c = this.candidatoEscolhido;
+    const antigos = this.previa.adiantamentos.filter(a => this.substituir.has(a.docEntry));
+    let texto = `Vincular o adiantamento Nº ${c.docNum} (DocEntry ${c.docEntry}, ${this.moeda(c.valor)}) ao contrato ${this.contrato}`;
+    if (antigos.length)
+      texto += `; devolver (nota de crédito, sequência Cancelado) e desvincular os adiantamentos ` +
+        antigos.map(a => `Nº ${a.docNum} (DocEntry ${a.docEntry})`).join(', ');
+    return texto + '. Confirmar?';
+  }
+
+  confirmar(): void {
+    if (!this.podeConfirmar) return;
+    this.alertService.confirm(this.descricaoConfirmacao()).then(res => {
+      if (!res.isConfirmed) return;
+      this.executando = true;
+      this.service.vincular(this.contrato, {
+        novoDocEntry: this.novo,
+        substituirDocEntries: [...this.previa.substituir],
+        valorConferido: this.previa.saldoNecessario,
+      }).subscribe({
+        next: op => this.acompanhar(op),
+        error: () => { this.executando = false; },
+      });
+    });
+  }
+
+  private acompanhar(op: OperacaoContrato): void {
+    const terminar = (final: OperacaoContrato) => {
+      this.executando = false;
+      this.resultado = final;
+      if (final.situacao === 'CONCLUIDO') {
+        this.alertService.info('Adiantamento vinculado. ' + this.documentosTexto(final));
+        this.concluido.emit(final);
+      } else {
+        this.alertService.error(final.mensagem ?? 'Não foi possível vincular o adiantamento.');
+        this.carregar();
+      }
+    };
+    if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { terminar(op); return; }
+    this.service.aguardar(this.contrato, op).subscribe({
+      next: terminar,
+      error: () => {
+        this.executando = false;
+        this.alertService.info('A operação continua em andamento. Reabra esta tela em instantes para conferir.');
+      },
+    });
+  }
+
+  documentosTexto(op: OperacaoContrato): string {
+    const devolucoes = op.documentos.filter(d => d.tipo === 'DEVOLUCAO');
+    if (!devolucoes.length) return '';
+    return 'Notas de crédito: ' + devolucoes.map(d => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join(', ') + '.';
+  }
+}

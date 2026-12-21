@@ -17,9 +17,23 @@ export class DescontoComponent {
   valor
   desconto : number = 0
 
-  //desconto maximo (%) permitido pela Comissao vinculada a tabela de preco do item, se houver
+  //desconto maximo (%) permitido pela Comissao vinculada a tabela de preco do item; o card de
+  //itens manda 0 enquanto o limite carrega ou se ele nao pode ser lido (falha fechada)
   @Input()
   descontoMaximo : number = null
+
+  @Input()
+  limiteIndisponivel = false
+
+  @Input()
+  carregandoLimite = false
+
+  /** Troca de venda futura: acima do teto confirma, e a troca pede o codigo de liberacao. */
+  @Input()
+  permiteLiberacao = false
+
+  @Output()
+  recarregarLimite = new EventEmitter<void>()
 
   @Output()
   descontoPercentual : EventEmitter<any> = new EventEmitter<any>();
@@ -81,8 +95,13 @@ export class DescontoComponent {
     return this.descontoMaximo != null && Number(this.porcentagemDesconto) > this.descontoMaximo
   }
 
+  /** Acima do teto so confirma na troca (que pede liberacao); na venda bloqueia. */
+  get bloqueado() : boolean {
+    return this.excedeDescontoMaximo && !this.permiteLiberacao
+  }
+
   confirmarDesconto(){
-    if(this.excedeDescontoMaximo)
+    if(this.bloqueado)
       return
     this.descontoPercentual.emit(this.porcentagemDesconto)
     this.descontoModal.closeModal()

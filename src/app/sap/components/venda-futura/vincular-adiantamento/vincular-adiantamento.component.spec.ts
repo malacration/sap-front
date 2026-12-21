@@ -1,0 +1,119 @@
+import { of, Subject } from 'rxjs';
+import { VincularAdiantamentoComponent } from './vincular-adiantamento.component';
+import { CandidatoVinculo, OperacaoContrato, PreviaVinculo } from '../../../service/adiantamento-contrato.service';
+
+describe('VincularAdiantamentoComponent', () => {
+  const candidato = (c: Partial<CandidatoVinculo>): CandidatoVinculo => ({
+    docEntry: 7, docNum: 70, data: '2026-12-01', valor: 1000, contratoAtual: null,
+    elegivel: true, motivos: [], diferenca: 0, aviso: null, ...c,
+  });
+  const previa = (p: Partial<PreviaVinculo> = {}): PreviaVinculo => ({
+    contrato: 1, statusContrato: 'aberto', total: 1000, saldoAtual: 1000, saldoNecessario: 1000, tolerancia: 0.1,
+    substituir: [],
+    adiantamentos: [{ docEntry: 3, docNum: 30, vencimento: '2027-01-10', valor: 1000, classe: 'ABERTO',
+      valorConsiderado: 1000, substituivel: true, motivos: [], boletos: [] }],
+    candidatos: [candidato({}), candidato({ docEntry: 8, docNum: 80, elegivel: false, motivos: ['Nao pago'] })],
+    erros: [], ...p,
+  });
+  const operacao = (situacao: OperacaoContrato['situacao'], extra: Partial<OperacaoContrato> = {}): OperacaoContrato => ({
+    id: 'vinculo-1-7', tipo: 'VINCULO_ADIANTAMENTO', contrato: 1, situacao, usuario: 'Fin', mensagem: null, documentos: [], ...extra,
+  });
+
+  let service: jasmine.SpyObj<any>;
+  let alert: jasmine.SpyObj<any>;
+  let component: VincularAdiantamentoComponent;
+
+  beforeEach(() => {
+    service = jasmine.createSpyObj('AdiantamentoContratoService', ['previaVinculo', 'vincular', 'aguardar']);
+    alert = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error']);
+    alert.info.and.resolveTo({});
+    alert.error.and.resolveTo({});
+    component = new VincularAdiantamentoComponent(service, alert);
+    component.contrato = 1;
+    service.previaVinculo.and.callFake((_: number, substituir: number[]) => of(previa({ substituir })));
+    component.reiniciar();
+  });
+
+  it('so permite escolher candidato elegivel e so confirma com um escolhido', () => {
+    expect(component.podeConfirmar).toBe(false);
+    component.escolher(component.previa.candidatos[1]);
+    expect(component.novo).toBeNull();
+    component.escolher(component.previa.candidatos[0]);
+    expect(component.podeConfirmar).toBe(true);
+  });
+
+  it('erros da previa bloqueiam a confirmacao', () => {
+    service.previaVinculo.and.returnValue(of(previa({ erros: ['Contrato concluido'] })));
+    component.carregar();
+    component.escolher(component.previa.candidatos[0]);
+    expect(component.podeConfirmar).toBe(false);
+  });
+
+  it('marcar substituicao recarrega a previa com os adiantamentos marcados', () => {
+    component.alternarSubstituicao(component.previa.adiantamentos[0]);
+    expect(service.previaVinculo).toHaveBeenCalledWith(1, [3]);
+    component.alternarSubstituicao({ ...component.previa.adiantamentos[0], docEntry: 4, substituivel: false });
+    expect(service.previaVinculo).toHaveBeenCalledTimes(2);
+  });
+
+  it('resposta velha da previa e descartada e a confirmacao envia o conjunto da previa', () => {
+    const primeira = new Subject<PreviaVinculo>();
+    const segunda = new Subject<PreviaVinculo>();
+    service.previaVinculo.and.returnValues(primeira, segunda);
+    component.alternarSubstituicao(component.previa.adiantamentos[0]);
+    component.alternarSubstituicao(component.previa.adiantamentos[0]);
+    expect(primeira.observed).toBe(false);
+    primeira.next(previa({ substituir: [3], saldoNecessario: 0 }));
+    expect(component.previa.saldoNecessario).toBe(1000);
+    expect(component.carregando).toBe(true);
+    segunda.next(previa({ substituir: [] }));
+    expect(component.carregando).toBe(false);
+
+    component.escolher(component.previa.candidatos[0]);
+    expect(component.podeConfirmar).toBe(true);
+    component.substituir.add(3);
+    expect(component.podeConfirmar).toBe(false);
+    expect(component.mesmaSelecao(previa({ substituir: [3] }))).toBe(true);
+  });
+
+  it('badge mostra OK, tolerancia ou bloqueado', () => {
+    expect(component.badgeComparacao(candidato({})).texto).toBe('OK');
+    expect(component.badgeComparacao(candidato({ diferenca: 0.05 })).texto).toBe('Dentro da tolerância');
+    expect(component.badgeComparacao(candidato({ elegivel: false })).texto).toBe('Bloqueado');
+  });
+
+  it('confirmacao descreve vinculo e devolucoes e envia o saldo conferido', async () => {
+    component.alternarSubstituicao(component.previa.adiantamentos[0]);
+    component.escolher(component.previa.candidatos[0]);
+    expect(component.descricaoConfirmacao()).toContain('devolver (nota de crédito, sequência Cancelado)');
+    alert.confirm.and.resolveTo({ isConfirmed: true });
+    service.vincular.and.returnValue(of(operacao('PENDENTE')));
+    service.aguardar.and.returnValue(of(operacao('CONCLUIDO', { documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] })));
+    const emitido = jasmine.createSpy('concluido');
+    component.concluido.subscribe(emitido);
+    component.confirmar();
+    await Promise.resolve(); await Promise.resolve();
+    expect(service.vincular).toHaveBeenCalledWith(1, { novoDocEntry: 7, substituirDocEntries: [3], valorConferido: 1000 });
+    expect(emitido).toHaveBeenCalled();
+    expect(alert.info.calls.mostRecent().args[0]).toContain('Nº 900 (DocEntry 90)');
+  });
+
+  it('erro da operacao mostra a mensagem do backend e atualiza a previa', async () => {
+    component.escolher(component.previa.candidatos[0]);
+    alert.confirm.and.resolveTo({ isConfirmed: true });
+    service.vincular.and.returnValue(of(operacao('ERRO', { mensagem: 'O saldo do contrato mudou' })));
+    component.confirmar();
+    await Promise.resolve(); await Promise.resolve();
+    expect(alert.error).toHaveBeenCalledWith('O saldo do contrato mudou');
+    expect(service.aguardar).not.toHaveBeenCalled();
+    expect(component.executando).toBe(false);
+  });
+
+  it('cancelar a confirmacao nao envia nada', async () => {
+    component.escolher(component.previa.candidatos[0]);
+    alert.confirm.and.resolveTo({ isConfirmed: false });
+    component.confirmar();
+    await Promise.resolve(); await Promise.resolve();
+    expect(service.vincular).not.toHaveBeenCalled();
+  });
+});

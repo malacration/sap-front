@@ -11,8 +11,11 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { PixPagamentoStatus, PixService } from '../../../service/pix.service';
 import { ActionReturn } from '../../../../shared/components/action/action.model';
+import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
+import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
+import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 
 
 
@@ -34,12 +37,51 @@ export class VendaFuturaSingleComponent implements OnInit {
     private futureDeliverySalesService: FutureDeliverySalesService,
     private pixService: PixService,
     private authService: AuthService,
+    private adiantamentoContratoService: AdiantamentoContratoService,
   ) {}
 
   // Só admin enxerga a aba - o backend também restringe (pendentes-baixa/baixar-com-spread),
   // isso aqui é só pra não oferecer na UI algo que vai dar 403 pro resto dos papéis.
   get podeVerPendentesBaixa(): boolean {
     return this.authService.hasRole('admin');
+  }
+
+  /** Vincular/substituir e devolver adiantamento: financeiro (vf_adiantamento) ou admin; o backend confere de novo. */
+  get podeGerirAdiantamentos(): boolean {
+    return this.authService.hasRole('admin') || this.authService.hasRole('vf_adiantamento');
+  }
+
+  /** DocEntry do pedido e chave interna do SAP: so admin precisa dela na tela. */
+  get podeVerDocEntryPedido(): boolean {
+    return this.authService.hasRole('admin');
+  }
+
+  /** Contrato encerrado (concluido/cancelado) nao cancela de novo nem gera adiantamento. */
+  get contratoEncerrado(): boolean {
+    return this.selected?.U_status === 'concluido' || this.selected?.U_status === 'cancelado';
+  }
+
+  get motivoBloqueioEncerrado(): string {
+    if (this.selected?.U_status === 'cancelado') return 'Contrato cancelado: não há o que cancelar nem cobrar.';
+    if (this.selected?.U_status === 'concluido') return 'Contrato concluído: entregas e financeiro já fechados.';
+    return '';
+  }
+
+  /**
+   * Saldo que voltou por devolucao num contrato que ainda consta entregue/concluido. O status e
+   * gravado no contrato e revisto pelo back (devolucao pelo portal e ConcluiContratosSchedule);
+   * enquanto ele nao volta para aberto, o cabecalho explica a diferenca em vez de esconder.
+   */
+  get saldoDevolvido(): number {
+    if (this.loadingEntregas) return 0;
+    if (this.selected?.U_status !== 'concluido' && this.selected?.U_status !== 'entregue') return 0;
+    const saldo = (this.selected?.AR_CF_LINHACollection ?? [])
+      .reduce((acc, it) => acc + Math.max(0, Number(it.qtdDisponivel) || 0), 0);
+    return saldo > 0.0001 ? saldo : 0;
+  }
+
+  get saldoDevolvidoLabel(): string {
+    return this.saldoDevolvido.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
   }
 
   /** Só quem tem a role pix_admin pode dispensar o juros de mora. */
@@ -88,8 +130,11 @@ export class VendaFuturaSingleComponent implements OnInit {
   @ViewChild('troca', { static: true }) trocaModal: ModalComponent;
   @ViewChild('vincularDevolucao', { static: true }) vincularDevolucaoModal: ModalComponent;
   @ViewChild(GerarPdfComponent) gerarPdfComponent: GerarPdfComponent;
+  @ViewChild('devolucaoEntrega', { static: true }) devolucaoEntrega: DevolucaoEntregaComponent;
   @ViewChild('previewModal', { static: true }) previewModal: ModalComponent;
   @ViewChild('modalPagamentoPix', { static: true }) modalPagamentoPix: ModalComponent;
+  @ViewChild('vincularAdiantamento', { static: true }) vincularAdiantamentoModal: ModalComponent;
+  @ViewChild(VincularAdiantamentoComponent) vincularAdiantamentoComponent: VincularAdiantamentoComponent;
 
   pagamentoPixData: PixPagamentoStatus | null = null;
   pagamentoPixLoading = false;
@@ -112,6 +157,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       this.entregas = response.flatMap(entrega =>
         entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
       );
+      DocumentLines.anotarDevolucoes(this.entregas);
 
       this.entregas.forEach(item => {
         const candidatos = this.selected?.AR_CF_LINHACollection?.filter(
@@ -297,13 +343,27 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   loadingCriaBoletos = false;
   confirmEmitirBoletos(): void {
-    this.alertService.confirm('Ao emitir os boletos, os prazos de pagamento passam a valer imediatamente. Essa ação é irreversível. Confirmar emissão?')
+    if (this.contratoEncerrado) return;
+    this.loadingCriaBoletos = true;
+    this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
+      next: previa => {
+        const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const detalhes = previa.adiantamentos.map(a =>
+          `Nº ${a.docNum} · DocEntry ${a.docEntry}: ${a.classe}, ${moeda(a.valor)}; considerado ${moeda(a.valorConsiderado)}`
+        ).join('\n') || 'Nenhum adiantamento vinculado.';
+        if (Number(previa.saldo) <= 0.01) {
+          this.loadingCriaBoletos = false;
+          this.alertService.info(`Não há saldo a gerar.\n${detalhes}`);
+          return;
+        }
+        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}\nConfirmar geração?`)
       .then(it => {
         if (it.isConfirmed) {
-          this.loadingCriaBoletos = true;
           this.vendaFuturaService.emitirBoletos(this.selected.DocEntry).subscribe({
-            next: () => {
-              this.alertService.info('Boletos emitidos com sucesso.');
+            next: (resultado: { avisos?: string[] } | null) => {
+              const avisos = resultado?.avisos ?? [];
+              if (avisos.length) this.alertService.error(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`, 'Atenção');
+              else this.alertService.info('Adiantamentos gerados com sucesso.');
             },
             error: () => {
               this.loadingCriaBoletos = false;
@@ -313,8 +373,137 @@ export class VendaFuturaSingleComponent implements OnInit {
               this.ngOnInit();
             }
           });
-        }
+        } else this.loadingCriaBoletos = false;
       });
+      },
+      error: () => {
+        this.loadingCriaBoletos = false;
+        this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
+      }
+    });
+  }
+
+  // ── Equalizar títulos financeiros (só admin) ─────────────────────────────
+
+  equalizando = false;
+
+  /** Cancela os adiantamentos sem pagamento e emite o que falta em cada parcela da condição. */
+  equalizarTitulos(): void {
+    const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const data = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+    const linha = (t: { docNum: number; vencimento: string; valor: number }) => `Nº ${t.docNum} · venc. ${data(t.vencimento)} · ${moeda(t.valor)}`;
+    this.equalizando = true;
+    this.adiantamentoContratoService.previaEqualizacao(this.selected.DocEntry).subscribe({
+      next: previa => {
+        if (previa.bloqueios.length) {
+          this.equalizando = false;
+          this.alertService.error(`Não é possível equalizar:\n${previa.bloqueios.join('\n')}`);
+          return;
+        }
+        if (!previa.cancelar.length && !previa.novos.length) {
+          this.equalizando = false;
+          this.alertService.info('Os títulos do contrato já estão equalizados.');
+          return;
+        }
+        const texto = [
+          `Total do contrato: ${moeda(previa.total)}`,
+          `Mantidos (com pagamento): ${previa.mantidos.map(linha).join('; ') || 'nenhum'}`,
+          `Cancelados (sem pagamento): ${previa.cancelar.map(linha).join('; ') || 'nenhum'}`,
+          `Novos: ${previa.novos.map(n => `venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('; ') || 'nenhum'}`,
+          'Confirmar a equalização?',
+        ].join('\n');
+        this.alertService.confirm(texto).then(res => {
+          if (!res.isConfirmed) { this.equalizando = false; return; }
+          this.adiantamentoContratoService.equalizar(this.selected.DocEntry).subscribe({
+            next: op => {
+              if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { this.terminarEqualizacao(op); return; }
+              this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
+                next: fim => this.terminarEqualizacao(fim),
+                error: () => {
+                  this.equalizando = false;
+                  this.alertService.info('A equalização continua em andamento. Atualize a tela em instantes para conferir.');
+                },
+              });
+            },
+            error: () => { this.equalizando = false; },
+          });
+        });
+      },
+      error: () => { this.equalizando = false; },
+    });
+  }
+
+  private terminarEqualizacao(op: OperacaoContrato): void {
+    this.equalizando = false;
+    if (op.situacao !== 'CONCLUIDO') {
+      this.alertService.error(op.mensagem ?? 'Não foi possível equalizar os títulos.');
+    } else {
+      const doc = (d: { docNum: number | null; docEntry: number }) => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`;
+      const de = (tipo: string) => op.documentos.filter(d => d.tipo === tipo).map(doc).join(', ');
+      const semBoleto = de('ADIANTAMENTO_SEM_BOLETO');
+      const msg = [`Títulos equalizados.`, de('DEVOLUCAO') && `Devoluções: ${de('DEVOLUCAO')}.`,
+        de('ADIANTAMENTO') && `Adiantamentos novos: ${de('ADIANTAMENTO')}.`,
+        semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`].filter(Boolean).join('\n');
+      if (semBoleto) this.alertService.error(msg, 'Atenção'); else this.alertService.info(msg);
+    }
+    this.carregarBoletos();
+  }
+
+  // ── Vincular / substituir adiantamento ───────────────────────────────────
+
+  openModalVincularAdiantamento(): void {
+    this.vincularAdiantamentoModal.classeModal = 'modal-lg';
+    this.vincularAdiantamentoModal.openModal();
+    this.vincularAdiantamentoComponent?.reiniciar();
+  }
+
+  // ── Devolver adiantamento aberto ─────────────────────────────────────────
+
+  devolvendoAdiantamento: number | null = null;
+
+  /** Aberto e sem nada recebido; com várias parcelas, o botão fica só no primeiro card do adiantamento. */
+  podeDevolverAdiantamento(boleto: BoletoVf, i: number): boolean {
+    if (boleto.DocStatus !== 'O' || boleto.StatusPagamento !== 'ABERTO' || Number(boleto.PaidToDate ?? 0) > 0) return false;
+    return i === 0 || this.boletos[i - 1]?.DocEntry !== boleto.DocEntry;
+  }
+
+  devolverAdiantamento(boleto: BoletoVf): void {
+    this.alertService.confirm(
+      `Devolver o adiantamento Nº ${boleto.DocNum} (DocEntry ${boleto.DocEntry})? Ele será desvinculado do contrato ` +
+      'e receberá uma nota de crédito na sequência Cancelado. Isso não gera um novo adiantamento: ' +
+      'para cobrar o saldo use "Gerar adiantamentos".'
+    ).then(res => {
+      if (!res.isConfirmed) return;
+      this.devolvendoAdiantamento = boleto.DocEntry;
+      const terminar = (op: OperacaoContrato) => {
+        this.devolvendoAdiantamento = null;
+        if (op.situacao === 'CONCLUIDO') {
+          const notas = op.documentos.map(d => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join(', ');
+          this.alertService.info(`Adiantamento devolvido.${notas ? ' Nota de crédito: ' + notas + '.' : ''}`);
+        } else {
+          this.alertService.error(op.mensagem ?? 'Não foi possível devolver o adiantamento.');
+        }
+        this.carregarBoletos();
+      };
+      this.adiantamentoContratoService.devolver(this.selected.DocEntry, boleto.DocEntry).subscribe({
+        next: op => {
+          if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { terminar(op); return; }
+          this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
+            next: terminar,
+            error: () => {
+              this.devolvendoAdiantamento = null;
+              this.alertService.info('A devolução continua em andamento. Atualize a tela em instantes para conferir.');
+            },
+          });
+        },
+        error: () => { this.devolvendoAdiantamento = null; },
+      });
+    });
+  }
+
+  adiantamentoVinculado(): void {
+    this.vincularAdiantamentoModal.closeModal();
+    this.carregarBoletos();
   }
 
   // ── Navegação e modais ───────────────────────────────────────────────────
@@ -331,19 +520,9 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.gerarPdfComponent.baixarPdf();
   }
 
-  desfazerConcilicao(docEntry): void {
-    this.alertService.confirm('Deseja liberar a nota fiscal Nº ' + docEntry + ' para devolução? A conciliação com o pagamento será desfeita.').then(it => {
-      if (it.isConfirmed) {
-        this.alertService.loading(this.vendaFuturaService.cancelarConciliacao(docEntry)).then(() =>
-          this.alertService.info('Nota fiscal liberada. Finalize a devolução diretamente no SAP B1.')
-        );
-      }
-    });
-  }
-
   action(event: ActionReturn): void {
-    if (event.type === 'devolver') {
-      this.desfazerConcilicao(event.data.DocEntry);
+    if (event.type === 'emitirDevolucao') {
+      this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry);
     }
     if (event.type === 'baixarSpread') {
       this.baixarComSpread(event.data.DocEntry, event.data.DocNum);
@@ -456,6 +635,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   encerrarContrato(): void {
+    if (this.contratoEncerrado) return;
     this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível e encerrará todos os documentos vinculados.').then(it => {
       if (it.isConfirmed) {
         this.alertService.loading(this.vendaFuturaService.encerrarContrato(this.selected.DocEntry)).then(() => {
@@ -479,14 +659,14 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   documentDefinition = [
     new Column('ID', 'documentRouterLink'),
-    new Column('Tipo de Nota', 'labelDocumentType'),
+    new Column('Tipo de Nota', 'tipoDocumentoHtml'),
     new Column('Status', 'documentStatus'),
     new Column('Número da Nota', 'SequenceSerial'),
     new Column('Data de Emissão', 'formattedDocDate'),
     new Column('Código do Item', 'ItemCode'),
     new Column('Descrição do Item', 'ItemDescription'),
-    new Column('Preço', 'U_preco_negociado'),
-    new Column('Entregue', 'formattedQuantityInvoice'),
+    new Column('Preço', 'precoCurrency'),
+    new Column('Entregue', 'quantidadeHtml'),
     new Column('Total', 'totalLinhaCurrency'),
   ];
 

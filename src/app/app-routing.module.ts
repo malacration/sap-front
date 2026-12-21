@@ -22,6 +22,7 @@ import { RegiaoComponent } from './sap/components/regiao/regiao.component';
 import { NormalizacaoCadastroComponent } from './sap/components/normalizacao-cadastro/normalizacao-cadastro.component';
 import { LancamentoRetornoComponent } from './sap/components/lancamento-retorno/lancamento-retorno.component';
 import { SanitizacaoContratoComponent } from './sap/components/sanitizacao-contrato/sanitizacao-contrato.component';
+import { SanitizacaoStatusContratoComponent } from './sap/components/sanitizacao-status-contrato/sanitizacao-status-contrato.component';
 import { LocalidadeComponent } from './sap/components/localidade/localidade.component';
 import { MapaRelacoesComponent } from './sap/components/mapa-relacoes/mapa-relacoes.component';
 import { RastreioLoteComponent } from './modulos/producao/componentes/rastreio-lote/rastreio-lote.component';
@@ -264,7 +265,8 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
   {
     title: 'Aprovações',
     canActivate: [authGuard],
-    data: ["icon:fas fa-clipboard-check", "role:admin", "role:liberacao_trava"],
+    data: ["icon:fas fa-clipboard-check", "role:admin", "role:liberacao_trava",
+           "role:otp_frete_digitacao", "role:libera_inadimplencia_contrato", "role:libera_desconto_contrato"],
     path: 'aprovacoes',
     children: [
       { path: '', redirectTo: 'vendas', pathMatch: 'full' },
@@ -281,8 +283,9 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
       {
         path: 'liberacao-trava',
         title: 'Liberação de Trava',
-        data: ["icon:fas fa-unlock-alt", "role:liberacao_trava", "api:get:/trava/otp",
-              "usa:get:/trava/regras"],
+        data: ["icon:fas fa-unlock-alt", "role:liberacao_trava", "role:otp_frete_digitacao",
+              "role:libera_inadimplencia_contrato", "role:libera_desconto_contrato", "api:get:/trava/otp",
+              "usa:get:/trava/regras/permitidas"],
         canActivate: [authGuard, roleGuard],
         component: LiberacaoTravaComponent
       },
@@ -651,6 +654,13 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
             data: ["icon:fas fa-file-circle-check", "role:admin"],
             canActivate: [adminGuard],
             component: SanitizacaoContratoComponent
+          },
+          {
+            path: 'status-contratos',
+            title: 'Status de contratos (devolução)',
+            data: ["icon:fas fa-rotate-left", "role:admin"],
+            canActivate: [adminGuard],
+            component: SanitizacaoStatusContratoComponent
           },
         ]
       },

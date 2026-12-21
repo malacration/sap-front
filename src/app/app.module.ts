@@ -76,6 +76,7 @@ import { DocumentCoreComponent } from './sap/components/marketing-document/core/
 import { CotacaoService } from './sap/service/document/cotacao.service';
 import { VendaFuturaStatementComponent } from './sap/components/venda-futura/venda-futura-statement.component';
 import { VendaFuturaSingleComponent } from './sap/components/venda-futura/single/single.component';
+import { VincularAdiantamentoComponent } from './sap/components/venda-futura/vincular-adiantamento/vincular-adiantamento.component';
 import { PedidosVendaService } from './sap/service/document/pedidos-venda.service';
 import { PedidosVendaStatementComponent } from './sap/components/marketing-document/pedido-venda-statement/pedidos-venda-statement.component';
 import { DocumentListSingleComponent } from './sap/components/marketing-document/core/single-document-list/single-document-list.component';
@@ -89,6 +90,7 @@ import { RegiaoComponent } from './sap/components/regiao/regiao.component';
 import { NormalizacaoCadastroComponent } from './sap/components/normalizacao-cadastro/normalizacao-cadastro.component';
 import { LancamentoRetornoComponent } from './sap/components/lancamento-retorno/lancamento-retorno.component';
 import { SanitizacaoContratoComponent } from './sap/components/sanitizacao-contrato/sanitizacao-contrato.component';
+import { SanitizacaoStatusContratoComponent } from './sap/components/sanitizacao-status-contrato/sanitizacao-status-contrato.component';
 import { RegiaoFretePdfComponent } from './sap/components/regiao/regiao-frete-pdf/regiao-frete-pdf.component';
 import { LocalidadeComponent } from './sap/components/localidade/localidade.component';
 import { MapaRelacoesComponent } from './sap/components/mapa-relacoes/mapa-relacoes.component';
@@ -107,6 +109,9 @@ import { DocumentosSapComponent } from './sap/components/documentos-sap/document
 import { RegrasAcessoComponent } from './sap/components/regras-acesso/regras-acesso.component';
 import { QuotationService } from './sap/service/document/quotation.service';
 import { TrocaComponent } from './sap/components/venda-futura/troca/troca.component';
+import { SobrasAdiantamentoComponent } from './sap/components/venda-futura/sobras-adiantamento/sobras-adiantamento.component';
+import { HistoricoContratoComponent } from './sap/components/venda-futura/historico-contrato/historico-contrato.component';
+import { DevolucaoEntregaComponent } from './sap/components/venda-futura/devolucao-entrega/devolucao-entrega.component';
 import { DescontoComponent } from './sap/components/document/desconto/desconto.component';
 import { GerarPixComponent } from './shared/components/gerar-pix/gerar-pix.component';
 import { PixLinkComponent } from './shared/components/pix-link/pix-link.component';
@@ -189,12 +194,14 @@ registerLocaleData(localeBr);
     DocumentCoreComponent,
     VendaFuturaStatementComponent,
     VendaFuturaSingleComponent,
+    VincularAdiantamentoComponent,
     ParceiroNegocioComponent,
     ParceiroNegocioSingleComponent,
     RegiaoComponent,
     NormalizacaoCadastroComponent,
     LancamentoRetornoComponent,
     SanitizacaoContratoComponent,
+    SanitizacaoStatusContratoComponent,
     RegiaoFretePdfComponent,
     LocalidadeComponent,
     MapaRelacoesComponent,
@@ -218,6 +225,9 @@ registerLocaleData(localeBr);
     PedidosVendaStatementComponent,
     DescontoComponent,
     TrocaComponent,
+    SobrasAdiantamentoComponent,
+    HistoricoContratoComponent,
+    DevolucaoEntregaComponent,
     GerarPixComponent,
     PixLinkComponent,
     PixPageComponent,

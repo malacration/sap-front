@@ -1,0 +1,32 @@
+@if (!loading && erro) {
+  <div class="alert alert-warning py-2 mt-3">
+    Não foi possível consultar as sobras de adiantamento.
+    <button type="button" class="btn btn-link btn-sm p-0" (click)="carregar()">Tentar de novo</button>
+  </div>
+}
+@if (!loading && sobras.length > 0) {
+  <div class="mt-3">
+    <h6>Sobra de centavos nos adiantamentos</h6>
+    <p class="text-muted small mb-2">
+      Nenhuma entrega do contrato pode mais usar este saldo. O acerto é manual no SAP.
+    </p>
+    <table class="table table-sm table-bordered">
+      <thead>
+        <tr><th>Adiantamento</th><th class="text-right">Sobra</th></tr>
+      </thead>
+      <tbody>
+        @for (sobra of sobras; track sobra.DocEntry) {
+          <tr>
+            <td>{{ sobra.DocNum }}</td>
+            <td class="text-right">{{ sobra.Sobra | currency:'BRL' }}</td>
+          </tr>
+        }
+      </tbody>
+      @if (sobras.length > 1) {
+        <tfoot>
+          <tr><th>Total</th><th class="text-right">{{ total | currency:'BRL' }}</th></tr>
+        </tfoot>
+      }
+    </table>
+  </div>
+}

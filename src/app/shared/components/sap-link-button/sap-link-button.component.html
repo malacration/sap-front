@@ -27,7 +27,8 @@
     class="btn btn-sm btn-outline-secondary sap-link-button-copy"
     [class.sap-link-button-copy--unico]="somenteCopiar"
     [disabled]="disabled || !valorParaCopiar"
-    [title]="copiado ? 'Copiado' : 'Copiar FK'"
+    [title]="copiado ? 'Copiado' : 'Copiar número'"
+    [attr.aria-label]="copiado ? 'Copiado' : 'Copiar número'"
     (click)="copiar($event)">
     <i [ngClass]="copiado ? 'fas fa-check' : 'far fa-copy'"></i>
   </button>

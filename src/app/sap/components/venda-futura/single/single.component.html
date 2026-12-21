@@ -13,6 +13,12 @@
                     }">
             {{ selected.statusLabel }}
           </span>
+          @if (saldoDevolvido > 0) {
+            <span class="badge badge-pill badge-light ml-1 saldo-devolvido" style="font-size: 0.8rem;"
+              title="Há quantidade disponível neste contrato. O status é revisto pelo sistema.">
+              com saldo disponível: {{ saldoDevolvidoLabel }}
+            </span>
+          }
         </h3>
         <div class="card-tools float-right d-flex align-items-center">
           <app-mapa-relacoes-modal-button
@@ -28,21 +34,32 @@
 
           <!-- Financeiro -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
-            <button type="button" class="btn btn-success dropdown-toggle"
+            <button type="button" class="btn btn-light dropdown-toggle"
               [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('financeiro')">
               <i class="fa-solid fa-coins"></i> Financeiro
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'financeiro'">
-              <button class="dropdown-item" type="button" [disabled]="loadingCriaBoletos"
-                (click)="menuAberto = null; confirmEmitirBoletos()">
-                @if (!loadingCriaBoletos) {
-                  <i class="fa-solid fa-barcode"></i>
-                }
-                @if (loadingCriaBoletos) {
-                  <i class="fas fa-sync-alt fa-spin"></i>
-                }
-                {{ loadingCriaBoletos ? 'Emitindo...' : 'Emitir Boletos' }}
-              </button>
+              <!-- span com o title: botao desabilitado nao dispara o tooltip em todo navegador -->
+              <span class="d-block" [title]="motivoBloqueioEncerrado">
+                <button class="dropdown-item gerar-adiantamentos" type="button"
+                  [disabled]="loadingCriaBoletos || contratoEncerrado"
+                  (click)="menuAberto = null; confirmEmitirBoletos()">
+                  @if (!loadingCriaBoletos) {
+                    <i class="fa-solid fa-barcode"></i>
+                  }
+                  @if (loadingCriaBoletos) {
+                    <i class="fas fa-sync-alt fa-spin"></i>
+                  }
+                  {{ loadingCriaBoletos ? 'Gerando...' : 'Gerar adiantamentos' }}
+                </button>
+              </span>
+              @if (podeVerPendentesBaixa) {
+                <button class="dropdown-item" type="button" [disabled]="equalizando"
+                  (click)="menuAberto = null; equalizarTitulos()">
+                  <i class="fas" [ngClass]="equalizando ? 'fa-sync-alt fa-spin' : 'fa-scale-balanced'"></i>
+                  {{ equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
+                </button>
+              }
               @if (podeGerarPix) {
                 <button class="dropdown-item" type="button" [disabled]="gerarPixLoading"
                   (click)="menuAberto = null; gerarPixContrato(true)">
@@ -68,12 +85,18 @@
                   {{ gerarPixLoading ? 'Gerando PIX...' : 'Gerar PIX (Sem Juros)' }}
                 </button>
               }
+              @if (podeGerirAdiantamentos) {
+                <button class="dropdown-item" type="button"
+                  (click)="menuAberto = null; openModalVincularAdiantamento()">
+                  <i class="fa-solid fa-link"></i> Vincular / substituir adiantamento
+                </button>
+              }
             </div>
           </div>
 
           <!-- Produtos -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
-            <button type="button" class="btn btn-info dropdown-toggle"
+            <button type="button" class="btn btn-light dropdown-toggle"
               [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
@@ -88,7 +111,7 @@
           </div>
 
           <!-- Minutar Contrato -->
-          <button (click)="abrirModalPreview()" type="button" class="btn btn-warning btn-sm mr-2"
+          <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2"
             [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes">
             <i class="fa-solid fa-file-lines"></i> Minutar Contrato
           </button>
@@ -103,9 +126,14 @@
               <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalVincularDevolucao()">
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
-              <button class="dropdown-item text-danger" type="button" (click)="menuAberto = null; encerrarContrato()">
-                <i class="fa-solid fa-ban"></i> Cancelar Contrato
-              </button>
+              <span class="d-block" [title]="motivoBloqueioEncerrado">
+                <button class="dropdown-item cancelar-contrato" type="button"
+                  [class.text-danger]="!contratoEncerrado"
+                  [disabled]="contratoEncerrado"
+                  (click)="menuAberto = null; encerrarContrato()">
+                  <i class="fa-solid fa-ban"></i> Cancelar Contrato
+                </button>
+              </span>
             </div>
           </div>
         </div>
@@ -132,14 +160,19 @@
               [queryParams]="{ id: selected.U_orderDocEntry }">
             </app-sap-link-button>
           </dd>
-          <dt class="col-sm-3">Entry Pedido:</dt>
-          <dd class="col-sm-3">
-            <app-sap-link-button
-              [label]="selected.U_orderDocEntry"
-              [sapRouterLink]="'/venda/pedidos-venda'"
-              [queryParams]="{ id: selected.U_orderDocEntry }">
-            </app-sap-link-button>
-          </dd>
+          @if (podeVerDocEntryPedido) {
+            <dt class="col-sm-3">Nº interno do pedido (DocEntry):</dt>
+            <dd class="col-sm-3">
+              <app-sap-link-button
+                [label]="selected.U_orderDocEntry"
+                [sapRouterLink]="'/venda/pedidos-venda'"
+                [queryParams]="{ id: selected.U_orderDocEntry }">
+              </app-sap-link-button>
+            </dd>
+          } @else {
+            <dt class="col-sm-3"></dt>
+            <dd class="col-sm-3"></dd>
+          }
 
           <dt class="col-sm-3">Código do Cliente:</dt>
           <dd class="col-sm-3">
@@ -211,11 +244,11 @@
                 }
               </app-tab>
 
-              <app-tab tabTitle="Boletos">
+              <app-tab tabTitle="Adiantamentos">
                 @if (loadingBoletos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
-                    <p class="mt-2 text-muted small">Carregando boletos...</p>
+                    <p class="mt-2 text-muted small">Carregando adiantamentos...</p>
                   </div>
                 }
 
@@ -223,7 +256,7 @@
                   @if (boletos.length === 0) {
                     <div class="text-center text-muted py-4">
                       <i class="fas fa-file-invoice fa-2x mb-2"></i>
-                      <p>Nenhum boleto encontrado.</p>
+                      <p>Nenhum adiantamento encontrado.</p>
                     </div>
                   }
                   @for (boleto of boletos; track boleto; let i = $index) {
@@ -261,6 +294,18 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
+                            @if (podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
+                              <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
+                                [disabled]="devolvendoAdiantamento === boleto.DocEntry"
+                                (click)="devolverAdiantamento(boleto)">
+                                @if (devolvendoAdiantamento === boleto.DocEntry) {
+                                  <i class="fas fa-sync-alt fa-spin"></i>
+                                } @else {
+                                  <i class="fa-solid fa-rotate-left"></i>
+                                }
+                                Devolver
+                              </button>
+                            }
                           </div>
                         </div>
                       </div>
@@ -369,8 +414,13 @@
                       </app-table>
                     }
                   }
+                  <app-sobras-adiantamento [idContrato]="selected?.DocEntry"></app-sobras-adiantamento>
                 </app-tab>
               }
+
+              <app-tab tabTitle="Histórico">
+                <app-historico-contrato [idContrato]="selected?.DocEntry"></app-historico-contrato>
+              </app-tab>
 
             </app-tabs>
           </dd>
@@ -382,18 +432,20 @@
       @if (loadingCriaBoletos) {
         <div class="overlay d-flex align-items-center justify-content-center flex-column">
           <i class="fas fa-3x fa-sync-alt fa-spin"></i>
-          <p class="mt-3">Emitindo boletos, aguarde...</p>
+          <p class="mt-3">Gerando adiantamentos, aguarde...</p>
         </div>
       }
       @if (gerarPixLoading) {
         <div class="overlay d-flex align-items-center justify-content-center flex-column">
           <i class="fa-3x fa-pulse" [ngClass]="icons.pix.emitir"></i>
           <i class="fas fa-sync-alt fa-spin mt-2"></i>
-          <p class="mt-3">Gerando PIX para os boletos, aguarde...</p>
+          <p class="mt-3">Gerando PIX para os adiantamentos, aguarde...</p>
         </div>
       }
     </div>
   </section>
+
+  <app-devolucao-entrega #devolucaoEntrega (concluida)="ngOnInit()"></app-devolucao-entrega>
 
   <app-modal #retirada [title]="'Retirada de Produtos'">
     <app-venda-futura-retirada
@@ -449,6 +501,13 @@
         </button>
       </div>
     </div>
+  </app-modal>
+
+  <app-modal #vincularAdiantamento [title]="'Vincular / substituir adiantamento'" modalSize="lg">
+    <app-vincular-adiantamento
+      [contrato]="selected?.DocEntry"
+      (concluido)="adiantamentoVinculado()">
+    </app-vincular-adiantamento>
   </app-modal>
 
   <app-modal #modalPagamentoPix [title]="'Status do Pagamento PIX'" modalSize="lg">

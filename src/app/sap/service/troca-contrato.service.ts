@@ -1,0 +1,43 @@
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { ConfigService } from '../../core/services/config.service';
+import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
+import { PedidoTroca } from '../model/venda/pedido-troca';
+import { LiberacaoEmitida, PreviaTroca, RegraLiberacao } from '../model/venda/previa-troca';
+
+/**
+ * Troca de produtos do contrato de venda futura (TrocaContratoController) e liberacao por codigo
+ * (LiberacaoContratoController). A previa roda a mesma regra do POST sem gravar.
+ */
+@Injectable({ providedIn: 'root' })
+export class TrocaContratoService {
+
+  url = 'http://localhost:8080/contrato-venda-futura'
+
+  constructor(config: ConfigService, private http: HttpClient) {
+    this.url = config.getHost() + '/contrato-venda-futura'
+  }
+
+  /** Silenciosa: a tela recalcula a cada mudanca e mostra o erro no proprio quadro. */
+  previa(pedido: PedidoTroca): Observable<PreviaTroca> {
+    return this.http.post<PreviaTroca>(this.url + '/troca/previa', pedido,
+      { context: new HttpContext().set(SILENT_ERRORS, true) })
+  }
+
+  trocar(pedido: PedidoTroca): Observable<any> {
+    return this.http.post<any>(this.url + '/troca', pedido)
+  }
+
+  solicitarLiberacao(docEntry: number, regra: RegraLiberacao, detalhe: string | null): Observable<void> {
+    return this.http.post<void>(`${this.url}/${docEntry}/liberacao/solicitacao`, { regra, detalhe })
+  }
+
+  trocarCodigo(docEntry: number, regra: RegraLiberacao, codigo: string): Observable<LiberacaoEmitida> {
+    return this.http.post<LiberacaoEmitida>(`${this.url}/${docEntry}/liberacao`, { regra, codigo })
+  }
+
+  cancelarLiberacao(docEntry: number, regra: RegraLiberacao): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${docEntry}/liberacao/${regra}`)
+  }
+}

@@ -42,8 +42,14 @@
                 />
             </div>
             <!-- STATUS (RADIO) -->
-            <div class="col-auto">
-              <label class="col-form-label d-block">Status</label>
+            <fieldset class="col-auto" [disabled]="buscaPorId"
+              [title]="buscaPorId ? 'Com o ID do contrato informado, a busca ignora o status.' : ''">
+              <label class="col-form-label d-block">
+                Status
+                @if (buscaPorId) {
+                  <small class="text-muted">(ignorado na busca por ID)</small>
+                }
+              </label>
               <div class="form-check form-check-inline">
                 <input
                   class="form-check-input"
@@ -88,7 +94,7 @@
                   />
                 <label class="form-check-label" for="statusCancelado">Cancelado</label>
               </div>
-            </div>
+            </fieldset>
             <!-- AÇÕES -->
             <div class="col-auto">
               <div class="btn-group">
@@ -108,6 +114,12 @@
             [definition]="definition"
             (actionOutput)="action($event)">
           </app-table>
+          @if (semResultado) {
+            <div class="text-center text-muted py-4 sem-resultado">
+              <i class="fas fa-search fa-2x mb-2"></i>
+              <p class="mb-0">Nenhum contrato encontrado para os filtros informados.</p>
+            </div>
+          }
         </div>
         <div class="card-footer clearfix">
           @if (!loading && pageContent.nextLink) {
