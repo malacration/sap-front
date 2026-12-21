@@ -98,6 +98,30 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - tolerância da emissão', () => {
+  for (const saldo of [0.01, 0.05, 0.10]) {
+    it(`absorve o saldo de ${saldo} sem emitir`, () => {
+      const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+      c.selected = { DocEntry: 1 };
+      c.alertService = { info: jasmine.createSpy('info'), confirm: jasmine.createSpy('confirm') };
+      c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo, adiantamentos: [] }), emitirBoletos: jasmine.createSpy('emitir') };
+      c.confirmEmitirBoletos();
+      expect(c.alertService.info.calls.mostRecent().args[0]).toContain('será absorvido');
+      expect(c.alertService.confirm).not.toHaveBeenCalled();
+      expect(c.vendaFuturaService.emitirBoletos).not.toHaveBeenCalled();
+    });
+  }
+  it('oferece confirmação acima da tolerância', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 };
+    c.alertService = { info: jasmine.createSpy('info'), confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
+    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 0.11, adiantamentos: [] }) };
+    c.confirmEmitirBoletos();
+    expect(c.alertService.confirm).toHaveBeenCalled();
+    expect(c.alertService.info).not.toHaveBeenCalled();
+  });
+});
+
 describe('VendaFuturaSingleComponent - saldo conferido', () => {
   it('sends the exact balance confirmed in the preview', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;

@@ -375,9 +375,12 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.error(`${previa.bloqueio}${avisos}`);
           return;
         }
-        if (Number(previa.saldo) <= 0.01) {
+        if (Number(previa.saldo) <= 0.10) {
           this.loadingCriaBoletos = false;
-          this.alertService.info(`Não há saldo a gerar.\n${detalhes}${avisos}`);
+          const motivo = Number(previa.saldo) > 0
+            ? `O saldo restante de ${moeda(previa.saldo)} será absorvido (até R$ 0,10); nenhum boleto será gerado.`
+            : 'Não há saldo a gerar.';
+          this.alertService.info(`${motivo}\n${detalhes}${avisos}`);
           return;
         }
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`)
