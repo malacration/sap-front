@@ -98,6 +98,19 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - avisos da prévia', () => {
+  for (const saldo of [0, 80]) {
+    it(`shows pending boleto warnings when saldo is ${saldo}`, () => {
+      const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+      c.selected = { DocEntry: 1 };
+      c.alertService = { info: jasmine.createSpy('info'), confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
+      c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo, adiantamentos: [], avisos: ['Boleto pendente 90'] }) };
+      c.confirmEmitirBoletos();
+      expect((saldo ? c.alertService.confirm : c.alertService.info).calls.mostRecent().args[0]).toContain('Boleto pendente 90');
+    });
+  }
+});
+
 describe('VendaFuturaSingleComponent - aviso da emissao', () => {
   function montar(resultado: any) {
     const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
