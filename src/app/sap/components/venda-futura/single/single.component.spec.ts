@@ -1,4 +1,5 @@
 import { VendaFuturaSingleComponent } from './single.component';
+import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf } from '../../../service/DownPaymentService';
 import { of } from 'rxjs';
 
@@ -195,5 +196,60 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     d.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(d.adiantamentoContratoService.devolver).not.toHaveBeenCalled();
+  });
+});
+
+describe('VendaFuturaSingleComponent - acoes conforme o status do contrato', () => {
+  const novo = (status: string) => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 627, U_status: status });
+    c.loadingEntregas = false;
+    c.alertService = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
+    c.vendaFuturaService = { previaAdiantamentos: jasmine.createSpy('previa').and.returnValue(of({ total: 0, saldo: 0, adiantamentos: [] })) };
+    return c;
+  };
+
+  ['concluido', 'cancelado'].forEach(status => {
+    it(`${status}: cancelar e gerar adiantamentos ficam bloqueados, com motivo`, () => {
+      const c = novo(status);
+      expect(c.contratoEncerrado).toBe(true);
+      expect(c.motivoBloqueioEncerrado).not.toBe('');
+      c.encerrarContrato();
+      c.confirmEmitirBoletos();
+      expect(c.alertService.confirm).not.toHaveBeenCalled();
+      expect(c.vendaFuturaService.previaAdiantamentos).not.toHaveBeenCalled();
+    });
+  });
+
+  ['aberto', 'entregue'].forEach(status => {
+    it(`${status}: acoes liberadas`, () => {
+      const c = novo(status);
+      expect(c.contratoEncerrado).toBe(false);
+      expect(c.motivoBloqueioEncerrado).toBe('');
+      c.encerrarContrato();
+      expect(c.alertService.confirm).toHaveBeenCalled();
+    });
+  });
+});
+
+describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', () => {
+  const novo = (status: string, contratado: number, entregue: number, loading = false) => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const item = Object.assign(new LinhaItem(), { U_quantity: contratado, entregue });
+    c.selected = Object.assign(new VendaFutura(), { U_status: status, AR_CF_LINHACollection: [item] });
+    c.loadingEntregas = loading;
+    return c;
+  };
+
+  it('concluido com quantidade disponivel explica o saldo', () => {
+    const c = novo('concluido', 10, 7);
+    expect(c.saldoDevolvido).toBe(3);
+    expect(c.saldoDevolvidoLabel).toBe('3');
+  });
+
+  it('nao mostra nada para contrato aberto, entregue por completo ou enquanto carrega', () => {
+    expect(novo('aberto', 10, 7).saldoDevolvido).toBe(0);
+    expect(novo('concluido', 10, 10).saldoDevolvido).toBe(0);
+    expect(novo('concluido', 10, 7, true).saldoDevolvido).toBe(0);
   });
 });

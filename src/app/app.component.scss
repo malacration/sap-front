@@ -8,22 +8,22 @@
 }
 
 .rb-mp {
-    position: fixed; /* Deixa o ribbon fixo */
-    top: 10px;       /* Ajusta a posição no topo */
-    right: 10px;     /* Ajusta a posição à direita */
+    position: fixed; /* Deixa o selo fixo */
+    bottom: 10px;    /* Canto inferior esquerdo: no topo direito cobria os botoes dos cards */
+    left: 10px;
     z-index: 9000;   /* Define um z-index alto para flutuar acima do conteúdo */
-    pointer-events: none; /* Evita que o ribbon interfira nas interações do usuário */
-}
-
-.ribbon-wrapper {
-    display: inline-block;
+    pointer-events: none; /* Evita que o selo interfira nas interações do usuário */
+    opacity: 0.9;
 }
 
 .ribbon {
     display: block;
     position: relative;
-    padding: 5px 10px;
-    font-size: 1rem;
+    padding: 3px 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
     color: #fff;
     text-align: center;
     background-color: #dc3545; /* Cor de fundo do ribbon */

@@ -13,6 +13,12 @@
                     }">
             {{ selected.statusLabel }}
           </span>
+          @if (saldoDevolvido > 0) {
+            <span class="badge badge-pill badge-light ml-1 saldo-devolvido" style="font-size: 0.8rem;"
+              title="Há quantidade disponível neste contrato. O status é revisto pelo sistema.">
+              com saldo disponível: {{ saldoDevolvidoLabel }}
+            </span>
+          }
         </h3>
         <div class="card-tools float-right d-flex align-items-center">
           <app-mapa-relacoes-modal-button
@@ -28,21 +34,25 @@
 
           <!-- Financeiro -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
-            <button type="button" class="btn btn-success dropdown-toggle"
+            <button type="button" class="btn btn-light dropdown-toggle"
               [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('financeiro')">
               <i class="fa-solid fa-coins"></i> Financeiro
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'financeiro'">
-              <button class="dropdown-item" type="button" [disabled]="loadingCriaBoletos"
-                (click)="menuAberto = null; confirmEmitirBoletos()">
-                @if (!loadingCriaBoletos) {
-                  <i class="fa-solid fa-barcode"></i>
-                }
-                @if (loadingCriaBoletos) {
-                  <i class="fas fa-sync-alt fa-spin"></i>
-                }
-                {{ loadingCriaBoletos ? 'Gerando...' : 'Gerar adiantamentos' }}
-              </button>
+              <!-- span com o title: botao desabilitado nao dispara o tooltip em todo navegador -->
+              <span class="d-block" [title]="motivoBloqueioEncerrado">
+                <button class="dropdown-item gerar-adiantamentos" type="button"
+                  [disabled]="loadingCriaBoletos || contratoEncerrado"
+                  (click)="menuAberto = null; confirmEmitirBoletos()">
+                  @if (!loadingCriaBoletos) {
+                    <i class="fa-solid fa-barcode"></i>
+                  }
+                  @if (loadingCriaBoletos) {
+                    <i class="fas fa-sync-alt fa-spin"></i>
+                  }
+                  {{ loadingCriaBoletos ? 'Gerando...' : 'Gerar adiantamentos' }}
+                </button>
+              </span>
               @if (podeVerPendentesBaixa) {
                 <button class="dropdown-item" type="button" [disabled]="equalizando"
                   (click)="menuAberto = null; equalizarTitulos()">
@@ -86,7 +96,7 @@
 
           <!-- Produtos -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
-            <button type="button" class="btn btn-info dropdown-toggle"
+            <button type="button" class="btn btn-light dropdown-toggle"
               [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
@@ -101,7 +111,7 @@
           </div>
 
           <!-- Minutar Contrato -->
-          <button (click)="abrirModalPreview()" type="button" class="btn btn-warning btn-sm mr-2"
+          <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2"
             [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes">
             <i class="fa-solid fa-file-lines"></i> Minutar Contrato
           </button>
@@ -116,9 +126,14 @@
               <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalVincularDevolucao()">
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
-              <button class="dropdown-item text-danger" type="button" (click)="menuAberto = null; encerrarContrato()">
-                <i class="fa-solid fa-ban"></i> Cancelar Contrato
-              </button>
+              <span class="d-block" [title]="motivoBloqueioEncerrado">
+                <button class="dropdown-item cancelar-contrato" type="button"
+                  [class.text-danger]="!contratoEncerrado"
+                  [disabled]="contratoEncerrado"
+                  (click)="menuAberto = null; encerrarContrato()">
+                  <i class="fa-solid fa-ban"></i> Cancelar Contrato
+                </button>
+              </span>
             </div>
           </div>
         </div>
@@ -145,14 +160,19 @@
               [queryParams]="{ id: selected.U_orderDocEntry }">
             </app-sap-link-button>
           </dd>
-          <dt class="col-sm-3">Entry Pedido:</dt>
-          <dd class="col-sm-3">
-            <app-sap-link-button
-              [label]="selected.U_orderDocEntry"
-              [sapRouterLink]="'/venda/pedidos-venda'"
-              [queryParams]="{ id: selected.U_orderDocEntry }">
-            </app-sap-link-button>
-          </dd>
+          @if (podeVerDocEntryPedido) {
+            <dt class="col-sm-3">Nº interno do pedido (DocEntry):</dt>
+            <dd class="col-sm-3">
+              <app-sap-link-button
+                [label]="selected.U_orderDocEntry"
+                [sapRouterLink]="'/venda/pedidos-venda'"
+                [queryParams]="{ id: selected.U_orderDocEntry }">
+              </app-sap-link-button>
+            </dd>
+          } @else {
+            <dt class="col-sm-3"></dt>
+            <dd class="col-sm-3"></dd>
+          }
 
           <dt class="col-sm-3">Código do Cliente:</dt>
           <dd class="col-sm-3">

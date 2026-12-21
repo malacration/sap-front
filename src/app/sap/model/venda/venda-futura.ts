@@ -47,8 +47,11 @@ export class VendaFutura {
   U_status;
   U_valorProdutos;
 
+  /** Valor dos produtos negociados no contrato (a coluna "Valor do contrato" da listagem). */
   get U_valorProdutosCurrency() {
-    return this.U_valorProdutos
+    return this.U_valorProdutos == null || this.U_valorProdutos === ''
+      ? '-'
+      : formatCurrency(Number(this.U_valorProdutos), 'pt', 'R$');
   }
 
   SalesEmployeeName: string;
@@ -87,25 +90,31 @@ export class VendaFutura {
     return !this.entregaLoading;
   }
 
+  /**
+   * O valor entregue custa duas consultas ao Service Layer por contrato, entao so carrega sob
+   * demanda. Depois de carregado o botao some: o valor ja esta na coluna "Valor Entregue".
+   */
   getActions(): Action[] {
-    return [
+    const acoes: Action[] = [
       new Action(
         'Abrir',
         new ActionReturn('selected', this),
         'fas fa-external-link-alt'
       ),
-
-      this.isVerEntregas()
-        ? new Action(
-            'Carregar Entregas',
-            new ActionReturn('carregaEntregas', this)
-          )
-        : new Action(
-            'Carregando...',
-            new ActionReturn('none', this),
-            'fa-solid fa-spinner fa-spin'
-          ),
-    ].filter((it) => it != null);
+    ];
+    if (this.entregaLoading)
+      acoes.push(new Action(
+        'Carregando...',
+        new ActionReturn('none', this),
+        'fa-solid fa-spinner fa-spin'
+      ));
+    else if (this.entregas == null)
+      acoes.push(new Action(
+        'Ver valor entregue',
+        new ActionReturn('carregaEntregas', this),
+        'fas fa-truck'
+      ));
+    return acoes;
   }
 
   get valorEntregue() {

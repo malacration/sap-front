@@ -51,6 +51,39 @@ export class VendaFuturaSingleComponent implements OnInit {
     return this.authService.hasRole('admin') || this.authService.hasRole('vf_adiantamento');
   }
 
+  /** DocEntry do pedido e chave interna do SAP: so admin precisa dela na tela. */
+  get podeVerDocEntryPedido(): boolean {
+    return this.authService.hasRole('admin');
+  }
+
+  /** Contrato encerrado (concluido/cancelado) nao cancela de novo nem gera adiantamento. */
+  get contratoEncerrado(): boolean {
+    return this.selected?.U_status === 'concluido' || this.selected?.U_status === 'cancelado';
+  }
+
+  get motivoBloqueioEncerrado(): string {
+    if (this.selected?.U_status === 'cancelado') return 'Contrato cancelado: não há o que cancelar nem cobrar.';
+    if (this.selected?.U_status === 'concluido') return 'Contrato concluído: entregas e financeiro já fechados.';
+    return '';
+  }
+
+  /**
+   * Saldo que voltou por devolucao num contrato que ainda consta entregue/concluido. O status e
+   * gravado no contrato e revisto pelo back (devolucao pelo portal e ConcluiContratosSchedule);
+   * enquanto ele nao volta para aberto, o cabecalho explica a diferenca em vez de esconder.
+   */
+  get saldoDevolvido(): number {
+    if (this.loadingEntregas) return 0;
+    if (this.selected?.U_status !== 'concluido' && this.selected?.U_status !== 'entregue') return 0;
+    const saldo = (this.selected?.AR_CF_LINHACollection ?? [])
+      .reduce((acc, it) => acc + Math.max(0, Number(it.qtdDisponivel) || 0), 0);
+    return saldo > 0.0001 ? saldo : 0;
+  }
+
+  get saldoDevolvidoLabel(): string {
+    return this.saldoDevolvido.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  }
+
   /** Só quem tem a role pix_admin pode dispensar o juros de mora. */
   autorizadoPixSemJuros = false;
 
@@ -124,6 +157,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       this.entregas = response.flatMap(entrega =>
         entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
       );
+      DocumentLines.anotarDevolucoes(this.entregas);
 
       this.entregas.forEach(item => {
         const candidatos = this.selected?.AR_CF_LINHACollection?.filter(
@@ -309,6 +343,7 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   loadingCriaBoletos = false;
   confirmEmitirBoletos(): void {
+    if (this.contratoEncerrado) return;
     this.loadingCriaBoletos = true;
     this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
       next: previa => {
@@ -600,6 +635,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   encerrarContrato(): void {
+    if (this.contratoEncerrado) return;
     this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível e encerrará todos os documentos vinculados.').then(it => {
       if (it.isConfirmed) {
         this.alertService.loading(this.vendaFuturaService.encerrarContrato(this.selected.DocEntry)).then(() => {
@@ -623,14 +659,14 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   documentDefinition = [
     new Column('ID', 'documentRouterLink'),
-    new Column('Tipo de Nota', 'labelDocumentType'),
+    new Column('Tipo de Nota', 'tipoDocumentoHtml'),
     new Column('Status', 'documentStatus'),
     new Column('Número da Nota', 'SequenceSerial'),
     new Column('Data de Emissão', 'formattedDocDate'),
     new Column('Código do Item', 'ItemCode'),
     new Column('Descrição do Item', 'ItemDescription'),
-    new Column('Preço', 'U_preco_negociado'),
-    new Column('Entregue', 'formattedQuantityInvoice'),
+    new Column('Preço', 'precoCurrency'),
+    new Column('Entregue', 'quantidadeHtml'),
     new Column('Total', 'totalLinhaCurrency'),
   ];
 

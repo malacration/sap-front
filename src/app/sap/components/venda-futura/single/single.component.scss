@@ -22,7 +22,8 @@
 }
 
 // Separador entre os itens do menu
-.acoes-dropdown .dropdown-item + .dropdown-item {
+// (item embrulhado em <span title> para o tooltip do desabilitado conta como item)
+.acoes-dropdown .dropdown-menu > * + * {
     border-top: 1px solid #e2e6ea;
 }
 

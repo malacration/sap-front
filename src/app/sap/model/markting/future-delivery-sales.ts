@@ -38,8 +38,23 @@ const ROTA_POR_TIPO_DOCUMENTO: { [docObjectCode: string]: string } = {
   oCreditNotes: '/financeiro/devolucoes',
 };
 
+const escapeHtml = (valor: unknown): string =>
+  String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const formatarQuantidade = (valor: number): string =>
+  valor.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
 export class DocumentLines {
   DocEntry: number;
+  SequenceSerial: number;
+  LineNum: number;
+  BaseType: number;
+  BaseEntry: number;
+  BaseLine: number;
+  /** Devolucao: numero da nota de saida de origem (preenchido por anotarDevolucoes). */
+  notaOrigemDevolucao: number | string = null;
+  /** Nota de saida: quanto desta linha ja voltou em devolucoes (preenchido por anotarDevolucoes). */
+  quantidadeDevolvida = 0;
   DocNum: number;
   ItemCode: number;
   DocObjectCode: string
@@ -98,6 +113,64 @@ export class DocumentLines {
 
   get formattedQuantityInvoice() {
     return this.isVenda() ? this.Quantity : this.Quantity * -1;
+  }
+
+  isDevolucao(): boolean {
+    return this.DocObjectCode == 'oCreditNotes';
+  }
+
+  /** Quantidade com sinal (devolucao negativa) e em numero: o Service Layer manda "10.0". */
+  get quantidadeComSinal(): number {
+    const quantidade = Number(String(this.Quantity ?? 0).replace(',', '.')) || 0;
+    return this.isDevolucao() ? -quantidade : quantidade;
+  }
+
+  /** Coluna "Entregue" das abas Pedidos/Entregas: "10" em vez de "10.0", e o saldo da nota ja devolvida. */
+  get quantidadeHtml(): string {
+    const quantidade = this.quantidadeComSinal;
+    let html = escapeHtml(formatarQuantidade(quantidade));
+    if (this.isVenda() && this.quantidadeDevolvida > 0) {
+      const saldo = quantidade - this.quantidadeDevolvida;
+      html += `<small class="d-block text-muted text-nowrap">Devolvido: ${escapeHtml(formatarQuantidade(this.quantidadeDevolvida))}` +
+        ` / Saldo: ${escapeHtml(formatarQuantidade(saldo))}</small>`;
+    }
+    return html;
+  }
+
+  /** Tipo de nota com destaque para a devolucao e a nota de saida de origem. */
+  get tipoDocumentoHtml(): string {
+    const label = escapeHtml(this.labelDocumentType ?? this.DocObjectCode ?? '');
+    if (!this.isDevolucao())
+      return label;
+    const origem = this.notaOrigemDevolucao != null
+      ? `<small class="d-block text-muted text-nowrap">Devolução da NF ${escapeHtml(this.notaOrigemDevolucao)}</small>`
+      : '';
+    return `<span class="badge badge-warning">Devolução</span>${origem}`;
+  }
+
+  get precoCurrency(): string {
+    return this.U_preco_negociado == null ? '-' : formatCurrency(this.U_preco_negociado, 'pt', 'R$');
+  }
+
+  /**
+   * Liga cada linha de devolucao a nota de saida de origem (BaseType 13 = nota fiscal de saida) e
+   * soma, em cada linha de nota de saida, o que ja voltou. Devolucao sem base (avulsa, vinculada
+   * depois) fica sem origem: so o badge.
+   */
+  static anotarDevolucoes(linhas: DocumentLines[]): void {
+    linhas.filter(l => l.isVenda()).forEach(l => l.quantidadeDevolvida = 0);
+    linhas.filter(l => l.isDevolucao()).forEach(devolucao => {
+      if (devolucao.BaseType != 13 || devolucao.BaseEntry == null)
+        return;
+      const linhasDaNota = linhas.filter(l => l.isVenda() && l.DocEntry == devolucao.BaseEntry);
+      const nota = linhasDaNota[0];
+      if (!nota)
+        return;
+      devolucao.notaOrigemDevolucao = nota.SequenceSerial ?? nota.DocNum;
+      const linha = linhasDaNota.find(l => l.LineNum == devolucao.BaseLine) ?? (linhasDaNota.length == 1 ? nota : null);
+      if (linha)
+        linha.quantidadeDevolvida += Math.abs(devolucao.quantidadeComSinal);
+    });
   }
 
   /** Definido pelo DevolucaoEntregaComponent conforme o papel do usuario (o backend confere de novo). */
