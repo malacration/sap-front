@@ -8,7 +8,10 @@ describe('DevolucaoEntregaComponent', () => {
   ] };
   const previa = { contrato: 658, nota: 270040, notaNum: '88001', cliente: 'C1', clienteNome: 'Cliente', filial: '2',
     selecao: { valorMercadoria: 1250, valorFrete: 0, valorDevolucao: 1250, estimado: true },
-    apropriacao: { valorLiberado: 1250 }, bloqueios: [], avisos: [], assinatura: 'hash' };
+    apropriacao: { situacao: 'APROPRIADA', documento: { docEntry: 275000, docNum: '9001', data: '2026-11-10', valor: 5200 },
+      adiantamentos: [{ docEntry: 10807, docNum: '501', valorSacado: 5200 }], extras: [],
+      valorLiberado: 1250, valorReapropriado: 3950, valorDisponivelOutrasNotas: 1250, dataLancamentoCancelamento: '2026-12-18' },
+    bloqueios: [], avisos: [], assinatura: 'hash' };
   const storageKey = 'devolucao-entrega:658:270040';
   let enviado: any;
   function criar(overrides: any = {}) {
@@ -78,5 +81,58 @@ describe('DevolucaoEntregaComponent', () => {
     expect(c.previa).toBeNull();
     expect(c.lotesSelecionados[0]).toBeUndefined();
     expect(c.quantidades[0]).toBe(0);
+  });
+  it('tells the user the appropriation is cancelled today before confirming', async () => {
+    let pergunta = '';
+    const c = criar();
+    (c as any).alertService = { confirm: (texto: string) => { pergunta = texto; return Promise.resolve({ isConfirmed: false }); }, error: () => Promise.resolve() };
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+    expect(pergunta).toContain('apropriação nº 9001 será cancelada com data de 18/12/2026');
+  });
+
+  it('restarts with a new confirmation when the operation reports a divergent preview', async () => {
+    let loads = 0;
+    const c = criar({ itens: () => { loads++; return of(itens); }, devolverV2: () => of({
+      id: 'op', situacao: 'ERRO', codigo: 'PREVIA_DIVERGENTE', mensagem: 'A prévia mudou.', documentos: [],
+    }) });
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+    expect(loads).toBe(2);
+    expect(c.pendente).toBeNull();
+    expect(localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it('keeps the warnings and the documents of a completed return', async () => {
+    const c = criar({ devolverV2: () => of({ id: 'op', situacao: 'CONCLUIDO', avisos: ['Saldo aguarda baixa manual'], documentos: [
+      { tipo: 'DEVOLUCAO', docEntry: 351225, docNum: 4410 }, { tipo: 'APROPRIACAO_CANCELADA', docEntry: 275000, docNum: 9001 },
+    ] }) });
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+    expect(c.resultado?.avisos).toEqual(['Saldo aguarda baixa manual']);
+    expect(c.resultado!.documentos.map(d => c.rotuloDocumento(d.tipo))).toEqual(['Devolução (nota de crédito)', 'Apropriação cancelada']);
+    expect(c.data('2026-12-18')).toBe('18/12/2026');
+  });
+
+  it('shows one friendly load error with a retry, never the endpoint text', () => {
+    let chamadas = 0;
+    const c = criar({ itens: () => ++chamadas === 1
+      ? throwError(() => ({ status: 404, error: { message: 'No endpoint GET /back/contrato-venda-futura/658/entregas/270040/devolucao/itens.' } }))
+      : of(itens) });
+    c.contrato = 658; c.nota = 270040;
+    c.carregar();
+    expect(c.erroPrevia).toBe('Não foi possível carregar os itens da nota.');
+    expect(c.erroItens).toBeTrue();
+    c.carregar();
+    expect(chamadas).toBe(2);
+    expect(c.erroPrevia).toBeNull();
+    expect(c.erroItens).toBeFalse();
+    expect(c.itens).toEqual(itens as any);
+  });
+
+  it('keeps business messages and hides technical ones', () => {
+    const m = (message: any) => DevolucaoEntregaComponent.mensagemErro({ error: { message } }, 'padrao');
+    expect(m('A nota já foi devolvida pelo portal.')).toBe('A nota já foi devolvida pelo portal.');
+    expect(m('java.lang.IllegalStateException: x')).toBe('padrao');
+    expect(m('No endpoint GET /back/x')).toBe('padrao');
+    expect(m(undefined)).toBe('padrao');
+    expect(DevolucaoEntregaComponent.mensagemErro({ status: 0 }, 'padrao')).toBe('padrao');
   });
 });

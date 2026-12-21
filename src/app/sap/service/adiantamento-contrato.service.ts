@@ -21,6 +21,10 @@ export interface OperacaoContrato {
   usuario: string;
   mensagem: string | null;
   documentos: DocumentoGerado[];
+  /** Avisos de uma operação concluída (ex.: saldo que ficou para baixa manual). */
+  avisos?: string[];
+  /** Código estável de uma operação com erro (ex.: PREVIA_DIVERGENTE). */
+  codigo?: string | null;
 }
 
 export interface AdiantamentoDoContrato {

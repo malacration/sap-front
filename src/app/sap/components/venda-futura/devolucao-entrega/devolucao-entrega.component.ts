@@ -21,7 +21,7 @@ export class DevolucaoEntregaComponent implements OnInit {
   quantidades: Record<number, number> = {};
   lotesSelecionados: Record<number, BatchStock[]> = {};
   lotesDisponiveis: Record<number, BatchStock[]> = {};
-  carregando = false; executando = false; erroPrevia: string | null = null;
+  carregando = false; executando = false; erroPrevia: string | null = null; erroItens = false;
   resultado: OperacaoContrato | null = null;
   pendente: PedidoDevolucaoV2 | null = null;
   private chave = '';
@@ -52,7 +52,7 @@ export class DevolucaoEntregaComponent implements OnInit {
   }
 
   carregar(): void {
-    this.carregando = true; this.erroPrevia = null;
+    this.carregando = true; this.erroPrevia = null; this.erroItens = false;
     this.service.itens(this.contrato, this.nota).subscribe({
       next: itens => {
         this.itens = itens;
@@ -61,7 +61,7 @@ export class DevolucaoEntregaComponent implements OnInit {
         }))]));
         this.carregando = false; this.ref.markForCheck();
       },
-      error: err => { this.erroPrevia = err?.error?.message ?? 'Não foi possível carregar os itens da nota.'; this.carregando = false; this.ref.markForCheck(); },
+      error: err => { this.erroPrevia = DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível carregar os itens da nota.'); this.erroItens = true; this.carregando = false; this.ref.markForCheck(); },
     });
   }
 
@@ -101,7 +101,7 @@ export class DevolucaoEntregaComponent implements OnInit {
     this.executando = true;
     this.service.previaSelecao(this.contrato, this.nota, pedido).subscribe({
       next: previa => { if (revisao === this.revisao) this.previa = previa; this.executando = false; this.ref.markForCheck(); },
-      error: err => { this.executando = false; this.alertService.error(err?.error?.message ?? 'Não foi possível calcular a prévia.'); this.ref.markForCheck(); },
+      error: err => { this.executando = false; this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
     });
   }
   confirmar(): void {
@@ -111,7 +111,11 @@ export class DevolucaoEntregaComponent implements OnInit {
       assinatura: this.previa.assinatura, valorDevolucao: this.previa.selecao.valorDevolucao,
       valorLiberado: this.previa.apropriacao.valorLiberado,
     } };
-    this.alertService.confirm(`Emitir a devolução fiscal estimada em ${this.moeda(pedido.previaEsperada!.valorDevolucao)}?`)
+    const ap = this.previa.apropriacao;
+    const desfazer = ap?.situacao === 'APROPRIADA' && ap.documento
+      ? ` A apropriação nº ${ap.documento.docNum ?? ap.documento.docEntry} será cancelada com data de ${this.data(ap.dataLancamentoCancelamento)}.`
+      : '';
+    this.alertService.confirm(`Emitir a devolução fiscal estimada em ${this.moeda(pedido.previaEsperada!.valorDevolucao)}?${desfazer}`)
       .then(result => {
         if (!result.isConfirmed || revisao !== this.revisao || !this.podeConfirmar) return;
         try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify(pedido)); }
@@ -127,11 +131,8 @@ export class DevolucaoEntregaComponent implements OnInit {
       next: op => this.acompanhar(op),
       error: err => {
         this.executando = false;
-        if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') {
-          localStorage.removeItem(this.chaveArmazenamento()); this.pendente = null; this.previa = null;
-          this.chave = DevolucaoEntregaComponent.novaChave(); this.carregar();
-        }
-        this.alertService.error(err?.error?.message ?? 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.');
+        if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
+        this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
         this.ref.markForCheck();
       },
     });
@@ -142,6 +143,10 @@ export class DevolucaoEntregaComponent implements OnInit {
       if (final.situacao === 'CONCLUIDO') {
         localStorage.removeItem(this.chaveArmazenamento()); this.pendente = null;
         this.resultado = final; this.concluida.emit(final);
+      } else if (final.codigo === 'PREVIA_DIVERGENTE') {
+        // a operação conferiu a prévia dentro da trava e não gravou nada: recomeça com nova confirmação
+        this.descartarPendente();
+        this.alertService.error(final.mensagem ?? 'A prévia mudou desde a confirmação; confira de novo.');
       } else this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
       this.ref.markForCheck();
     };
@@ -150,9 +155,36 @@ export class DevolucaoEntregaComponent implements OnInit {
       this.executando = false; this.alertService.error('A operação ainda não foi confirmada. Repita com a mesma confirmação.'); this.ref.markForCheck();
     } });
   }
+  private descartarPendente(): void {
+    try { localStorage.removeItem(this.chaveArmazenamento()); } catch { /* sem armazenamento: nada a limpar */ }
+    this.pendente = null; this.previa = null;
+    this.chave = DevolucaoEntregaComponent.novaChave(); this.carregar();
+  }
   fechar(): void { this.modal.closeModal(); }
+  data(valor: string | null | undefined): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor ?? '');
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (valor ?? '');
+  }
+  rotuloExtra(tipo: string): string {
+    return tipo === 'SOBRA' ? 'Ganho de sobra' : tipo === 'SPREAD' ? 'Perda de spread' : 'Lançamento';
+  }
+  rotuloDocumento(tipo: string): string {
+    return ({
+      DEVOLUCAO: 'Devolução (nota de crédito)', VFDV: 'Estorno da reclassificação (lançamento)',
+      APROPRIACAO_CANCELADA: 'Apropriação cancelada', APROPRIACAO: 'Nova apropriação do saldo',
+    } as Record<string, string>)[tipo] ?? tipo;
+  }
   moeda(valor: number): string { return (valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   private chaveArmazenamento(): string { return `devolucao-entrega:${this.contrato}:${this.nota}`; }
+  /**
+   * Mensagem de negocio do back (ex.: "A nota ja foi devolvida") passa; texto tecnico (endpoint, stack,
+   * classe Java, SQL) ou sem resposta vira a mensagem amigavel [padrao].
+   */
+  static mensagemErro(err: any, padrao: string): string {
+    const msg = err?.error?.message;
+    if (typeof msg !== 'string' || !msg.trim() || msg.length > 300) return padrao;
+    return /no endpoint|\/back\/|exception|\bat [a-z]+\.|java\.|org\.|sql|http\/|status code/i.test(msg) ? padrao : msg.trim();
+  }
   static novaChave(): string {
     const c: any = (globalThis as any).crypto;
     if (c?.randomUUID) return c.randomUUID();
