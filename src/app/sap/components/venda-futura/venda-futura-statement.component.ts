@@ -44,7 +44,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     new Column('Nome', 'U_cardName').withWrap(),
     new Column('Vendedor', 'SalesEmployeeName'),
     new Column('Filial', 'filialFormatada'),
-    new Column('Valor dos produtos', 'U_valorProdutosCurrency'),
+    new Column('Valor do contrato', 'U_valorProdutosCurrency'),
     // new Column('Frete', 'frete'),
     // new Column('Valor Total', 'totalCurrency'),
     new Column('Valor Entregue', 'valorEntregue'),

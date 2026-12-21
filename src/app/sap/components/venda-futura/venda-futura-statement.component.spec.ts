@@ -39,6 +39,13 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     expect(c.buscaPorId).toBe(false);
   });
 
+  it('identifica a coluna financeira como valor do contrato', () => {
+    const c = new VendaFuturaStatementComponent(null as any, { getUser: () => '' } as any,
+      null as any, null as any, null as any, null as any);
+    expect(c.definition.some(col => col.label === 'Valor do contrato')).toBe(true);
+    expect(c.definition.some(col => col.label === 'Valor dos produtos')).toBe(false);
+  });
+
   it('busca que falhou nao vira "nenhum contrato"', () => {
     const c = novo();
     c.carregado = true;
