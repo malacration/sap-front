@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { throwError } from 'rxjs';
 import { ErrorInterceptor } from './error.interceptor';
 
 describe('ErrorInterceptor.getMsgError', () => {
@@ -21,5 +22,19 @@ describe('ErrorInterceptor.getMsgError', () => {
 
   it('JSON sem mensagem mostra o texto', async () => {
     expect(await interceptor.getMsgError(erroBlob('{"erro":"x"}'))).toBe('{"erro":"x"}');
+  });
+});
+
+
+describe('ErrorInterceptor 403', () => {
+  it('shows backend JSON messages and falls back for empty responses', () => {
+    const alert = jasmine.createSpyObj('alert', ['error']);
+    const interceptor = new ErrorInterceptor(alert, {} as any);
+    for (const [body, expected] of [[{ mensagem: 'Filial não autorizada' }, 'Filial não autorizada'],
+      [{ message: 'Sem acesso' }, 'Sem acesso'], [{}, 'Acesso negado']]) {
+      const handler = { handle: () => throwError(() => new HttpErrorResponse({ status: 403, error: body })) };
+      interceptor.intercept({ context: { get: () => false } } as any, handler as any).subscribe({ error: () => {} });
+      expect(alert.error).toHaveBeenCalledWith(expected);
+    }
   });
 });
