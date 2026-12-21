@@ -81,6 +81,8 @@ export class ErrorInterceptor implements HttpInterceptor {
       return firstValueFrom(of(error.error.mensagem))
     if(error.error.mensagem)
       return firstValueFrom(of(error.error.mensagem))
+    if(typeof error.error.message === 'string' && error.error.message.trim())
+      return firstValueFrom(of(error.error.message))
     if(error.message)
       return firstValueFrom(of(error.message))
 

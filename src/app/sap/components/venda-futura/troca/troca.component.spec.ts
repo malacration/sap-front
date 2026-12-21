@@ -126,6 +126,14 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.podeConfirmar).toBeFalse();
   });
 
+  it('shows the bank boleto refusal returned by the preview', () => {
+    troca.previa.and.returnValue(throwError(() => ({ status: 409, error: { message: 'Cancele o boleto no banco.' } })));
+    retirar();
+    component.carregarPrevia().subscribe();
+    expect(component.erroPrevia).toBe('Cancele o boleto no banco.');
+    expect(component.podeConfirmar).toBeFalse();
+  });
+
   it('desconto alterado no produto novo desatualiza a previa e desliga o confirmar', () => {
     const condicoes = { getByTabelaParaContrato: () => of([{ GroupNum: '15', PymntGroup: '30 dias', ListNum: '3', U_desconto: 0, U_juros: 0 }]) };
     component = new TrocaComponent({ info: () => Promise.resolve() } as any, {} as any, condicoes as any, troca);

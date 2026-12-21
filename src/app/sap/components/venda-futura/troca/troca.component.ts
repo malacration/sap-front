@@ -223,7 +223,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
         if(versao != this.versaoPedido)
           return of(null)
         this.previa = null
-        this.erroPrevia = e?.error?.mensagem || 'Não foi possível calcular a troca. Revise os itens e tente novamente.'
+        this.erroPrevia = e?.error?.mensagem || e?.error?.message || 'Não foi possível calcular a troca. Revise os itens e tente novamente.'
         this.previaDesatualizada = false
         this.carregandoPrevia = false
         return of(null)

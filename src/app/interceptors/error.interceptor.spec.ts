@@ -10,6 +10,12 @@ describe('ErrorInterceptor.getMsgError', () => {
     return new HttpErrorResponse({ status: 400, error: new Blob([texto], { type: tipo }) });
   }
 
+  it('shows the exchange refusal from the backend JSON body', async () => {
+    for (const error of [{ mensagem: 'Cancele o boleto no banco.' }, { message: 'Cancele o boleto no banco.' }]) {
+      expect(await interceptor.getMsgError(new HttpErrorResponse({ status: 409, error }))).toBe('Cancele o boleto no banco.');
+    }
+  });
+
   // Download (responseType blob) recebe o erro JSON do backend como Blob.
   it('erro JSON vindo como blob mostra so a mensagem', async () => {
     const msg = await interceptor.getMsgError(erroBlob('{"mensagem":"O lote aceita no maximo 200 notas"}'));
