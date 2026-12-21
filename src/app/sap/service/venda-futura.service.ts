@@ -21,6 +21,7 @@ export interface PreviaAdiantamentos {
   total: number;
   saldo: number;
   avisos?: string[];
+  bloqueio?: string | null;
   adiantamentos: Array<{
     docEntry: number; docNum: number; vencimento: string; valor: number;
     classe: string; valorConsiderado: number;

@@ -370,6 +370,11 @@ export class VendaFuturaSingleComponent implements OnInit {
           `Nº ${a.docNum} · DocEntry ${a.docEntry}: ${a.classe}, ${moeda(a.valor)}; considerado ${moeda(a.valorConsiderado)}`
         ).join('\n') || 'Nenhum adiantamento vinculado.';
         const avisos = previa.avisos?.length ? `\nAtenção:\n${previa.avisos.join('\n')}` : '';
+        if (previa.bloqueio) {
+          this.loadingCriaBoletos = false;
+          this.alertService.error(`${previa.bloqueio}${avisos}`);
+          return;
+        }
         if (Number(previa.saldo) <= 0.01) {
           this.loadingCriaBoletos = false;
           this.alertService.info(`Não há saldo a gerar.\n${detalhes}${avisos}`);

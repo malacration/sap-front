@@ -123,6 +123,19 @@ describe('VendaFuturaSingleComponent - avisos da prévia', () => {
   }
 });
 
+describe('VendaFuturaSingleComponent - bloqueio da prévia', () => {
+  it('shows a server refusal without asking for issuance confirmation', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 };
+    c.alertService = { error: jasmine.createSpy('error'), confirm: jasmine.createSpy('confirm') };
+    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [], bloqueio: 'Peça ao administrador para equalizar.' }) };
+    c.confirmEmitirBoletos();
+    expect(c.alertService.error).toHaveBeenCalledWith('Peça ao administrador para equalizar.');
+    expect(c.alertService.confirm).not.toHaveBeenCalled();
+    expect(c.loadingCriaBoletos).toBeFalse();
+  });
+});
+
 describe('VendaFuturaSingleComponent - aviso da emissao', () => {
   function montar(resultado: any) {
     const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
