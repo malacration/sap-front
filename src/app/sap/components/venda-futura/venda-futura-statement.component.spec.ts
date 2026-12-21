@@ -38,4 +38,12 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     (c as any).idContrato = null;
     expect(c.buscaPorId).toBe(false);
   });
+
+  it('busca que falhou nao vira "nenhum contrato"', () => {
+    const c = novo();
+    c.carregado = true;
+    c.pageContent.content = [];
+    c.erroBusca = true;
+    expect(c.semResultado).toBe(false);
+  });
 });

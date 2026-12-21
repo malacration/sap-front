@@ -445,13 +445,13 @@
     </div>
   </section>
 
-  <app-devolucao-entrega #devolucaoEntrega (concluida)="ngOnInit()"></app-devolucao-entrega>
+  <app-devolucao-entrega #devolucaoEntrega (concluida)="recarregar()"></app-devolucao-entrega>
 
   <app-modal #retirada [title]="'Retirada de Produtos'">
     <app-venda-futura-retirada
       [vendaFutura]="selected"
       (retirados)="closeModal($event)"
-      (eventoRetirou)="ngOnInit()">
+      (eventoRetirou)="recarregar()">
     </app-venda-futura-retirada>
   </app-modal>
 
@@ -459,7 +459,7 @@
     <app-venda-futura-troca
       [vendaFutura]="selected"
       (closeModal)="closeModal($event)"
-      (eventoTrocou)="ngOnInit()">
+      (eventoTrocou)="recarregar()">
     </app-venda-futura-troca>
   </app-modal>
 

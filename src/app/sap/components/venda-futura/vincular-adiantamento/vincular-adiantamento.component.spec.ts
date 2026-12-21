@@ -1,4 +1,4 @@
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { VincularAdiantamentoComponent } from './vincular-adiantamento.component';
 import { CandidatoVinculo, OperacaoContrato, PreviaVinculo } from '../../../service/adiantamento-contrato.service';
 
@@ -115,5 +115,18 @@ describe('VincularAdiantamentoComponent', () => {
     component.confirmar();
     await Promise.resolve(); await Promise.resolve();
     expect(service.vincular).not.toHaveBeenCalled();
+  });
+
+  it('uma previa que falhou invalida a anterior e oferece tentar de novo', () => {
+    service.previaVinculo.and.returnValue(throwError(() => ({ status: 500 })));
+    component.escolher(component.previa!.candidatos[0]);
+    component.carregar();
+    expect(component.previa).toBeNull();
+    expect(component.erroPrevia).toBeTrue();
+    expect(component.podeConfirmar).toBeFalse();
+    service.previaVinculo.and.callFake((_: number, substituir: number[]) => of(previa({ substituir })));
+    component.carregar();
+    expect(component.erroPrevia).toBeFalse();
+    expect(component.previa).not.toBeNull();
   });
 });

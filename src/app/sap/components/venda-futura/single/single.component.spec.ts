@@ -252,4 +252,22 @@ describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', (
     expect(novo('concluido', 10, 10).saldoDevolvido).toBe(0);
     expect(novo('concluido', 10, 7, true).saldoDevolvido).toBe(0);
   });
+
+describe('VendaFuturaSingleComponent - recarregar depois de uma operacao', () => {
+  it('rele o contrato e as linhas antes de recarregar as abas', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 5, U_status: 'concluido', AR_CF_LINHACollection: [] };
+    const linhas = [{ ItemCode: 'A', qtdDisponivel: 3 }];
+    c.vendaFuturaService = { get: jasmine.createSpy('get').and.returnValue(of({ DocEntry: 5, U_status: 'aberto' })),
+      getAllItens: jasmine.createSpy('itens').and.returnValue(of(linhas)) };
+    const original = c.selected;
+    c.ngOnInit = jasmine.createSpy('ngOnInit');
+    c.recarregar();
+    expect(c.vendaFuturaService.get).toHaveBeenCalledWith('5');
+    expect(c.selected).toBe(original);
+    expect(c.selected.U_status).toBe('aberto');
+    expect(c.selected.AR_CF_LINHACollection).toEqual(linhas as any);
+    expect(c.ngOnInit).toHaveBeenCalled();
+  });
+});
 });

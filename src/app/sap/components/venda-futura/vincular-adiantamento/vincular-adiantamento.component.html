@@ -6,6 +6,12 @@
     </div>
   }
 
+  @if (erroPrevia && !carregando) {
+    <div class="alert alert-danger d-flex align-items-center justify-content-between erro-carregar-previa">
+      <span>Não foi possível carregar a prévia do vínculo.</span>
+      <button type="button" class="btn btn-sm btn-light ml-2 tentar-previa" (click)="carregar()">Tentar novamente</button>
+    </div>
+  }
   @if (previa) {
     <h6 class="font-weight-bold">Resumo do contrato</h6>
     <div class="row mb-2">

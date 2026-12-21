@@ -1,3 +1,4 @@
+import { forkJoin } from 'rxjs';
 import { Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
@@ -138,6 +139,23 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   pagamentoPixData: PixPagamentoStatus | null = null;
   pagamentoPixLoading = false;
+
+  /**
+   * Depois de devolucao, troca, retirada, vinculo ou baixa: o back pode ter mudado o status (ex.: reabrir um
+   * contrato concluido) e as linhas do contrato. Rele o contrato e as linhas antes de recarregar as abas; sem
+   * isso a tela seguia com o status antigo e os botoes desabilitados errado.
+   */
+  recarregar(): void {
+    const id = this.selected?.DocEntry;
+    if (id == null || !this.vendaFuturaService?.get) { this.ngOnInit(); return; }
+    forkJoin({ contrato: this.vendaFuturaService.get(String(id)), itens: this.vendaFuturaService.getAllItens(id) }).subscribe({
+      next: ({ contrato, itens }) => {
+        Object.assign(this.selected, contrato, { AR_CF_LINHACollection: itens });
+        this.ngOnInit();
+      },
+      error: () => this.ngOnInit(),
+    });
+  }
 
   ngOnInit(): void {
     this.loadingBoletos = true;
@@ -370,7 +388,7 @@ export class VendaFuturaSingleComponent implements OnInit {
             },
             complete: () => {
               this.loadingCriaBoletos = false;
-              this.ngOnInit();
+              this.recarregar();
             }
           });
         } else this.loadingCriaBoletos = false;
@@ -503,7 +521,7 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   adiantamentoVinculado(): void {
     this.vincularAdiantamentoModal.closeModal();
-    this.carregarBoletos();
+    this.recarregar();
   }
 
   // ── Navegação e modais ───────────────────────────────────────────────────
@@ -544,7 +562,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       this.alertService.loading(this.vendaFuturaService.baixarComSpread(docEntry, spread))
         .then(() => {
           this.alertService.info('Nota baixada com sucesso.');
-          this.ngOnInit();
+          this.recarregar();
         })
         .catch(err => this.alertService.error(err?.error?.mensagem ?? 'Não foi possível baixar a nota.'));
     });
@@ -621,7 +639,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.vinculandoDevolucao = false;
         this.vincularDevolucaoModal.closeModal();
         this.alertService.info('Devolução vinculada e conciliada com sucesso.');
-        this.ngOnInit();
+        this.recarregar();
       }).catch(err => {
         this.vinculandoDevolucao = false;
         this.alertService.error(err?.error?.mensagem ?? 'Não foi possível vincular a devolução.');

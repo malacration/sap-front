@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, timer } from 'rxjs';
-import { filter, switchMap, take, timeout } from 'rxjs/operators';
+import { exhaustMap, filter, take, timeout } from 'rxjs/operators';
 import { ConfigService } from '../../core/services/config.service';
 import { OperacaoContrato } from './adiantamento-contrato.service';
 import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
@@ -107,7 +107,8 @@ export class DevolucaoEntregaService {
   /** Consulta a operação até ela terminar (CONCLUIDO ou ERRO); desiste depois de `limiteMs`. */
   aguardar(contrato: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
     return timer(0, intervaloMs).pipe(
-      switchMap(() => this.operacao(contrato, inicial.id)),
+      // exhaustMap: uma consulta lenta termina antes da proxima (switchMap a cancelava a cada intervalo)
+      exhaustMap(() => this.operacao(contrato, inicial.id)),
       filter(op => op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO'),
       take(1),
       timeout(limiteMs),

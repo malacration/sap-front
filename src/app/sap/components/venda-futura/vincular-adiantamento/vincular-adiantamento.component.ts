@@ -22,6 +22,8 @@ export class VincularAdiantamentoComponent {
 
   previa: PreviaVinculo | null = null;
   carregando = false;
+  /** A ultima previa falhou: a anterior nao vale mais (o saldo e os candidatos podem ter mudado). */
+  erroPrevia = false;
   executando = false;
   substituir = new Set<number>();
   novo: number | null = null;
@@ -34,6 +36,7 @@ export class VincularAdiantamentoComponent {
   carregar(): void {
     this.previaEmCurso?.unsubscribe();
     this.carregando = true;
+    this.erroPrevia = false;
     this.resultado = null;
     this.previaEmCurso = this.service.previaVinculo(this.contrato, [...this.substituir]).subscribe({
       next: previa => {
@@ -42,7 +45,7 @@ export class VincularAdiantamentoComponent {
         if (this.novo != null && !previa.candidatos.some(c => c.docEntry === this.novo && c.elegivel)) this.novo = null;
         this.carregando = false;
       },
-      error: () => { this.carregando = false; },
+      error: () => { this.previa = null; this.erroPrevia = true; this.carregando = false; },
     });
   }
 

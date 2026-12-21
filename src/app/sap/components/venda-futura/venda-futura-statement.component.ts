@@ -24,6 +24,8 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   loading = false;
   /** Ja houve uma busca concluida: so entao a tabela vazia vira a mensagem de "nenhum contrato". */
   carregado = false;
+  /** A ultima busca falhou: nao mostra "nenhum contrato" de uma busca que nao terminou. */
+  erroBusca = false;
   pageContent: Page<VendaFutura> = new Page();
   selected: VendaFutura = null;
   all = false;
@@ -102,8 +104,10 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
         next: (it: Page<any>) => {
           this.pageContent = it;
           this.carregado = true;
+          this.erroBusca = false;
         },
         error: () => {
+          this.erroBusca = true;
           this.loading = false;
         },
         complete: () => {
@@ -163,7 +167,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   }
 
   get semResultado(): boolean {
-    return this.carregado && !this.loading && !(this.pageContent?.content?.length > 0);
+    return this.carregado && !this.erroBusca && !this.loading && !(this.pageContent?.content?.length > 0);
   }
 
   selectBranch($event) {
