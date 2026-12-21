@@ -457,10 +457,11 @@ export class TrocaComponent implements OnInit, OnDestroy {
     })
   }
 
-  /** Erro sem resposta do back: rede (0) ou proxy (502, 503, 504). O resultado da gravacao e desconhecido. */
+  /** Treat server errors as uncertain unless a 503 explicitly reports a pre-write refusal. */
   static resultadoDesconhecido(e: any): boolean {
     const status = e?.status
-    return !status || status === 502 || status === 503 || status === 504
+    return e?.error?.codigo === 'RESULTADO_INCERTO' || !status || status === 500 || status === 502 || status === 504 ||
+      (status === 503 && !(typeof e?.error?.mensagem === 'string' && e.error.mensagem.trim()))
   }
 
   clearForm(){
