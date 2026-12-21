@@ -24,6 +24,8 @@ export class DevolucaoEntregaComponent implements OnInit {
   carregando = false; executando = false; erroPrevia: string | null = null; erroItens = false;
   resultado: OperacaoContrato | null = null;
   pendente: PedidoDevolucaoV2 | null = null;
+  /** A última tentativa da operação pendente terminou em erro: oferece descartar. */
+  erroPendente = false;
   private chave = '';
   private revisao = 0;
 
@@ -124,14 +126,30 @@ export class DevolucaoEntregaComponent implements OnInit {
         this.enviarPendente();
       });
   }
+  /**
+   * A operação pendente terminou em erro (ex.: outra devolução levou a quantidade, período fechado): repetir
+   * falha igual para sempre. Descartar é seguro: o back recusa nova devolução enquanto houver devolução da nota
+   * sem o estorno, e o disponível já desconta o que tiver sido gravado (descartarPendente recarrega os itens).
+   */
+  descartarConfirmacao(): void {
+    if (!this.pendente || this.executando) return;
+    this.alertService.confirm('Descartar a confirmação pendente e começar de novo? Se a devolução tiver sido gravada, ' +
+      'ela aparece nas devoluções desta nota.').then(result => {
+        if (!result.isConfirmed || this.executando) return;
+        this.descartarPendente();
+        this.ref.markForCheck();
+      });
+  }
   enviarPendente(): void {
     if (!this.pendente || this.executando) return;
+    this.erroPendente = false;
     this.executando = true;
     this.service.devolverV2(this.contrato, this.nota, this.pendente).subscribe({
       next: op => this.acompanhar(op),
       error: err => {
         this.executando = false;
         if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
+        else this.erroPendente = true;
         this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
         this.ref.markForCheck();
       },
@@ -147,7 +165,10 @@ export class DevolucaoEntregaComponent implements OnInit {
         // a operação conferiu a prévia dentro da trava e não gravou nada: recomeça com nova confirmação
         this.descartarPendente();
         this.alertService.error(final.mensagem ?? 'A prévia mudou desde a confirmação; confira de novo.');
-      } else this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
+      } else {
+        this.erroPendente = true;
+        this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
+      }
       this.ref.markForCheck();
     };
     if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return terminar(op);
@@ -157,7 +178,7 @@ export class DevolucaoEntregaComponent implements OnInit {
   }
   private descartarPendente(): void {
     try { localStorage.removeItem(this.chaveArmazenamento()); } catch { /* sem armazenamento: nada a limpar */ }
-    this.pendente = null; this.previa = null;
+    this.pendente = null; this.previa = null; this.erroPendente = false;
     this.chave = DevolucaoEntregaComponent.novaChave(); this.carregar();
   }
   fechar(): void { this.modal.closeModal(); }

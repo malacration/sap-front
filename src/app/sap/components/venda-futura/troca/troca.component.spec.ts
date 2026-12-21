@@ -513,4 +513,12 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     await Promise.resolve();
     expect(troca.trocar.calls.mostRecent().args[0].previaEsperada.assinatura).toEqual('mostrada');
   });
+
+  it('treats no answer from the server as an unknown troca result', () => {
+    expect(TrocaComponent.resultadoDesconhecido({ status: 0 })).toBeTrue();
+    expect(TrocaComponent.resultadoDesconhecido({ status: 504 })).toBeTrue();
+    expect(TrocaComponent.resultadoDesconhecido(undefined)).toBeTrue();
+    expect(TrocaComponent.resultadoDesconhecido({ status: 409 })).toBeFalse();
+    expect(TrocaComponent.resultadoDesconhecido({ status: 500 })).toBeFalse();
+  });
 });

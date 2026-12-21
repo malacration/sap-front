@@ -135,4 +135,21 @@ describe('DevolucaoEntregaComponent', () => {
     expect(m(undefined)).toBe('padrao');
     expect(DevolucaoEntregaComponent.mensagemErro({ status: 0 }, 'padrao')).toBe('padrao');
   });
+
+  it('offers to discard a pending return whose operation failed, with a new key', async () => {
+    let loads = 0;
+    const c = criar({ itens: () => { loads++; return of(itens); }, devolverV2: () => of({
+      id: 'op', situacao: 'ERRO', mensagem: 'Período fechado.', documentos: [],
+    }) });
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+    expect(c.pendente).not.toBeNull();
+    expect(c.erroPendente).toBeTrue();
+    const chaveAntiga = c.pendente!.chave;
+    c.descartarConfirmacao(); await Promise.resolve();
+    expect(c.pendente).toBeNull();
+    expect(c.erroPendente).toBeFalse();
+    expect(localStorage.getItem(storageKey)).toBeNull();
+    expect((c as any).chave).not.toBe(chaveAntiga);
+    expect(loads).toBe(2);
+  });
 });

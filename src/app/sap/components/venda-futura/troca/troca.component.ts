@@ -427,6 +427,18 @@ export class TrocaComponent implements OnInit, OnDestroy {
       },
       error: (e) => {
         this.loadingSalvar = false
+        //sem resposta do back (queda, timeout do proxy): a troca pode ter sido gravada. Refazer a previa com os
+        //mesmos itens deixaria confirmar a troca de novo sobre o contrato ja trocado; fecha e recarrega o contrato.
+        if(TrocaComponent.resultadoDesconhecido(e)){
+          this.liberacoes.clear()
+          this.alertService.error('Não foi possível confirmar se a troca foi gravada. O contrato foi recarregado: ' +
+            'confira os itens e os adiantamentos antes de fazer outra troca.').then(() => {
+            this.clearForm()
+            this.closeModal.emit()
+            this.eventoTrocou.emit()
+          })
+          return
+        }
         //valores mudaram entre a previa e a gravacao: o back devolve a previa recalculada dentro da trava,
         //que vira a previa da tela; o vendedor confere e confirma de novo (o botao volta com ela)
         const nova = e?.error?.codigo == 'PREVIA_DIVERGENTE' ? e.error.previa as PreviaTroca | undefined : undefined
@@ -443,6 +455,12 @@ export class TrocaComponent implements OnInit, OnDestroy {
         this.previaMudouNaConfirmacao = e?.error?.codigo == 'PREVIA_DIVERGENTE'
       }
     })
+  }
+
+  /** Erro sem resposta do back: rede (0) ou proxy (502, 503, 504). O resultado da gravacao e desconhecido. */
+  static resultadoDesconhecido(e: any): boolean {
+    const status = e?.status
+    return !status || status === 502 || status === 503 || status === 504
   }
 
   clearForm(){
