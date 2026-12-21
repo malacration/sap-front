@@ -144,8 +144,8 @@ export class VendaFuturaService{
       return this.http.post<any>(this.url+"/pedido-retirada",body)
     }
 
-    emitirBoletos(docEntry : number){
-      return this.http.get<{ avisos?: string[] } | null>(this.url+"/emitir-boletos/"+docEntry)
+    emitirBoletos(docEntry: number, valorConferido: number){
+      return this.http.get<{ avisos?: string[] } | null>(this.url+"/emitir-boletos/"+docEntry, { params: { valorConferido } })
     }
 
     previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {

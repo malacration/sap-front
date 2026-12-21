@@ -378,7 +378,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`)
       .then(it => {
         if (it.isConfirmed) {
-          this.vendaFuturaService.emitirBoletos(this.selected.DocEntry).subscribe({
+          this.vendaFuturaService.emitirBoletos(this.selected.DocEntry, Number(previa.saldo)).subscribe({
             next: (resultado: { avisos?: string[] } | null) => {
               const avisos = resultado?.avisos ?? [];
               if (avisos.length) this.alertService.error(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`, 'Atenção');

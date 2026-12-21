@@ -98,6 +98,18 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - saldo conferido', () => {
+  it('sends the exact balance confirmed in the preview', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const emitir = jasmine.createSpy('emitir').and.returnValue(of(null));
+    c.selected = { DocEntry: 7 }; c.ngOnInit = () => {};
+    c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), info: () => {} };
+    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 73.45, adiantamentos: [] }), emitirBoletos: emitir };
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(emitir).toHaveBeenCalledWith(7, 73.45);
+  });
+});
+
 describe('VendaFuturaSingleComponent - avisos da prévia', () => {
   for (const saldo of [0, 80]) {
     it(`shows pending boleto warnings when saldo is ${saldo}`, () => {
