@@ -164,7 +164,7 @@ describe('VendaFuturaSingleComponent - aviso da emissao', () => {
   function montar(resultado: any) {
     const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
     const alertas = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: true }),
-      info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
+      info: jasmine.createSpy('info'), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
     component.alertService = alertas;
     component.vendaFuturaService = {
       previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [] }),
@@ -179,8 +179,8 @@ describe('VendaFuturaSingleComponent - aviso da emissao', () => {
     const { component, alertas } = montar({ avisos: ['Adiantamento Nº 90 gerado, mas o boleto nao foi registrado'] });
     component.confirmEmitirBoletos();
     await Promise.resolve(); await Promise.resolve();
-    expect(alertas.error).toHaveBeenCalled();
-    expect(alertas.error.calls.mostRecent().args[0]).toContain('Nº 90');
+    expect(alertas.atencao).toHaveBeenCalled();
+    expect(alertas.atencao.calls.mostRecent().args[0]).toContain('Nº 90');
     expect(alertas.info).not.toHaveBeenCalled();
   });
 

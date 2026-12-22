@@ -17,12 +17,15 @@ export class AlertService {
           })
     }
 
-    confirm(text : string = "Tem certeza que deseja continuar?"): Promise<SweetAlertResult> {
+    confirm(text : string = "Tem certeza que deseja continuar?", confirmar: string = "Confirmar", destrutiva = false): Promise<SweetAlertResult> {
         return Swal.fire({
             title: 'Atenção',
             text: text,
             icon: 'question',
-            confirmButtonText: 'Ok',
+            confirmButtonText: confirmar,
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: destrutiva ? '#dc3545' : undefined,
+            customClass: { htmlContainer: 'alert-preserve-lines' },
             showCancelButton : true,
           })
     }
@@ -112,16 +115,20 @@ export class AlertService {
 
     error(text : string, titulo : string = 'Erro!') : Promise<any> {
         return Swal.fire({
-            title: 'Erro!',
+            title: titulo,
             text: text,
             icon: 'error',
             confirmButtonText: 'Ok'
         })
     }
 
+    atencao(text: string, titulo = 'Atenção'): Promise<any> {
+        return Swal.fire({ title: titulo, text, icon: 'warning', confirmButtonText: 'Ok', customClass: { htmlContainer: 'alert-preserve-lines' } });
+    }
+
     info(msg : string = 'Do you want to continue') : Promise<any>{
         return Swal.fire({
-            title: 'Info!',
+            title: 'Aviso',
             text: msg,
             icon: 'info',
             confirmButtonText: 'Ok'

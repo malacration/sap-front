@@ -417,7 +417,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.info(`${motivo}\n${detalhes}${avisos}`);
           return;
         }
-        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`)
+        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`, 'Gerar adiantamentos')
       .then(it => {
         if (it.isConfirmed) {
           const cryptoApi: any = globalThis.crypto;
@@ -506,7 +506,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       return;
     }
     this.loadingCriaBoletos = false;
-    if (avisos.length) this.alertService.error(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`, 'Atenção');
+    if (avisos.length) this.alertService.atencao(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`);
     else this.alertService.info('Adiantamentos gerados com sucesso.');
     if (this.selected?.DocEntry === id) this.recarregar();
   }
@@ -544,7 +544,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           `Novos: ${previa.novos.map(n => `venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('; ') || 'nenhum'}`,
           'Confirmar a equalização?',
         ].join('\n');
-        this.alertService.confirm(texto).then(res => {
+        this.alertService.confirm(texto, 'Equalizar títulos').then(res => {
           if (!res.isConfirmed) { this.equalizando = false; return; }
           this.adiantamentoContratoService.equalizar(this.selected.DocEntry).subscribe({
             next: op => {
@@ -580,7 +580,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       const msg = [`Títulos equalizados.`, de('DEVOLUCAO') && `Devoluções: ${de('DEVOLUCAO')}.`,
         de('ADIANTAMENTO') && `Adiantamentos novos: ${de('ADIANTAMENTO')}.`,
         semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`].filter(Boolean).join('\n');
-      if (semBoleto) this.alertService.error(msg, 'Atenção'); else this.alertService.info(msg);
+      if (semBoleto) this.alertService.atencao(msg); else this.alertService.info(msg);
     }
     this.carregarBoletos();
   }
@@ -780,7 +780,7 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   encerrarContrato(): void {
     if (this.contratoEncerrado) return;
-    this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível e encerrará todos os documentos vinculados.').then(it => {
+    this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível e encerrará todos os documentos vinculados.', 'Cancelar contrato', true).then(it => {
       if (it.isConfirmed) {
         this.alertService.loading(this.vendaFuturaService.encerrarContrato(this.selected.DocEntry)).then(() => {
           this.alertService.info('Contrato cancelado com sucesso.');
