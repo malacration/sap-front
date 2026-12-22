@@ -110,6 +110,8 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.menuAberto = this.menuAberto === nome ? null : nome;
   }
 
+  @HostListener('document:keydown.escape') fecharMenu(): void { this.menuAberto = null; }
+
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     if (!(event.target as HTMLElement).closest('.acoes-dropdown')) {
@@ -412,7 +414,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         if (Number(previa.saldo) <= 0.10) {
           this.loadingCriaBoletos = false;
           const motivo = Number(previa.saldo) > 0
-            ? `O saldo restante de ${moeda(previa.saldo)} será absorvido (até R$ 0,10); nenhum boleto será gerado.`
+            ? `O saldo restante de ${moeda(previa.saldo)} será absorvido (até R$ 0,10); nenhum novo adiantamento será gerado.`
             : 'Não há saldo a gerar.';
           this.alertService.info(`${motivo}\n${detalhes}${avisos}`);
           return;
@@ -486,7 +488,7 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private emissaoIncerta(): void {
     this.loadingCriaBoletos = false;
-    this.alertService.error('Não foi possível confirmar o resultado da emissão. Retome a mesma confirmação antes de gerar novos adiantamentos.');
+    this.alertService.error('Não foi possível confirmar o resultado da emissão. Use “Retomar emissão” no menu Financeiro antes de gerar novos adiantamentos.');
   }
 
   private finalizarEmissao(id: number, op: OperacaoContrato): void {
@@ -797,7 +799,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     new Column('Descrição', 'U_description'),
     new Column('Preço Negociado', 'precoNegociadoCurrency'),
     new Column('Quantidade', 'U_quantity'),
-    new Column('Qtd. Retirado', 'quantidadeEntregue'),
+    new Column('Qtd. retirada', 'quantidadeEntregue'),
     new Column('Qtd. Disponível', 'qtdDisponivel'),
     new Column('Total', 'totalCurrency'),
   ];
@@ -815,10 +817,19 @@ export class VendaFuturaSingleComponent implements OnInit {
     new Column('Total', 'totalLinhaCurrency'),
   ];
 
+  pedidoDefinition = this.documentDefinition.map(coluna => {
+    const copia = Object.assign(Object.create(Object.getPrototypeOf(coluna)), coluna);
+    if (copia.label === 'Tipo de Nota') copia.label = 'Documento';
+    if (copia.label === 'Número da Nota') copia.label = 'Número';
+    if (copia.label === 'Entregue') copia.label = 'Quantidade';
+    return copia;
+  });
+
   pendentesDefinition = [
     new Column('Nota', 'DocNum'),
     new Column('Valor da Nota', 'valorNotaCurrency'),
     new Column('Adiantamento Aplicável', 'valorAplicavelCurrency'),
     new Column('Diferença', 'diferencaCurrency'),
+    new Column('Orientação', 'orientacao'),
   ];
 }

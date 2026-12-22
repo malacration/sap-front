@@ -117,3 +117,7 @@
   background-color: #28a745;
   color: #fff;
 }
+
+.card-header .card-tools { gap: .25rem; max-width: 100%; }
+.card-body dd { min-width: 0; overflow-wrap: anywhere; }
+.tab-content { overflow-x: auto; }

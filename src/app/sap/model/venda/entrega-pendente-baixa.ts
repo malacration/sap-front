@@ -21,6 +21,8 @@ export class EntregaPendenteBaixa {
     return formatCurrency(this.Diferenca, 'pt', 'R$');
   }
 
+  get orientacao(): string { return this.TemAdiantamento ? '' : 'Sem adiantamento pago para apropriar'; }
+
   getActions(): Action[] {
     if (!this.TemAdiantamento)
       return [];

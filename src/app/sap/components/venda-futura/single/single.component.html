@@ -8,7 +8,7 @@
                     [ngClass]="{
                         'badge-info': selected.U_status === 'aberto',
                         'badge-warning': selected.U_status === 'entregue',
-                        'badge-success': selected.U_status === 'concluido',
+                        'badge-light text-success': selected.U_status === 'concluido',
                         'badge-danger': selected.U_status === 'cancelado'
                     }">
             {{ selected.statusLabel }}
@@ -20,11 +20,11 @@
             </span>
           }
         </h3>
-        <div class="card-tools float-right d-flex align-items-center">
+        <div class="card-tools float-right d-flex flex-wrap align-items-center">
           <app-mapa-relacoes-modal-button
             [tipo]="'contrato'"
             [docEntry]="$safeNavigationMigration(selected?.DocEntry)"
-            [buttonClass]="'btn-outline-light'"
+            [buttonClass]="'btn-light'"
             [label]="'Mapa de Relações'">
           </app-mapa-relacoes-modal-button>
           <!-- spinner sempre ocupa o espaco (visibility, nao *ngIf) pra nao empurrar os
@@ -35,7 +35,7 @@
           <!-- Financeiro -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
-              (click)="toggleMenu('financeiro')">
+              [attr.aria-expanded]="menuAberto === 'financeiro'" (click)="toggleMenu('financeiro')">
               <i class="fa-solid fa-coins"></i> Financeiro
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'financeiro'">
@@ -97,7 +97,7 @@
           <!-- Produtos -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
-              [disabled]="loadingEntregas || erroEntregas" (click)="toggleMenu('produtos')">
+              [disabled]="loadingEntregas || erroEntregas" [attr.aria-expanded]="menuAberto === 'produtos'" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
@@ -112,13 +112,13 @@
 
           <!-- Minutar Contrato -->
           <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2">
-            <i class="fa-solid fa-file-lines"></i> Minutar Contrato
+            <i class="fa-solid fa-file-lines"></i> Minuta do contrato
           </button>
 
           <!-- Reversões -->
           <div class="btn-group btn-group-sm acoes-dropdown">
             <button type="button" class="btn btn-danger dropdown-toggle"
-              (click)="toggleMenu('reversoes')">
+              [attr.aria-expanded]="menuAberto === 'reversoes'" (click)="toggleMenu('reversoes')">
               <i class="fa-solid fa-rotate-left"></i> Reversões
             </button>
             <div class="dropdown-menu dropdown-menu-right" [class.show]="menuAberto === 'reversoes'">
@@ -240,7 +240,7 @@
                 @if (!loadingPedidos && !erroPedidos) {
                   <app-table
                     [content]="pedidos"
-                    [definition]="documentDefinition">
+                    [definition]="pedidoDefinition">
                   </app-table>
                 }
               </app-tab>
@@ -564,7 +564,7 @@
 
   <app-modal
     #previewModal
-    [title]="'Preview do PDF'"
+    [title]="'Minuta do contrato'"
     style="width: 90%; max-width: 1400px;">
     <div class="pdf-preview-container" style="height: 80vh; padding: 10px;">
       <div class="pdf-toolbar">

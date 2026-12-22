@@ -149,7 +149,7 @@ export class DocumentLines {
   }
 
   get precoCurrency(): string {
-    return this.U_preco_negociado == null ? '-' : formatCurrency(this.U_preco_negociado, 'pt', 'R$');
+    return this.U_preco_negociado == null || (this.isDevolucao() && Number(this.U_preco_negociado) === 0) ? '-' : formatCurrency(this.U_preco_negociado, 'pt', 'R$');
   }
 
   /**
