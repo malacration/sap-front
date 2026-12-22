@@ -22,11 +22,11 @@
         <div class="alert alert-danger py-1">{{ bloqueio.mensagem }}</div>
       }
       <table class="table table-sm table-bordered">
-        <thead><tr><th>Linha</th><th>Item</th><th>Entregue</th><th>Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
+        <thead><tr><th>Item</th><th>Entregue</th><th>Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
         <tbody>
           @for (linha of itens.linhas; track linha.linha) {
             <tr>
-              <td>{{ linha.linha }}</td><td>{{ linha.item }} {{ linha.descricao }}</td>
+              <td>{{ linha.item }} {{ linha.descricao }}</td>
               <td>{{ linha.entregue }} {{ linha.unidade }}</td><td>{{ linha.devolvido }}</td><td>{{ linha.disponivel }}</td>
               <td>
                 @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
@@ -38,7 +38,7 @@
               </td>
             </tr>
             @if (linha.gerenciadoPorLote && !pendente && !resultado && itens.bloqueios.length === 0) {
-              <tr><td colspan="6">
+              <tr><td colspan="5">
                 <selecao-lote [itemCode]="linha.item" [quantidade]="linha.disponivel" [lotesDisponiveis]="lotesDisponiveis[linha.linha]" (input)="editarLotes(linha.linha)"
                   [parcial]="true" (lotesSelecionados)="selecionarLotes(linha.linha, $event)"></selecao-lote>
               </td></tr>
@@ -48,11 +48,11 @@
       </table>
       <button class="btn btn-primary mr-2" [disabled]="!podeConsultar" (click)="consultarPrevia()">Calcular prévia</button>
       @if (previa) {
-        @for (bloqueio of previa.bloqueios; track $index) { <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}</div> }
-        @for (aviso of previa.avisos; track $index) { <div class="alert alert-warning mt-2">{{ aviso }}</div> }
         @if (previa.selecao) {
           <p class="mt-2">Valor estimado da devolução: <b>{{ moeda(previa.selecao.valorDevolucao) }}</b></p>
         }
+        @for (bloqueio of previa.bloqueios; track $index) { <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}</div> }
+        @for (aviso of previa.avisos; track $index) { <div class="alert alert-warning mt-2">{{ aviso }}</div> }
         @if (previa.apropriacao; as ap) {
           <div class="card mt-2 apropriacao-desfazer">
             <div class="card-header py-1"><b>Apropriação a desfazer</b></div>

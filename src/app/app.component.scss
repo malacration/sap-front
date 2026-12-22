@@ -8,10 +8,8 @@
 }
 
 .rb-mp {
-    position: fixed; /* Deixa o selo fixo */
-    bottom: 10px;    /* Canto inferior esquerdo: no topo direito cobria os botoes dos cards */
-    left: 10px;
-    z-index: 9000;   /* Define um z-index alto para flutuar acima do conteúdo */
+    position: static;
+    margin: 0 0 8px 10px;
     pointer-events: none; /* Evita que o selo interfira nas interações do usuário */
     opacity: 0.9;
 }

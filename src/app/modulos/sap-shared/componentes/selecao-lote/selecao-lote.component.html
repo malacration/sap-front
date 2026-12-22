@@ -16,9 +16,9 @@
   <div class="card-footer clearfix">
     <button class="btn"
       [class.btn-primary]="!isDisable()"
-      [class.btn-danger]="isDisable()"
+      [class.btn-secondary]="isDisable()"
       [disabled]="isDisable()" (click)="confirmar()">
-      Confirmar
+      {{ parcial ? 'Usar estes lotes' : 'Confirmar' }}
     </button>
 
   </div>
