@@ -321,6 +321,39 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Resultado desconhecido.');
     expect(c.temEmissaoPendente).toBeTrue();
   });
+  for (const status of [400, 409]) {
+    it(`HTTP ${status} on the first POST: nothing started, so a fresh preview opens`, async () => {
+      service.iniciarEmissao.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Contrato em uso.' } })));
+      alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      expect(alerts.error).toHaveBeenCalledWith('Contrato em uso.');
+      expect(c.temEmissaoPendente).toBeFalse();
+      await Promise.resolve(); await Promise.resolve();
+      expect(service.previaAdiantamentos).toHaveBeenCalledTimes(2);
+    });
+  }
+  it('HTTP 403 on the first POST: releases the key without reopening the preview', async () => {
+    service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 403, error: { mensagem: 'Sem acesso à filial.' } })));
+    c.confirmEmitirBoletos(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect(alerts.error).toHaveBeenCalledWith('Sem acesso à filial.');
+    expect(c.temEmissaoPendente).toBeFalse(); expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
+  });
+  for (const err of [{ status: 0 }, { status: 500 }, { status: 503, error: { mensagem: 'Indisponível' } }, { status: 409, error: { codigo: 'RESULTADO_INCERTO' } }]) {
+    it(`uncertain answer ${JSON.stringify(err)} keeps the key`, async () => {
+      service.iniciarEmissao.and.returnValue(throwError(() => err));
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      expect(c.temEmissaoPendente).toBeTrue(); expect(alerts.confirm).toHaveBeenCalledTimes(1);
+    });
+  }
+  it('a refused retry says nothing about the earlier attempt: 409 keeps the key, 403 only offers to discard', async () => {
+    localStorage.setItem(chave, JSON.stringify({ chave: 'saved-key', valorConferido: 80, tentativas: 1 }));
+    service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 409 })), throwError(() => ({ status: 403 })));
+    alerts.confirm.and.resolveTo({ isConfirmed: false });
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(alerts.confirm).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(alerts.confirm).toHaveBeenCalledTimes(1); expect(c.temEmissaoPendente).toBeTrue();
+  });
   it('legacy issuance without a known result can be discarded after checking', async () => {
     localStorage.setItem(chave, JSON.stringify({ chave: 'legacy-key', valorConferido: 80, tentativas: 1, legado: true }));
     alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));

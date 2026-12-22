@@ -480,11 +480,11 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   /** O servidor garantiu que nada foi gravado: a confirmacao antiga nao serve mais, so uma previa nova. */
-  private emissaoRecusada(id: number, mensagem: string): void {
+  private emissaoRecusada(id: number, mensagem: string, abrirPrevia = true): void {
     this.loadingCriaBoletos = false;
     if (!this.limparEmissao(id)) return;
     if (this.selected?.DocEntry === id) this.recarregar();
-    Promise.resolve(this.alertService.error(mensagem)).then(() => this.reabrirPrevia(id));
+    Promise.resolve(this.alertService.error(mensagem)).then(() => { if (abrirPrevia) this.reabrirPrevia(id); });
   }
 
   /** Parte das parcelas foi gravada: o saldo mudou, entao o que falta sai de uma previa nova. */
@@ -530,7 +530,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         });
       },
       error: err => {
-        if (err?.status !== 404 || !primeiraTentativa) return this.emissaoIncerta();
+        if (err?.status !== 404 || !primeiraTentativa) return this.tratarErroEnvio(id, err, primeiraTentativa);
         // A legacy GET is not idempotent: persist this transition before sending it.
         pedido.legado = true;
         try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
@@ -540,10 +540,31 @@ export class VendaFuturaSingleComponent implements OnInit {
             if (!resultado) return this.emissaoIncerta();
             this.concluirEmissao(id, resultado.avisos ?? []);
           },
-          error: () => this.emissaoIncerta(),
+          error: e => e?.status === 403
+            ? this.emissaoRecusada(id, mensagemErroVendaFutura(e, 'Você não tem permissão para gerar adiantamentos.'), false)
+            : this.emissaoIncerta(),
         });
       },
     });
+  }
+
+  /**
+   * Erro HTTP ao iniciar a emissao. Na primeira tentativa, 4xx e recusa antes de a operacao existir. Numa repeticao
+   * ele nada diz sobre a tentativa anterior: guarda a chave, e so 409 (contrato ocupado) dispensa a saida manual.
+   * 503 fica incerto: o registro da operacao pode falhar depois de ela entrar na fila.
+   */
+  private tratarErroEnvio(id: number, err: any, primeiraTentativa: boolean): void {
+    const codigo = err?.error?.codigo;
+    const status = err?.status;
+    const mensagem = mensagemErroVendaFutura(err, status === 403
+      ? 'Você não tem permissão para gerar adiantamentos neste contrato.'
+      : 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.');
+    if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return this.emissaoRecusada(id, mensagem, status !== 403);
+    if (codigo) return this.emissaoIncerta();
+    if (primeiraTentativa && [400, 401, 403, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
+    if (!primeiraTentativa && [400, 403, 404, 422].includes(status))
+      return this.oferecerDescarte(id, mensagemErroVendaFutura(err, 'Não foi possível retomar a emissão anterior.'));
+    this.emissaoIncerta();
   }
 
   private emissaoIncerta(): void {
