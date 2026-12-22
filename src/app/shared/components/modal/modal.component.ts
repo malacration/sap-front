@@ -20,6 +20,8 @@ export class ModalComponent implements OnChanges, OnDestroy {
   // Opt-in: quando ligado ao template (true/false), true impede o usuario de fechar (X, Escape, fundo); closeModal() do pai continua valendo.
   // Sem binding (undefined) o modal se comporta como sempre.
   @Input() fechamentoBloqueado: boolean | undefined = undefined
+  @Input() perguntarAoFecharBloqueado = false
+  @Output() fechamentoSolicitado = new EventEmitter<void>()
 
   
   @Input()
@@ -83,6 +85,7 @@ export class ModalComponent implements OnChanges, OnDestroy {
       closeInterceptor: this.fechamentoBloqueado === undefined ? undefined
         : () => {
           if (this.fechamentoBloqueado && !this.fechandoPeloPai) {
+            if (this.perguntarAoFecharBloqueado) this.fechamentoSolicitado.emit()
             return Promise.reject()
           }
           this.fechando = true
@@ -109,6 +112,10 @@ export class ModalComponent implements OnChanges, OnDestroy {
 
   // Botao X do cabecalho.
   fecharPeloX() {
+    if (this.fechamentoBloqueado) {
+      if (this.perguntarAoFecharBloqueado) this.fechamentoSolicitado.emit()
+      return
+    }
     if (this.fechando) {
       return
     }
