@@ -16,6 +16,15 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(c.itensRetirados.length).toBe(0);
     c.quantity = 3; c.validateEhAdiciona(); expect(c.itensRetirados.length).toBe(1);
   });
+  it('não envia a confirmação se os itens mudarem durante o diálogo', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    let aceitar: (value: any) => void;
+    alert.confirm.and.returnValue(new Promise(resolve => aceitar = resolve));
+    const aguardando = c.salvarPedido(); c.itensRetirados[0].quantidade = 1;
+    aceitar({ isConfirmed: true }); await aguardando;
+    expect(service.retirar).not.toHaveBeenCalled();
+    expect(alert.info).toHaveBeenCalled();
+  });
   it('confirma os itens e saldo antes de enviar', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
     await c.salvarPedido();
