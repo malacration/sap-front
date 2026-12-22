@@ -1,5 +1,5 @@
 import { RetiradaComponent } from './retirada.component';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 describe('RetiradaComponent - quantidade e confirmação', () => {
   function criar() {
@@ -24,6 +24,14 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     aceitar({ isConfirmed: true }); await aguardando;
     expect(service.retirar).not.toHaveBeenCalled();
     expect(alert.info).toHaveBeenCalled();
+  });
+  it('recusa do servidor (saldo menor que o da tela) mantém os itens para corrigir', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'Disponível: 1' } })));
+    const retirou = spyOn(c.eventoRetirou, 'emit');
+    await c.salvarPedido();
+    expect(c.itensRetirados.length).toBe(1); expect(c.loadingSalvar).toBeFalse();
+    expect(alert.info).not.toHaveBeenCalled(); expect(retirou).not.toHaveBeenCalled();
   });
   it('confirma os itens e saldo antes de enviar', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
