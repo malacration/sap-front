@@ -3,7 +3,7 @@ import { of } from 'rxjs';
 
 describe('RetiradaComponent - quantidade e confirmação', () => {
   function criar() {
-    const alert = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }) };
+    const alert = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy().and.resolveTo({}) };
     const service = { retirar: jasmine.createSpy().and.returnValue(of({})) };
     const c = new RetiradaComponent(alert as any, {} as any, service as any);
     c.vendaFutura = { AR_CF_LINHACollection: [{ LineId: 1, qtdDisponivel: 3 }], getPedidoRetirada: () => ({}) } as any;

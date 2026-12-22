@@ -34,6 +34,14 @@ export class RetiradaComponent implements OnInit {
   @Output()
   eventoRetirou = new EventEmitter<void>();
 
+  @Output() fecharSemSalvar = new EventEmitter<void>();
+  get temRascunho(): boolean { return !!this.selectedItem || this.quantity != null || this.itensRetirados.length > 0; }
+  async descartar(): Promise<void> {
+    if (this.loadingSalvar) return;
+    if (this.temRascunho && !(await this.alertService.confirm('Descartar os dados desta retirada?')).isConfirmed) return;
+    this.itensRetirados = []; this.clearForm(); this.fecharSemSalvar.emit();
+  }
+
   loadingSalvar = false
   selectedItem: LinhaItem | null = null;
   quantity: number | null = null;

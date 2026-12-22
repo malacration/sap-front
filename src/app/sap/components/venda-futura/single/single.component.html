@@ -451,16 +451,17 @@
 
   <app-devolucao-entrega #devolucaoEntrega (concluida)="recarregar()"></app-devolucao-entrega>
 
-  <app-modal #retirada [title]="'Retirada de Produtos'">
-    <app-venda-futura-retirada
+  <app-modal #retirada [title]="'Retirada de Produtos'" [fechamentoBloqueado]="retiradaConteudo?.temRascunho || retiradaConteudo?.loadingSalvar">
+    <app-venda-futura-retirada #retiradaConteudo
+      (fecharSemSalvar)="closeModal($event)"
       [vendaFutura]="selected"
       (retirados)="closeModal($event)"
       (eventoRetirou)="recarregar()">
     </app-venda-futura-retirada>
   </app-modal>
 
-  <app-modal #troca [title]="'Troca de Produtos'">
-    <app-venda-futura-troca
+  <app-modal #troca [title]="'Troca de Produtos'" [fechamentoBloqueado]="trocaConteudo?.temRascunho || trocaConteudo?.loadingSalvar">
+    <app-venda-futura-troca #trocaConteudo
       [vendaFutura]="selected"
       (closeModal)="closeModal($event)"
       (eventoTrocou)="recarregar()">

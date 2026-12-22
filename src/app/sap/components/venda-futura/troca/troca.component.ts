@@ -467,6 +467,16 @@ export class TrocaComponent implements OnInit, OnDestroy {
       (status === 503 && !(typeof e?.error?.mensagem === 'string' && e.error.mensagem.trim()))
   }
 
+  get temRascunho(): boolean {
+    return !!this.selectedItem || this.quantity != null || this.itensRetirados.length > 0 || this.itensNovos.length > 0;
+  }
+
+  async descartar(): Promise<void> {
+    if (this.loadingSalvar) return;
+    if (this.temRascunho && !(await this.alertService.confirm('Descartar os dados desta troca?')).isConfirmed) return;
+    this.itensRetirados = []; this.itensNovos = []; this.clearForm(); this.closeModal.emit();
+  }
+
   clearForm(){
     this.selectedItem = null;
     this.quantity = null
