@@ -145,7 +145,7 @@ export class VendaFutura {
   }
 
   get dataCriacao() {
-    return moment(this.U_dataCriacao).format('DD/MM/YYYY');
+    return moment.utc(this.U_dataCriacao).format('DD/MM/YYYY');
   }
 
   get filialFormatada(): string {

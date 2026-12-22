@@ -27,3 +27,9 @@ describe('VendaFutura - listagem', () => {
     expect(c.valorEntregue).not.toBe('-');
   });
 });
+
+describe('VendaFutura - data de criação', () => {
+  it('preserva a data UTC na minuta e no detalhe', () => {
+    expect(Object.assign(new VendaFutura(), { U_dataCriacao: '2026-10-09T00:00:00Z' }).dataCriacao).toBe('09/10/2026');
+  });
+});
