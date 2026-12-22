@@ -293,7 +293,9 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     alerts.confirm.and.resolveTo({ isConfirmed: true });
     localStorage.removeItem(chave); service.iniciarEmissao.calls.reset(); service.emitirBoletos.calls.reset();
     service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 0 })), throwError(() => ({ status: 404 })));
-    c.confirmEmitirBoletos(); await Promise.resolve(); c.confirmEmitirBoletos();
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    alerts.confirm.and.resolveTo({ isConfirmed: false });
+    c.confirmEmitirBoletos(); await Promise.resolve();
     expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
   });
   it('fails closed when saved state is malformed, unless the user discards it', async () => {
