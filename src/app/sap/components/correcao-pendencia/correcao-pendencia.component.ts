@@ -1,0 +1,114 @@
+import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { firstValueFrom, Subject, takeUntil } from 'rxjs';
+import { AlertService } from '../../../shared/service/alert.service';
+import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
+import {
+  CorrecaoPendencia, CorrecaoPendenciaService, PreviaCorrecoes, SituacaoCorrecao
+} from '../../service/correcao-pendencia.service';
+
+interface ResultadoCorrecao { ok: boolean; mensagem: string; documentos: string[]; avisos: string[]; }
+
+/**
+ * Correção de pendências: aplica, uma por vez, as correções da lista fixa do backend. A tela só envia o identificador;
+ * documentos e valores vêm do servidor, que confere o SAP de novo antes de gravar.
+ */
+@Component({
+    selector: 'app-correcao-pendencia',
+    templateUrl: './correcao-pendencia.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
+})
+export class CorrecaoPendenciaComponent implements OnDestroy {
+  previa: PreviaCorrecoes = null;
+  carregando = false;
+  aplicando: string = null;
+  confirmando = false;
+  filtro = '';
+  situacao: SituacaoCorrecao | '' = '';
+  erro = '';
+  resultados: Record<string, ResultadoCorrecao> = {};
+  private destruido = new Subject<void>();
+
+  readonly situacoes: Record<SituacaoCorrecao, { texto: string; classe: string }> = {
+    PRONTA: { texto: 'Pronta para aplicar', classe: 'badge-primary' },
+    INCOMPLETA: { texto: 'Falta concluir', classe: 'badge-warning' },
+    DIVERGENTE: { texto: 'Mudou no SAP', classe: 'badge-danger' },
+    APLICADA: { texto: 'Resolvida', classe: 'badge-success' },
+  };
+  readonly ordem: SituacaoCorrecao[] = ['PRONTA', 'INCOMPLETA', 'DIVERGENTE', 'APLICADA'];
+
+  constructor(private service: CorrecaoPendenciaService, private alert: AlertService) {}
+  ngOnDestroy(): void { this.destruido.next(); this.destruido.complete(); }
+
+  get ocupado(): boolean { return this.carregando || this.confirmando || !!this.aplicando; }
+  get visiveis(): CorrecaoPendencia[] {
+    const filtro = this.filtro.trim().toLocaleLowerCase();
+    return (this.previa?.itens || []).filter(it => (!this.situacao || it.situacao === this.situacao) &&
+      `${it.id} ${it.contrato} ${it.documento} ${it.titulo}`.toLocaleLowerCase().includes(filtro));
+  }
+  quantidade(situacao: SituacaoCorrecao): number { return (this.previa?.itens || []).filter(it => it.situacao === situacao).length; }
+
+  podeAplicar(item: CorrecaoPendencia): boolean {
+    return !this.ocupado && !!this.previa?.habilitada && !this.previa.impedimento &&
+      (item.situacao === 'PRONTA' || item.situacao === 'INCOMPLETA');
+  }
+
+  async verificar(): Promise<void> {
+    if (this.ocupado) return;
+    this.resultados = {};
+    await this.carregar();
+  }
+
+  private async carregar(): Promise<void> {
+    this.carregando = true;
+    this.erro = '';
+    try { this.previa = await firstValueFrom(this.service.previa().pipe(takeUntil(this.destruido)), { defaultValue: this.previa }); }
+    catch (e) { this.previa = null; this.erro = this.mensagemErro(e, 'Não foi possível consultar as pendências.'); }
+    finally { this.carregando = false; }
+  }
+
+  async aplicar(item: CorrecaoPendencia): Promise<void> {
+    if (!this.podeAplicar(item)) return;
+    this.confirmando = true;
+    try {
+      const resposta = await this.alert.confirm(
+        `${item.situacao === 'INCOMPLETA' ? 'Concluir' : 'Aplicar'} a correção do contrato ${item.contrato} (${item.documento})?\n\n` +
+        item.passos.map(p => `• ${p}`).join('\n') + '\n\nOs lançamentos são gravados no SAP com a data de hoje.', 'Aplicar');
+      if (!resposta.isConfirmed || this.destruido.closed) return;
+      this.aplicando = item.id;
+      this.resultados[item.id] = await this.executar(item.id);
+    } finally {
+      this.aplicando = null;
+      this.confirmando = false;
+    }
+    // a situação que vale é a do SAP, não a resposta da operação
+    if (!this.destruido.closed) await this.carregar();
+  }
+
+  private async executar(id: string): Promise<ResultadoCorrecao> {
+    try {
+      let operacao = await firstValueFrom(this.service.aplicar(id).pipe(takeUntil(this.destruido)));
+      if (operacao.situacao !== 'CONCLUIDO' && operacao.situacao !== 'ERRO')
+        operacao = await firstValueFrom(this.service.aguardar(id).pipe(takeUntil(this.destruido)));
+      return this.resultado(operacao);
+    } catch (e) {
+      return { ok: false, documentos: [], avisos: [], mensagem: this.mensagemErro(e,
+        'A resposta não chegou, mas a correção pode ter sido gravada. Confira a situação na lista antes de aplicar de novo.') };
+    }
+  }
+
+  private resultado(op: OperacaoContrato): ResultadoCorrecao {
+    const ok = op.situacao === 'CONCLUIDO';
+    return { ok, mensagem: ok ? 'Correção aplicada.' : op.mensagem || 'A correção não foi aplicada.', avisos: op.avisos || [],
+      documentos: (op.documentos || []).map(d => `${this.nomeDocumento(d.tipo)} ${d.docNum ?? d.docEntry}`) };
+  }
+
+  private nomeDocumento(tipo: string): string {
+    return { APROPRIACAO: 'Apropriação nova', APROPRIACAO_CANCELADA: 'Apropriação cancelada', LANCAMENTO: 'Lançamento',
+      AROU: 'Lançamento de ajuste' }[tipo] || tipo;
+  }
+
+  private mensagemErro(e: any, fallback: string): string {
+    return e?.error?.mensagem || e?.error?.message || fallback;
+  }
+}
