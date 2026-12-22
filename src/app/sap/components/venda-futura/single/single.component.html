@@ -238,6 +238,7 @@
                   </div>
                 }
                 @if (!loadingPedidos && !erroPedidos) {
+                  @if (!pedidos.length) { <p class="text-muted">Nenhum pedido encontrado.</p> }
                   <app-table
                     [content]="pedidos"
                     [definition]="pedidoDefinition">
@@ -386,6 +387,7 @@
                   </div>
                 }
                 @if (!loadingEntregas && !erroEntregas) {
+                  @if (!entregas.length) { <p class="text-muted">Nenhuma entrega encontrada.</p> }
                   <app-table
                     [content]="entregas"
                     [definition]="documentDefinition"
