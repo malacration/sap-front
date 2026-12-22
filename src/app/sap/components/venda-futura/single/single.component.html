@@ -355,6 +355,68 @@
                 }
               </app-tab>
 
+              <app-tab tabTitle="Boletos">
+                <p class="text-muted small mb-2">
+                  Boletos registrados no banco (BankPlus) para os adiantamentos deste contrato, inclusive os cancelados.
+                  O título no SAP fica na aba Adiantamentos.
+                </p>
+                @if (loadingBoletosBanco) {
+                  <div class="tab-loading">
+                    <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
+                    <p class="mt-2 text-muted small">Consultando boletos no banco...</p>
+                  </div>
+                } @else if (erroBoletosBanco) {
+                  <div class="alert alert-danger" role="alert">
+                    {{ erroBoletosBanco }}
+                    <button type="button" class="btn btn-sm btn-link" (click)="carregarBoletosBanco()">Tentar de novo</button>
+                  </div>
+                } @else if (boletosBanco.length === 0) {
+                  <div class="text-center text-muted py-4">
+                    <i class="fas fa-barcode fa-2x mb-2"></i>
+                    <p>Nenhum boleto no banco para este contrato.</p>
+                  </div>
+                } @else {
+                  @if (alertasBoletosBanco) {
+                    <div class="alert alert-warning" role="alert">
+                      {{ alertasBoletosBanco }} boleto(s) continuam ativos no banco, mas o adiantamento já foi devolvido ou
+                      cancelado no SAP. Peça o cancelamento na cobrança para o cliente não pagar o que não deve.
+                    </div>
+                  }
+                  <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                      <thead>
+                        <tr>
+                          <th>Nosso número</th><th>Adiantamento</th><th>Vencimento</th><th class="text-right">Valor</th>
+                          <th>Status no banco</th><th>Situação</th><th>Última ocorrência</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (b of boletosBanco; track b.id) {
+                          <tr [class.table-warning]="b.alerta">
+                            <td>{{ b.nossoNumero || '-' }}</td>
+                            <td>
+                              Nº {{ b.adiantamentoNum ?? b.adiantamento }}@if (b.parcela && b.parcela > 1) { · parcela {{ b.parcela }} }
+                              @if (b.adiantamentoDesfeito) {
+                                <span class="badge badge-secondary ml-1">devolvido/cancelado no SAP</span>
+                              }
+                            </td>
+                            <td>{{ b.vencimento | date:'dd/MM/yyyy':'UTC':'pt-BR' }}</td>
+                            <td class="text-right">{{ b.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+                            <td>
+                              <span class="badge" [ngClass]="b.alerta ? 'badge-danger' : b.status === 'Cancelado' ? 'badge-secondary' : 'badge-info'">
+                                {{ b.status || '-' }}
+                              </span>
+                            </td>
+                            <td>{{ b.situacao || '-' }}</td>
+                            <td>{{ b.ocorrencia ? (b.ocorrencia | date:'dd/MM/yyyy':'UTC':'pt-BR') : '-' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </app-tab>
+
               <app-tab tabTitle="Entregas">
                 @if (loadingEntregas) {
                   <div class="tab-loading">

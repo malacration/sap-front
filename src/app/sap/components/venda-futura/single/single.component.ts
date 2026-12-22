@@ -1,5 +1,5 @@
 import { Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
-import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
+import { BoletoBanco, BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { Column } from '../../../../shared/components/table/column.model';
 import { FutureDeliverySalesService } from '../../../service/FutureDeliverySales.service';
@@ -171,7 +171,24 @@ export class VendaFuturaSingleComponent implements OnInit {
       next: (it) => { this.boletos = it; },
       complete: () => { this.loadingBoletos = false; }
     });
+    this.carregarBoletosBanco();
   }
+
+  // Aba "Boletos": o boleto no banco (BankPlus); a aba Adiantamentos é o título no SAP.
+  boletosBanco: BoletoBanco[] = [];
+  loadingBoletosBanco = false;
+  erroBoletosBanco = '';
+
+  carregarBoletosBanco(): void {
+    this.loadingBoletosBanco = true;
+    this.erroBoletosBanco = '';
+    this.downPaymentService.getBoletosBanco(this.selected.DocEntry).subscribe({
+      next: (it) => { this.boletosBanco = it; this.loadingBoletosBanco = false; },
+      error: () => { this.erroBoletosBanco = 'Não foi possível consultar os boletos no banco.'; this.loadingBoletosBanco = false; }
+    });
+  }
+
+  get alertasBoletosBanco(): number { return this.boletosBanco.filter(b => b.alerta).length; }
 
   // ── PIX ──────────────────────────────────────────────────────────────────
 
@@ -411,7 +428,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`].filter(Boolean).join('\n');
       if (semBoleto) this.alertService.error(msg, 'Atenção'); else this.alertService.info(msg);
     }
-    this.carregarBoletos();
+    if (op.situacao === 'CONCLUIDO') this.carregarBoletos(); else this.recarregarBoletosBackground();
   }
 
   // ── Vincular / substituir adiantamento ───────────────────────────────────
@@ -448,7 +465,8 @@ export class VendaFuturaSingleComponent implements OnInit {
         } else {
           this.alertService.error(op.mensagem ?? 'Não foi possível devolver o adiantamento.');
         }
-        this.carregarBoletos();
+        // carregarBoletos() troca a lista por um spinner: no erro, atualiza sem esconder o card.
+        if (op.situacao === 'CONCLUIDO') this.carregarBoletos(); else this.recarregarBoletosBackground();
       };
       this.adiantamentoContratoService.devolver(this.selected.DocEntry, boleto.DocEntry).subscribe({
         next: op => {
