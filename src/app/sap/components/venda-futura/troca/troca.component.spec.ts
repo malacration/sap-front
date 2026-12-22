@@ -62,11 +62,56 @@ describe('TrocaComponent - condicao de pagamento do contrato', () => {
     expect(component.podeConfirmar).toBeFalse();
   });
 
-  it('bloqueia contrato sem condicao de pagamento', () => {
-    component.vendaFutura.U_condicaoPagamento = null;
-    component.changeItensNovos([item('3')]);
+  describe('contrato antigo, sem a condicao gravada', () => {
+    let previa: jasmine.Spy;
+    beforeEach(() => {
+      component.vendaFutura.U_condicaoPagamento = null;
+      previa = (component as any).trocaService.previa = jasmine.createSpy('previa').and.returnValue(of(previaOk({ condicaoPagamento: 15 })));
+    });
 
-    expect(component.podeConfirmar).toBeFalse();
+    it('usa a condicao que a previa devolve, sem gravar no contrato da tela', () => {
+      const novo = item('3');
+      component.changeItensNovos([novo]);
+
+      expect(Number(novo.unitPriceLiquid())).toEqual(96.9);
+      expect(component.condicaoOk).toBeTrue();
+      expect(component.vendaFutura.U_condicaoPagamento).toBeNull();
+      component.changeItensNovos([novo, item('3')]);
+      expect(previa).toHaveBeenCalledTimes(1);
+      component.carregarPrevia().subscribe();
+      expect(component.podeConfirmar).toBeTrue();
+    });
+
+    it('digitacao durante a busca nao repete a chamada e vale o ultimo produto', () => {
+      const resposta = new Subject<any>();
+      previa.and.returnValue(resposta);
+      const novo = item('3');
+      component.changeItensNovos([item('3')]);
+      component.changeItensNovos([novo]);
+      expect(component.carregandoCondicao).toBeTrue();
+      expect(component.podeConfirmar).toBeFalse();
+      resposta.next(previaOk({ condicaoPagamento: 15 })); resposta.complete();
+      expect(previa).toHaveBeenCalledTimes(1);
+      expect(Number(novo.unitPriceLiquid())).toEqual(96.9);
+      expect(component.carregandoCondicao).toBeFalse();
+    });
+
+    it('pedido original sem condicao bloqueia; removido o produto, a troca segue', () => {
+      previa.and.returnValue(of(previaOk({ condicaoPagamento: null })));
+      component.changeItensNovos([item('3')]);
+      expect(component.pendenciasCondicao[0]).toContain('não tem condição de pagamento');
+      expect(component.podeConfirmar).toBeFalse();
+      component.changeItensNovos([]);
+      expect(component.condicaoOk).toBeTrue();
+    });
+
+    it('falha na previa bloqueia e tenta de novo na proxima mudanca', () => {
+      previa.and.returnValues(throwError(() => ({ status: 409, error: { mensagem: 'Contrato ocupado' } })), of(previaOk({ condicaoPagamento: 15 })));
+      component.changeItensNovos([item('3')]);
+      expect(component.pendenciasCondicao).toEqual(['Contrato ocupado']);
+      component.changeItensNovos([item('3')]);
+      expect(component.pendenciasCondicao).toEqual([]);
+    });
   });
 
   it('busca a condicao uma vez por tabela', () => {

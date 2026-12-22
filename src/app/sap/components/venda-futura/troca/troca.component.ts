@@ -11,7 +11,7 @@ import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { CondicaoPagamento, CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
 import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
-import { catchError, debounceTime, map, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { catchError, debounceTime, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
@@ -68,6 +68,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
   pendenciasCondicao : Array<string> = []
   nomeCondicao : string = null
   private condicaoSeq = 0
+  //Contrato antigo nao guarda a condicao: vem da previa (a do pedido original) e o back grava junto com a troca.
+  private condicaoDoPedido : number | null = null
+  private buscaCondicao : Observable<number> | null = null
   private prazosPorTabela = new Map<string, Observable<Array<CondicaoPagamento>>>()
 
   //Previa (POST troca/previa): mesma regra do POST troca, sem gravar. O botao de confirmar so
@@ -502,13 +505,6 @@ export class TrocaComponent implements OnInit, OnDestroy {
    */
   private aplicaCondicaoDoContrato(){
     const seq = ++this.condicaoSeq
-    const condicao = this.vendaFutura?.U_condicaoPagamento
-    if(condicao == null){
-      this.carregandoCondicao = false
-      this.pendenciasCondicao = ['O contrato não possui condição de pagamento. Feche e abra a troca novamente para atualizá-lo.']
-      this.agendarPrevia()
-      return
-    }
     const tabelas = [...new Set(this.itensNovos.map(it => String(it.PriceList)))]
     if(tabelas.length == 0){
       this.carregandoCondicao = false
@@ -516,7 +512,24 @@ export class TrocaComponent implements OnInit, OnDestroy {
       this.agendarPrevia()
       return
     }
+    const condicao = this.vendaFutura?.U_condicaoPagamento ?? this.condicaoDoPedido
     this.carregandoCondicao = true
+    if(condicao == null){
+      this.condicaoPelaPrevia().subscribe({
+        next : () => {
+          if(seq == this.condicaoSeq)
+            this.aplicaCondicaoDoContrato()
+        },
+        error : e => {
+          if(seq != this.condicaoSeq)
+            return
+          this.carregandoCondicao = false
+          this.pendenciasCondicao = [mensagemErroVendaFutura(e, 'Não foi possível identificar a condição de pagamento do pedido original. Remova e adicione o produto novamente.')]
+          this.agendarPrevia()
+        }
+      })
+      return
+    }
     forkJoin(tabelas.map(tabela => this.prazosDaTabela(tabela).pipe(
       map(prazos => ({ tabela, prazo : prazos.find(it => String(it.GroupNum) == String(condicao)) }))
     ))).subscribe({
@@ -545,6 +558,19 @@ export class TrocaComponent implements OnInit, OnDestroy {
         this.pendenciasCondicao = ['Não foi possível carregar o desconto da condição de pagamento. Remova e adicione o produto novamente.']
       }
     })
+  }
+
+  /** Uma busca por vez: a quantidade dispara recalculo por tecla. Falha nao fica em cache. */
+  private condicaoPelaPrevia() : Observable<number> {
+    this.buscaCondicao ??= this.trocaService.previa(this.montarPedido()).pipe(
+      map(previa => {
+        if(previa.condicaoPagamento == null)
+          throw { error: { mensagem: 'O pedido original do contrato não tem condição de pagamento. Não é possível incluir produtos.' } }
+        return this.condicaoDoPedido = previa.condicaoPagamento
+      }),
+      finalize(() => this.buscaCondicao = null),
+      shareReplay(1))
+    return this.buscaCondicao
   }
 
   /** Uma busca por tabela: a quantidade dispara recalculo por tecla. Falha nao fica em cache. */

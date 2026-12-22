@@ -642,6 +642,17 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - abrir a troca', () => {
+  it('abre direto em contrato antigo sem condição de pagamento, sem atualizar o contrato', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1, U_status: 'aberto', U_condicaoPagamento: null };
+    c.alertService = { confirm: jasmine.createSpy() }; c.trocaModal = { openModal: jasmine.createSpy() };
+    c.openModalTroca();
+    expect(c.trocaModal.openModal).toHaveBeenCalledTimes(1);
+    expect(c.alertService.confirm).not.toHaveBeenCalled();
+  });
+});
+
 describe('VendaFuturaSingleComponent - contrato encerrado', () => {
   it('não abre ações financeiras ou de produtos em contrato cancelado ou concluído', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;

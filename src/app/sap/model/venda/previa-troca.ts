@@ -70,6 +70,8 @@ export interface PreviaTroca {
   localFrete?: LocalFrete | null
   /** Hash do plano; volta na confirmacao (PedidoTroca.previaEsperada). */
   assinatura?: string
+  /** Condicao (GroupNum) que precifica os produtos novos; em contrato antigo, a do pedido original. */
+  condicaoPagamento?: number | null
 }
 
 export interface LiberacaoEmitida {
