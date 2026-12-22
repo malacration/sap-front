@@ -111,6 +111,16 @@ describe('VendaFuturaSingleComponent - tolerância da emissão', () => {
       expect(c.vendaFuturaService.emitirBoletos).not.toHaveBeenCalled();
     });
   }
+  it('absorve o saldo mesmo quando a prévia também devolve um bloqueio', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 };
+    c.alertService = { info: jasmine.createSpy('info'), error: jasmine.createSpy('error'), confirm: jasmine.createSpy('confirm') };
+    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 0.05, adiantamentos: [], bloqueio: 'A emissao pode estar incompleta.' }) };
+    c.confirmEmitirBoletos();
+    expect(c.alertService.info.calls.mostRecent().args[0]).toContain('será absorvido');
+    expect(c.alertService.error).not.toHaveBeenCalled();
+    expect(c.loadingCriaBoletos).toBeFalse();
+  });
   it('oferece confirmação acima da tolerância', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1 };

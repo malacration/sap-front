@@ -406,17 +406,18 @@ export class VendaFuturaSingleComponent implements OnInit {
           `Nº ${a.docNum} · DocEntry ${a.docEntry}: ${a.classe}, ${moeda(a.valor)}; considerado ${moeda(a.valorConsiderado)}`
         ).join('\n') || 'Nenhum adiantamento vinculado.';
         const avisos = previa.avisos?.length ? `\nAtenção:\n${previa.avisos.join('\n')}` : '';
-        if (previa.bloqueio) {
-          this.loadingCriaBoletos = false;
-          this.alertService.error(`${previa.bloqueio}${avisos}`);
-          return;
-        }
+        // Antes do bloqueio: com o saldo absorvido nao ha o que emitir, e o back tambem o devolve como bloqueio.
         if (Number(previa.saldo) <= 0.10) {
           this.loadingCriaBoletos = false;
           const motivo = Number(previa.saldo) > 0
             ? `O saldo restante de ${moeda(previa.saldo)} será absorvido (até R$ 0,10); nenhum novo adiantamento será gerado.`
             : 'Não há saldo a gerar.';
           this.alertService.info(`${motivo}\n${detalhes}${avisos}`);
+          return;
+        }
+        if (previa.bloqueio) {
+          this.loadingCriaBoletos = false;
+          this.alertService.error(`${previa.bloqueio}${avisos}`);
           return;
         }
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`, 'Gerar adiantamentos')
