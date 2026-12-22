@@ -242,7 +242,7 @@
           </div>
         }
 
-        @for (regra of regrasPendentes; track regra) {
+        @for (regra of regrasVisiveis; track regra) {
           <div class="border rounded p-2 mb-2">
             <div class="d-flex justify-content-between align-items-center">
               <span><i class="fas fa-lock"></i> {{ descricaoLiberacao[regra] || regra }}</span>
@@ -276,8 +276,8 @@
   <div class="row">
     <div class="col">
       <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="!podeConfirmar">{{ textos.confirmar }}</button>
-      @if (!podeConfirmar && motivoBloqueio && !erroPrevia) {
-        <small class="text-muted d-block mt-1">{{ motivoBloqueio }}</small>
+      @if (motivoAoLadoDoBotao; as motivo) {
+        <small class="text-muted d-block mt-1">{{ motivo }}</small>
       }
     </div>
   </div>

@@ -245,6 +245,18 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.freteManualPorUnidade).toBeNull();
   });
 
+  it('com erro na previa mostra o motivo uma vez e so oferece codigo para trocar uma liberacao ja usada', () => {
+    troca.previa.and.returnValue(of(previaOk({ erros: ['Existem entregas programadas'], podeConfirmar: false,
+      liberacoesNecessarias: ['INADIMPLENCIA_CONTRATO'], liberacoesFaltantes: ['INADIMPLENCIA_CONTRATO'] })));
+    retirar(); component.carregarPrevia().subscribe();
+    expect(component.regrasVisiveis).toEqual([]);
+    expect(component.motivoAoLadoDoBotao).toBeNull(); expect(component.podeConfirmar).toBeFalse();
+    component.liberacoes.set('INADIMPLENCIA_CONTRATO', { nonce: 'n' } as any);
+    expect(component.regrasVisiveis).toEqual(['INADIMPLENCIA_CONTRATO']);
+    component.previa.erros = [];
+    expect(component.motivoAoLadoDoBotao).toContain('Falta liberação');
+  });
+
   it('codigo vira nonce, vai na previa e libera o confirmar', () => {
     troca.previa.and.returnValue(of(previaOk({ liberacoesNecessarias: ['FRETE_TROCA'], liberacoesFaltantes: ['FRETE_TROCA'], podeConfirmar: false })));
     retirar();
@@ -487,6 +499,8 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     component.carregarPrevia().subscribe();
     expect(component.avisoAbaixoMinimo).toContain('fica com 30 un, abaixo do mínimo de 50 un da região');
     expect(component.avisoAbaixoMinimo).toContain('frete por unidade do contrato (R$');
+    expect(component.avisosGerais).toEqual(['Outro aviso']);
+    component.previa.avisos = ['Depois da troca o contrato fica abaixo do mínimo de entrega da região.', 'Outro aviso'];
     expect(component.avisosGerais).toEqual(['Outro aviso']);
     expect(component.podeConfirmar).toBeTrue();
   });

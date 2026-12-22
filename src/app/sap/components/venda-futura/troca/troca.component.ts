@@ -157,7 +157,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
   /** Avisos do back, sem o de abaixo do minimo (que a tela mostra em destaque junto do frete). */
   get avisosGerais() : string[] {
     const avisos = this.previa?.avisos ?? []
-    return this.avisoAbaixoMinimo ? avisos.filter(a => !a.includes('abaixo do minimo de entrega')) : avisos
+    return this.avisoAbaixoMinimo ? avisos.filter(a => !/abaixo do m[ií]nimo de entrega/i.test(a)) : avisos
   }
 
   /** Regiao e localidade do frete, com o papel delas no calculo. Nulo em retirada ou sem dado. */
@@ -259,6 +259,18 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
   get regrasPendentes() : Array<RegraLiberacao> {
     return this.previa?.liberacoesNecessarias ?? []
+  }
+
+  /** Com erro na previa um codigo nao resolve; a liberacao ja usada continua visivel para poder ser trocada. */
+  get regrasVisiveis() : Array<RegraLiberacao> {
+    return this.previa?.erros?.length ? this.regrasPendentes.filter(it => this.liberacoes.has(it)) : this.regrasPendentes
+  }
+
+  /** O erro da previa ja aparece no resultado: nao repete ao lado do botao. */
+  get motivoAoLadoDoBotao() : string | null {
+    const jaMostrado = this.condicaoOk && !this.carregandoPrevia && !this.previaDesatualizada
+      && (!!this.erroPrevia || !!this.previa?.erros?.length)
+    return this.podeConfirmar || jaMostrado ? null : this.motivoBloqueio
   }
 
   liberado(regra : RegraLiberacao) : boolean {
