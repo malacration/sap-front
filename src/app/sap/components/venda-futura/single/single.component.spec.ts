@@ -132,6 +132,28 @@ describe('VendaFuturaSingleComponent - tolerância da emissão', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - emissão interrompida', () => {
+  const montar = (extra: any) => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 };
+    c.alertService = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }), error: jasmine.createSpy('error') };
+    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 300, saldo: 200, bloqueio: null, adiantamentos: [], ...extra }) };
+    c.confirmEmitirBoletos();
+    return c.alertService.confirm.calls.mostRecent().args;
+  };
+  it('mostra só as parcelas que faltam e o que será mantido', () => {
+    const [texto, botao] = montar({ retomada: true, parcelas: [{ vencimento: '2027-02-10', valor: 100 }, { vencimento: [2027, 3, 10], valor: 100 }] });
+    expect(texto).toContain('já gerados serão mantidos');
+    expect(texto).toContain('10/02/2027'); expect(texto).toContain('10/03/2027');
+    expect(botao).toBe('Gerar parcelas restantes');
+  });
+  it('API sem os campos novos mantém o texto de hoje', () => {
+    const [texto, botao] = montar({});
+    expect(texto).not.toContain('interrompida'); expect(texto).not.toContain('undefined');
+    expect(botao).toBe('Gerar adiantamentos');
+  });
+});
+
 describe('VendaFuturaSingleComponent - saldo conferido', () => {
   it('sends the exact balance confirmed in the preview', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;

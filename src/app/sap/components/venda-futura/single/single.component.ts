@@ -422,7 +422,12 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.error(`${previa.bloqueio}${avisos}`);
           return;
         }
-        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`, 'Gerar adiantamentos')
+        const parcelas = (previa.parcelas ?? []).map(p => `• venc. ${this.dataCurta(p.vencimento)} · ${moeda(p.valor)}`).join('\n');
+        const plano = previa.retomada
+          ? `\nA emissão anterior foi interrompida. Os adiantamentos já gerados serão mantidos e só o que falta será gerado${parcelas ? ':\n' + parcelas : '.'}`
+          : parcelas && `\nParcelas a gerar:\n${parcelas}`;
+        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
+          previa.retomada ? 'Gerar parcelas restantes' : 'Gerar adiantamentos')
       .then(it => {
         if (it.isConfirmed) {
           const cryptoApi: any = globalThis.crypto;
@@ -444,6 +449,13 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
       }
     });
+  }
+
+  /** O back serializa LocalDate como ISO ou [ano, mes, dia]. */
+  private dataCurta(valor: string | number[]): string {
+    return Array.isArray(valor)
+      ? `${String(valor[2]).padStart(2, '0')}/${String(valor[1]).padStart(2, '0')}/${valor[0]}`
+      : typeof valor === 'string' ? valor.slice(0, 10).split('-').reverse().join('/') : 'Data indisponível';
   }
 
   private lerEmissao(salvo: string): EmissaoPendente | null {
@@ -605,9 +617,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   equalizarTitulos(): void {
     if (this.contratoEncerrado) return;
     const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const data = (valor: string | number[]) => Array.isArray(valor)
-      ? `${String(valor[2]).padStart(2, '0')}/${String(valor[1]).padStart(2, '0')}/${valor[0]}`
-      : typeof valor === 'string' ? valor.slice(0, 10).split('-').reverse().join('/') : 'Data indisponível';
+    const data = (valor: string | number[]) => this.dataCurta(valor);
     const linha = (t: { docNum: number; vencimento: string; valor: number }) => `Nº ${t.docNum} · venc. ${data(t.vencimento)} · ${moeda(t.valor)}`;
     this.equalizando = true;
     this.adiantamentoContratoService.previaEqualizacao(this.selected.DocEntry).subscribe({
