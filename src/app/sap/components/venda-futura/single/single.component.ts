@@ -1,4 +1,4 @@
-import { forkJoin } from 'rxjs';
+import { forkJoin, finalize } from 'rxjs';
 import { Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
@@ -117,6 +117,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     }
   }
 
+  erroBoletos = false; erroEntregas = false; erroPedidos = false; erroPendentes = false;
   loadingBoletos = true;
   loadingEntregas = true;
   loadingPedidos = true;
@@ -172,7 +173,22 @@ export class VendaFuturaSingleComponent implements OnInit {
       it.produtoEntregueLoading = true;
     });
 
-    this.vendaFuturaService.getEntregas(this.selected.DocEntry).subscribe(response => {
+    this.carregarEntregas();
+    this.carregarPedidos();
+
+    if (this.podeVerPendentesBaixa)
+      this.carregarPendentesBaixa();
+    else
+      this.loadingPendentes = false;
+  }
+
+  carregarEntregas(): void {
+    this.loadingEntregas = true; this.erroEntregas = false;
+    this.selected?.AR_CF_LINHACollection?.forEach(it => { it.entregue = 0; it.produtoEntregueLoading = true; });
+    this.vendaFuturaService.getEntregas(this.selected.DocEntry).pipe(finalize(() => {
+      this.loadingEntregas = false;
+      this.selected?.AR_CF_LINHACollection?.forEach(it => it.produtoEntregueLoading = false);
+    })).subscribe({ next: response => {
       this.entregasDocs = response;
       this.entregas = response.flatMap(entrega =>
         entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
@@ -190,40 +206,34 @@ export class VendaFuturaSingleComponent implements OnInit {
           produto.entregue += Number(item.formattedQuantityInvoice) || 0;
       });
 
-      this.loadingEntregas = false;
-      this.selected?.AR_CF_LINHACollection?.forEach(it => {
-        it.produtoEntregueLoading = false;
-      });
-    });
+    }, error: () => { this.erroEntregas = true; this.entregas = []; this.entregasDocs = []; } });
 
-    this.futureDeliverySalesService.getPedidosByContrato(this.selected.DocEntry).subscribe(response => {
+  }
+
+  carregarPedidos(): void {
+    this.loadingPedidos = true; this.erroPedidos = false;
+    this.futureDeliverySalesService.getPedidosByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingPedidos = false)).subscribe({ next: response => {
       this.pedidos = response.flatMap(entrega =>
         entrega.DocumentLines.map(line => {
           return Object.assign(new DocumentLines(), line, entrega)
         }));
 
-        this.loadingPedidos = false;
-    })
-
-    if (this.podeVerPendentesBaixa)
-      this.carregarPendentesBaixa();
-    else
-      this.loadingPendentes = false;
+    }, error: () => { this.erroPedidos = true; this.pedidos = []; } })
   }
 
   carregarPendentesBaixa(): void {
-    this.loadingPendentes = true;
-    this.vendaFuturaService.listarPendentesBaixa(this.selected.DocEntry).subscribe({
+    this.loadingPendentes = true; this.erroPendentes = false;
+    this.vendaFuturaService.listarPendentesBaixa(this.selected.DocEntry).pipe(finalize(() => this.loadingPendentes = false)).subscribe({
       next: (it) => { this.pendentesBaixa = it; },
-      complete: () => { this.loadingPendentes = false; }
+      error: () => { this.erroPendentes = true; this.pendentesBaixa = []; }
     });
   }
 
   carregarBoletos(): void {
-    this.loadingBoletos = true;
-    this.downPaymentService.getByContrato(this.selected.DocEntry).subscribe({
+    this.loadingBoletos = true; this.erroBoletos = false;
+    this.downPaymentService.getByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingBoletos = false)).subscribe({
       next: (it) => { this.boletos = it; },
-      complete: () => { this.loadingBoletos = false; }
+      error: () => { this.erroBoletos = true; this.boletos = []; }
     });
   }
 

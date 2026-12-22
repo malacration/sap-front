@@ -35,7 +35,7 @@
           <!-- Financeiro -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
-              [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('financeiro')">
+              (click)="toggleMenu('financeiro')">
               <i class="fa-solid fa-coins"></i> Financeiro
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'financeiro'">
@@ -97,7 +97,7 @@
           <!-- Produtos -->
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
-              [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('produtos')">
+              [disabled]="loadingEntregas || erroEntregas" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
@@ -111,15 +111,14 @@
           </div>
 
           <!-- Minutar Contrato -->
-          <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2"
-            [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes">
+          <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2">
             <i class="fa-solid fa-file-lines"></i> Minutar Contrato
           </button>
 
           <!-- Reversões -->
           <div class="btn-group btn-group-sm acoes-dropdown">
             <button type="button" class="btn btn-danger dropdown-toggle"
-              [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('reversoes')">
+              (click)="toggleMenu('reversoes')">
               <i class="fa-solid fa-rotate-left"></i> Reversões
             </button>
             <div class="dropdown-menu dropdown-menu-right" [class.show]="menuAberto === 'reversoes'">
@@ -214,13 +213,14 @@
           <dd class="col-sm">
             <app-tabs>
               <app-tab tabTitle="Produtos" [active]="true">
+                @if (erroEntregas) { <div class="alert alert-danger">Não foi possível carregar o saldo. <button type="button" class="btn btn-sm btn-light" (click)="carregarEntregas()">Tentar novamente</button></div> }
                 @if (loadingEntregas) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando produtos...</p>
                   </div>
                 }
-                @if (!loadingEntregas) {
+                @if (!loadingEntregas && !erroEntregas) {
                   <app-table
                     [content]="$safeNavigationMigration(selected?.AR_CF_LINHACollection)"
                     [definition]="definition"
@@ -230,13 +230,14 @@
               </app-tab>
 
               <app-tab tabTitle="Pedidos">
+                @if (erroPedidos) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarPedidos()">Tentar novamente</button></div> }
                 @if (loadingPedidos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando pedidos...</p>
                   </div>
                 }
-                @if (!loadingPedidos) {
+                @if (!loadingPedidos && !erroPedidos) {
                   <app-table
                     [content]="pedidos"
                     [definition]="documentDefinition">
@@ -245,6 +246,7 @@
               </app-tab>
 
               <app-tab tabTitle="Adiantamentos">
+                @if (erroBoletos) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarBoletos()">Tentar novamente</button></div> }
                 @if (loadingBoletos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
@@ -252,7 +254,7 @@
                   </div>
                 }
 
-                @if (!loadingBoletos) {
+                @if (!loadingBoletos && !erroBoletos) {
                   @if (boletos.length === 0) {
                     <div class="text-center text-muted py-4">
                       <i class="fas fa-file-invoice fa-2x mb-2"></i>
@@ -376,13 +378,14 @@
               </app-tab>
 
               <app-tab tabTitle="Entregas">
+                @if (erroEntregas) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarEntregas()">Tentar novamente</button></div> }
                 @if (loadingEntregas) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando entregas...</p>
                   </div>
                 }
-                @if (!loadingEntregas) {
+                @if (!loadingEntregas && !erroEntregas) {
                   <app-table
                     [content]="entregas"
                     [definition]="documentDefinition"
@@ -393,13 +396,14 @@
 
               @if (podeVerPendentesBaixa) {
                 <app-tab tabTitle="Pendentes de Baixa">
+                @if (erroPendentes) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarPendentesBaixa()">Tentar novamente</button></div> }
                   @if (loadingPendentes) {
                     <div class="tab-loading">
                       <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                       <p class="mt-2 text-muted small">Carregando pendências...</p>
                     </div>
                   }
-                  @if (!loadingPendentes) {
+                  @if (!loadingPendentes && !erroPendentes) {
                     @if (pendentesBaixa.length === 0) {
                       <div class="text-center text-muted py-4">
                         <i class="fas fa-check-circle fa-2x mb-2"></i>

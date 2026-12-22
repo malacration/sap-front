@@ -424,3 +424,18 @@ describe('Equalização - formatos de data', () => {
     expect(c.equalizando).toBeFalse();
   });
 });
+
+describe('VendaFuturaSingleComponent - falhas por aba', () => {
+  it('encerra carregamento, mostra erro e permite tentar novamente', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1, AR_CF_LINHACollection: [] };
+    c.vendaFuturaService = { getEntregas: jasmine.createSpy().and.returnValues(throwError(() => new Error('falha')), of([])),
+      listarPendentesBaixa: () => throwError(() => new Error('falha')) };
+    c.futureDeliverySalesService = { getPedidosByContrato: () => throwError(() => new Error('falha')) };
+    c.downPaymentService = { getByContrato: () => throwError(() => new Error('falha')) };
+    c.carregarEntregas(); c.carregarPedidos(); c.carregarBoletos(); c.carregarPendentesBaixa();
+    expect([c.loadingEntregas, c.loadingPedidos, c.loadingBoletos, c.loadingPendentes]).toEqual([false, false, false, false]);
+    expect([c.erroEntregas, c.erroPedidos, c.erroBoletos, c.erroPendentes]).toEqual([true, true, true, true]);
+    c.carregarEntregas(); expect(c.erroEntregas).toBeFalse();
+  });
+});
