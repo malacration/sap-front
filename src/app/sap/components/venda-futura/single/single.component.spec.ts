@@ -73,6 +73,18 @@ describe('VendaFuturaSingleComponent - status do boleto', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - uso do adiantamento', () => {
+  it('mostra uma vez por adiantamento e só quando o backend informa os dois valores', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as VendaFuturaSingleComponent;
+    c.boletos = [
+      { DocEntry: 1, ValorUsado: 30, ValorDisponivel: 70 }, { DocEntry: 1, ValorUsado: 30, ValorDisponivel: 70 },
+      { DocEntry: 2, ValorUsado: 0, ValorDisponivel: 50 }, { DocEntry: 3, ValorUsado: 100, ValorDisponivel: 0 },
+      { DocEntry: 4, ValorUsado: 0, ValorDisponivel: 0 }, { DocEntry: 5 }, { DocEntry: 6, ValorUsado: 10, ValorDisponivel: null },
+    ] as BoletoVf[];
+    expect(c.boletos.map((b, i) => c.mostraUso(b, i))).toEqual([true, false, true, true, false, false, false]);
+  });
+});
+
 describe('VendaFuturaSingleComponent - previa de emissao', () => {
   it('mostra o valor considerado dos devolvidos e permite cancelar', async () => {
     const component = Object.create(VendaFuturaSingleComponent.prototype) as any;

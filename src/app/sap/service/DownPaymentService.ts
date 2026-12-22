@@ -21,6 +21,9 @@ export interface BoletoVf {
   Recebimento?: string;
   StatusPagamento?: 'DEVOLVIDO' | 'CREDITO_DEVOLUCAO' | 'PAGO' | 'PARCIAL' | 'ABERTO' | null;
   PaidToDate?: number;
+  /** Quanto do adiantamento (nao da parcela) as entregas ja usaram e quanto resta. Ausentes se o SAP nao respondeu. */
+  ValorUsado?: number | null;
+  ValorDisponivel?: number | null;
   TaxaJurosMoraPercent?: number;
   JurosValor?: number;
   ValorTitulo?: number;

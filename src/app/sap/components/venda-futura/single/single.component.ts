@@ -385,6 +385,13 @@ export class VendaFuturaSingleComponent implements OnInit {
     return boleto.Recebimento ? 'badge-success' : 'badge-secondary';
   }
 
+  /** O valor e do adiantamento inteiro: com varias parcelas, aparece so no primeiro card dele. */
+  mostraUso(boleto: BoletoVf, i: number): boolean {
+    if (boleto.ValorUsado == null || boleto.ValorDisponivel == null) return false;
+    if (Number(boleto.ValorUsado) === 0 && Number(boleto.ValorDisponivel) === 0) return false;
+    return i === 0 || this.boletos[i - 1]?.DocEntry !== boleto.DocEntry;
+  }
+
   // ── Emitir boletos ───────────────────────────────────────────────────────
 
   loadingCriaBoletos = false;
