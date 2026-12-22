@@ -536,6 +536,28 @@ describe('VendaFuturaSingleComponent - falhas por aba', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - cancelar contrato', () => {
+  const montar = (loading: Promise<any>) => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1, U_status: 'aberto' };
+    c.alertService = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy('info'), loading: () => loading };
+    c.vendaFuturaService = { encerrarContrato: jasmine.createSpy('encerrar') };
+    c.recarregar = jasmine.createSpy('recarregar');
+    return c;
+  };
+  it('não promete encerrar os documentos vinculados e recarrega depois', async () => {
+    const c = montar(Promise.resolve());
+    c.encerrarContrato(); await Promise.resolve(); await Promise.resolve();
+    expect(c.alertService.confirm.calls.mostRecent().args[0]).not.toContain('encerrará todos os documentos');
+    expect(c.recarregar).toHaveBeenCalled();
+  });
+  it('recusa do servidor não recarrega nem anuncia sucesso', async () => {
+    const c = montar(Promise.reject({ status: 409 }));
+    c.encerrarContrato(); await new Promise(r => setTimeout(r));
+    expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.recarregar).not.toHaveBeenCalled();
+  });
+});
+
 describe('VendaFuturaSingleComponent - contrato encerrado', () => {
   it('não abre ações financeiras ou de produtos em contrato cancelado ou concluído', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;

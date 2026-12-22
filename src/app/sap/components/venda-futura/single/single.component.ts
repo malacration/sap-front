@@ -866,12 +866,13 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   encerrarContrato(): void {
     if (this.contratoEncerrado) return;
-    this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível e encerrará todos os documentos vinculados.', 'Cancelar contrato', true).then(it => {
+    this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível. Pendências de entrega ou de adiantamento impedem o cancelamento.', 'Cancelar contrato', true).then(it => {
       if (it.isConfirmed) {
         this.alertService.loading(this.vendaFuturaService.encerrarContrato(this.selected.DocEntry)).then(() => {
           this.alertService.info('Contrato cancelado com sucesso.');
           this.recarregar();
-        });
+        // a mensagem do back ja aparece pelo ErrorInterceptor
+        }).catch(() => {});
       }
     });
   }
