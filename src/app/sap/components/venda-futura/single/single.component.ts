@@ -17,6 +17,7 @@ import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
+import { mensagemErroVendaFutura } from '../mensagem-erro';
 
 interface EmissaoPendente { chave: string; valorConferido?: number; saldoConfirmado?: number; tentativas: number; legado?: boolean; }
 
@@ -386,17 +387,18 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (this.loadingCriaBoletos) return;
     const id = this.selected?.DocEntry;
     if (id == null) return;
-    let pendente: EmissaoPendente | null;
-    try {
-      const salvo = localStorage.getItem(this.chaveEmissao(id));
-      pendente = salvo !== null ? JSON.parse(salvo) : null;
-      if (salvo !== null && (!pendente || typeof pendente.chave !== 'string' || !pendente.chave ||
-          !Number.isFinite(pendente.valorConferido ?? pendente.saldoConfirmado) || !Number.isInteger(pendente.tentativas))) throw new Error();
-    } catch {
+    let salvo: string | null;
+    try { salvo = localStorage.getItem(this.chaveEmissao(id)); }
+    catch {
       this.alertService.error('Não foi possível consultar a confirmação salva. Verifique o armazenamento do navegador.');
       return;
     }
-    if (pendente) { this.enviarEmissao(id, pendente); return; }
+    if (salvo !== null) {
+      const pendente = this.lerEmissao(salvo);
+      if (pendente) this.enviarEmissao(id, pendente);
+      else this.oferecerDescarte(id, 'A confirmação salva neste navegador não pôde ser lida.');
+      return;
+    }
     if (this.contratoEncerrado) return;
     this.loadingCriaBoletos = true;
     this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
@@ -444,10 +446,67 @@ export class VendaFuturaSingleComponent implements OnInit {
     });
   }
 
+  private lerEmissao(salvo: string): EmissaoPendente | null {
+    try {
+      const pedido: EmissaoPendente | null = JSON.parse(salvo);
+      return pedido && typeof pedido.chave === 'string' && pedido.chave &&
+        Number.isFinite(pedido.valorConferido ?? pedido.saldoConfirmado) && Number.isInteger(pedido.tentativas) ? pedido : null;
+    } catch { return null; }
+  }
+
+  private limparEmissao(id: number): boolean {
+    try { localStorage.removeItem(this.chaveEmissao(id)); return true; }
+    catch {
+      this.alertService.error('Não foi possível limpar a confirmação salva. Verifique o armazenamento do navegador.');
+      return false;
+    }
+  }
+
+  /** Saida manual quando repetir a mesma confirmacao nao resolve: so descarta depois que o usuario diz que conferiu. */
+  private oferecerDescarte(id: number, motivo: string): void {
+    this.loadingCriaBoletos = false;
+    this.alertService.confirm(
+      `${motivo}\nConfira na aba Adiantamentos e com o financeiro o que já foi gerado para este contrato. ` +
+      'Depois de conferir, descarte a confirmação salva para abrir uma nova prévia.', 'Já conferi, descartar', true
+    ).then(res => {
+      if (!res.isConfirmed || this.loadingCriaBoletos || !this.limparEmissao(id)) return;
+      if (this.selected?.DocEntry === id) this.recarregar();
+      this.reabrirPrevia(id);
+    });
+  }
+
+  private reabrirPrevia(id: number): void {
+    if (this.selected?.DocEntry === id) this.confirmEmitirBoletos();
+  }
+
+  /** O servidor garantiu que nada foi gravado: a confirmacao antiga nao serve mais, so uma previa nova. */
+  private emissaoRecusada(id: number, mensagem: string): void {
+    this.loadingCriaBoletos = false;
+    if (!this.limparEmissao(id)) return;
+    if (this.selected?.DocEntry === id) this.recarregar();
+    Promise.resolve(this.alertService.error(mensagem)).then(() => this.reabrirPrevia(id));
+  }
+
+  /** Parte das parcelas foi gravada: o saldo mudou, entao o que falta sai de uma previa nova. */
+  private emissaoParcial(id: number, op: OperacaoContrato): void {
+    this.loadingCriaBoletos = false;
+    if (!this.limparEmissao(id)) return;
+    const gerados = (op.documentos ?? []).map(d => `• Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
+    this.alertService.atencao([
+      this.mensagemOperacao(op, 'A emissão foi interrompida antes de terminar.'),
+      gerados && `Já gerados:\n${gerados}`,
+      'Abra “Gerar adiantamentos” de novo para conferir as parcelas que faltam.',
+    ].filter(Boolean).join('\n'), 'Emissão incompleta');
+    if (this.selected?.DocEntry === id) this.recarregar();
+  }
+
+  private mensagemOperacao(op: OperacaoContrato, padrao: string): string {
+    return mensagemErroVendaFutura({ error: { mensagem: op.mensagem } }, padrao);
+  }
+
   private enviarEmissao(id: number, pedido: EmissaoPendente): void {
     if (pedido.legado) {
-      this.loadingCriaBoletos = false;
-      this.alertService.error('O resultado da emissão pelo sistema anterior não foi confirmado. Confira os adiantamentos com o financeiro antes de qualquer nova emissão.');
+      this.oferecerDescarte(id, 'O resultado da emissão pelo sistema anterior não foi confirmado.');
       return;
     }
     this.loadingCriaBoletos = true;
@@ -464,9 +523,9 @@ export class VendaFuturaSingleComponent implements OnInit {
       : { chave: pedido.chave, saldoConfirmado: pedido.saldoConfirmado! }).subscribe({
       next: op => {
         if (!op || !op.id || !op.situacao) return this.emissaoIncerta();
-        if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op);
+        if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op, primeiraTentativa);
         this.vendaFuturaService.aguardarEmissao(id, op).subscribe({
-          next: final => final ? this.finalizarEmissao(id, final) : this.emissaoIncerta(),
+          next: final => final ? this.finalizarEmissao(id, final, primeiraTentativa) : this.emissaoIncerta(),
           error: () => this.emissaoIncerta(),
         });
       },
@@ -492,13 +551,16 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.alertService.error('Não foi possível confirmar o resultado da emissão. Use “Retomar emissão” no menu Financeiro antes de gerar novos adiantamentos.');
   }
 
-  private finalizarEmissao(id: number, op: OperacaoContrato): void {
-    if (op.situacao !== 'CONCLUIDO') {
-      this.loadingCriaBoletos = false;
-      this.alertService.error(op.mensagem ?? 'A emissão precisa ser retomada com a mesma confirmação.');
-      return;
-    }
-    this.concluirEmissao(id, op.avisos ?? []);
+  private finalizarEmissao(id: number, op: OperacaoContrato, primeiraTentativa: boolean): void {
+    if (op.situacao === 'CONCLUIDO') return this.concluirEmissao(id, op.avisos ?? []);
+    if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'PREVIA_DIVERGENTE')
+      return this.emissaoRecusada(id, this.mensagemOperacao(op, 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.'));
+    if (op.codigo === 'GRAVADO_PARCIAL') return this.emissaoParcial(id, op);
+    // Sem codigo conhecido o resultado e incerto: guarda a chave. Se repetir tambem falhou, oferece a saida manual.
+    const mensagem = this.mensagemOperacao(op, 'A emissão precisa ser retomada com a mesma confirmação.');
+    if (!primeiraTentativa) return this.oferecerDescarte(id, mensagem);
+    this.loadingCriaBoletos = false;
+    this.alertService.error(mensagem);
   }
 
   private concluirEmissao(id: number, avisos: string[]): void {

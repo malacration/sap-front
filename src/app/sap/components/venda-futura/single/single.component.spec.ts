@@ -212,7 +212,8 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       iniciarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'PENDENTE' })),
       aguardarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'CONCLUIDO', avisos: [] })),
       emitirBoletos: jasmine.createSpy().and.returnValue(of({ avisos: [] })) };
-    alerts = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy(), error: jasmine.createSpy() };
+    alerts = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy(), error: jasmine.createSpy(),
+      atencao: jasmine.createSpy() };
     c = Object.create(VendaFuturaSingleComponent.prototype); c.selected = { DocEntry: 77 };
     c.vendaFuturaService = service; c.alertService = alerts; c.recarregar = jasmine.createSpy();
   });
@@ -248,7 +249,9 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     service.aguardarEmissao.and.returnValue(throwError(() => new Error('timeout')));
     c.confirmEmitirBoletos(); await Promise.resolve();
     const saved = JSON.parse(localStorage.getItem(chave)!);
-    c.confirmEmitirBoletos(); c.confirmEmitirBoletos();
+    alerts.confirm.and.resolveTo({ isConfirmed: false });
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    c.confirmEmitirBoletos(); await Promise.resolve();
     expect(JSON.parse(localStorage.getItem(chave)!).chave).toBe(saved.chave);
     expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
   });
@@ -261,20 +264,70 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
   it('never repeats an ambiguous legacy GET or falls back after a prior unknown POST', async () => {
     service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 404 })));
     service.emitirBoletos.and.returnValue(of(null));
-    c.confirmEmitirBoletos(); await Promise.resolve(); c.confirmEmitirBoletos();
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    alerts.confirm.and.resolveTo({ isConfirmed: false });
+    c.confirmEmitirBoletos(); await Promise.resolve();
     expect(service.emitirBoletos).toHaveBeenCalledTimes(1); expect(c.temEmissaoPendente).toBeTrue();
+    alerts.confirm.and.resolveTo({ isConfirmed: true });
     localStorage.removeItem(chave); service.iniciarEmissao.calls.reset(); service.emitirBoletos.calls.reset();
     service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 0 })), throwError(() => ({ status: 404 })));
     c.confirmEmitirBoletos(); await Promise.resolve(); c.confirmEmitirBoletos();
     expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
   });
-  it('fails closed when saved state is malformed', () => {
+  it('fails closed when saved state is malformed, unless the user discards it', async () => {
     localStorage.setItem(chave, '');
-    c.confirmEmitirBoletos();
+    alerts.confirm.and.resolveTo({ isConfirmed: false });
+    c.confirmEmitirBoletos(); await Promise.resolve();
     expect(service.previaAdiantamentos).not.toHaveBeenCalled();
     expect(service.iniciarEmissao).not.toHaveBeenCalled();
-    expect(alerts.error).toHaveBeenCalled();
+    expect(alerts.confirm.calls.mostRecent().args[1]).toBe('Já conferi, descartar');
     expect(c.temEmissaoPendente).toBeTrue();
+    alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
+    c.confirmEmitirBoletos(); await Promise.resolve(); await Promise.resolve();
+    expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
+    expect(c.temEmissaoPendente).toBeFalse();
+  });
+  for (const codigo of ['NADA_GRAVADO', 'PREVIA_DIVERGENTE']) {
+    it(`${codigo}: drops the saved key and opens a fresh preview`, async () => {
+      service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', codigo, mensagem: 'O saldo do contrato mudou.', documentos: [] }));
+      alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
+      service.previaAdiantamentos.and.returnValues(of({ total: 100, saldo: 80, adiantamentos: [] }), of({ total: 100, saldo: 60, adiantamentos: [] }));
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      expect(alerts.error).toHaveBeenCalledWith('O saldo do contrato mudou.');
+      expect(c.temEmissaoPendente).toBeFalse();
+      await Promise.resolve(); await Promise.resolve();
+      expect(service.previaAdiantamentos).toHaveBeenCalledTimes(2);
+      expect(alerts.confirm.calls.mostRecent().args[0]).toContain('60,00');
+      expect(service.iniciarEmissao).toHaveBeenCalledTimes(1);
+      expect(c.recarregar).toHaveBeenCalled(); expect(c.loadingCriaBoletos).toBeFalse();
+    });
+  }
+  it('GRAVADO_PARCIAL: drops the key, reloads and lists what was created, without issuing again', async () => {
+    service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', codigo: 'GRAVADO_PARCIAL', mensagem: 'Parcela 2 falhou.',
+      documentos: [{ tipo: 'ADIANTAMENTO', docEntry: 9, docNum: 90 }] }));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    const texto = alerts.atencao.calls.mostRecent().args[0];
+    expect(texto).toContain('Parcela 2 falhou.'); expect(texto).toContain('Nº 90 (DocEntry 9)');
+    expect(c.temEmissaoPendente).toBeFalse(); expect(c.recarregar).toHaveBeenCalled();
+    expect(service.iniciarEmissao).toHaveBeenCalledTimes(1); expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
+  });
+  it('error without a code: keeps the key first and only offers to discard after a failed retry', async () => {
+    service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem: 'Resultado desconhecido.', documentos: [] }));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(c.temEmissaoPendente).toBeTrue(); expect(alerts.confirm).toHaveBeenCalledTimes(1);
+    alerts.confirm.and.resolveTo({ isConfirmed: false });
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(service.iniciarEmissao.calls.argsFor(0)).toEqual(service.iniciarEmissao.calls.argsFor(1));
+    expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Resultado desconhecido.');
+    expect(c.temEmissaoPendente).toBeTrue();
+  });
+  it('legacy issuance without a known result can be discarded after checking', async () => {
+    localStorage.setItem(chave, JSON.stringify({ chave: 'legacy-key', valorConferido: 80, tentativas: 1, legado: true }));
+    alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(service.iniciarEmissao).not.toHaveBeenCalled();
+    expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
+    expect(c.temEmissaoPendente).toBeFalse();
   });
   it('does not call the server if persistence fails', async () => {
     spyOn(localStorage, 'setItem').and.throwError('storage full');
