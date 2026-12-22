@@ -413,3 +413,14 @@ describe('VendaFuturaSingleComponent - recarregar depois de uma operacao', () =>
   });
 });
 });
+
+describe('Equalização - formatos de data', () => {
+  it('apresenta a data em array e libera ao cancelar', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 }; c.alertService = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: false }) };
+    c.adiantamentoContratoService = { previaEqualizacao: () => of({ total: 10, bloqueios: [], mantidos: [], cancelar: [], novos: [{ vencimento: [2026, 12, 22], valor: 10 }] }) };
+    c.equalizarTitulos(); await Promise.resolve();
+    expect(c.alertService.confirm.calls.mostRecent().args[0]).toContain('22/12/2026');
+    expect(c.equalizando).toBeFalse();
+  });
+});

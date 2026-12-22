@@ -507,7 +507,9 @@ export class VendaFuturaSingleComponent implements OnInit {
   /** Cancela os adiantamentos sem pagamento e emite o que falta em cada parcela da condição. */
   equalizarTitulos(): void {
     const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const data = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+    const data = (valor: string | number[]) => Array.isArray(valor)
+      ? `${String(valor[2]).padStart(2, '0')}/${String(valor[1]).padStart(2, '0')}/${valor[0]}`
+      : typeof valor === 'string' ? valor.slice(0, 10).split('-').reverse().join('/') : 'Data indisponível';
     const linha = (t: { docNum: number; vencimento: string; valor: number }) => `Nº ${t.docNum} · venc. ${data(t.vencimento)} · ${moeda(t.valor)}`;
     this.equalizando = true;
     this.adiantamentoContratoService.previaEqualizacao(this.selected.DocEntry).subscribe({
@@ -522,6 +524,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.info('Os títulos do contrato já estão equalizados.');
           return;
         }
+        try {
         const texto = [
           `Total do contrato: ${moeda(previa.total)}`,
           `Mantidos (com pagamento): ${previa.mantidos.map(linha).join('; ') || 'nenhum'}`,
@@ -545,6 +548,10 @@ export class VendaFuturaSingleComponent implements OnInit {
             error: () => { this.equalizando = false; },
           });
         });
+        } catch {
+          this.equalizando = false;
+          this.alertService.error('Não foi possível apresentar a prévia da equalização. Tente novamente.');
+        }
       },
       error: () => { this.equalizando = false; },
     });

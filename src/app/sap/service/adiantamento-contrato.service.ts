@@ -77,7 +77,7 @@ export interface PreviaEqualizacao {
   total: number;
   mantidos: TituloEqualizacao[];
   cancelar: TituloEqualizacao[];
-  novos: Array<{ vencimento: string; valor: number }>;
+  novos: Array<{ vencimento: string | number[]; valor: number }>;
   bloqueios: string[];
 }
 
