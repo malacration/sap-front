@@ -16,7 +16,7 @@ export class DevolucaoEntregaComponent implements OnInit {
   static readonly PAPEL = 'vf_devolucao_entrega';
   @Output() concluida = new EventEmitter<OperacaoContrato>();
   @ViewChild('modal', { static: true }) modal: ModalComponent;
-  contrato: number; nota: number;
+  contrato: number; nota: number; notaFiscal: string | number | null = null;
   itens: ItensDevolucao | null = null;
   previa: PreviaDevolucaoV2 | null = null;
   quantidades: Record<number, number> = {};
@@ -37,9 +37,9 @@ export class DevolucaoEntregaComponent implements OnInit {
     DocumentLines.podeEmitirDevolucao = this.authService.hasRole('admin') || this.authService.hasRole(DevolucaoEntregaComponent.PAPEL);
   }
 
-  abrir(contrato: number, nota: number): void {
+  abrir(contrato: number, nota: number, notaFiscal: string | number | null = null): void {
     if (this.executando || this.carregando) return;
-    this.contrato = contrato; this.nota = nota; this.itens = null; this.previa = null;
+    this.contrato = contrato; this.nota = nota; this.notaFiscal = notaFiscal; this.itens = null; this.previa = null;
     this.quantidades = {}; this.lotesSelecionados = {}; this.lotesDisponiveis = {};
     this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.revisao++;
     try {

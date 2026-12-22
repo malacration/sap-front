@@ -664,7 +664,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   action(event: ActionReturn): void {
     if (this.contratoEncerrado) return;
     if (event.type === 'emitirDevolucao') {
-      this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry);
+      this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry, event.data.SequenceSerial ?? event.data.DocNum);
     }
     if (event.type === 'baixarSpread') {
       this.baixarComSpread(event.data.DocEntry, event.data.DocNum);

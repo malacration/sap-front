@@ -17,7 +17,7 @@
       }
     }
     @if (itens && !carregando) {
-      <p>Nota fiscal: <b>{{ itens.notaNum }}</b></p>
+      <p>Nota fiscal: <b>{{ notaFiscal ?? itens.notaNum }}</b></p>
       @for (bloqueio of itens.bloqueios; track $index) {
         <div class="alert alert-danger py-1">{{ bloqueio.mensagem }}</div>
       }
