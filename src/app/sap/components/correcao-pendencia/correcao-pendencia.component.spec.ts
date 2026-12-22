@@ -93,6 +93,19 @@ describe('CorrecaoPendenciaComponent', () => {
     expect(service.aplicar).not.toHaveBeenCalled();
   });
 
+  it('abre nas pendentes, mantém à vista a que acabou de ser aplicada e deixa a resolvida por último em Todas', async () => {
+    service.previa.and.returnValue(previa([item('D', 'APLICADA'), item('A'), item('B', 'DIVERGENTE')]));
+    await component.verificar();
+    expect(component.visiveis.map(i => i.id)).toEqual(['A', 'B']); expect(component.pendentes).toBe(2);
+    service.previa.and.returnValue(previa([item('D', 'APLICADA'), item('A', 'APLICADA'), item('B', 'DIVERGENTE')]));
+    await component.aplicar(component.previa.itens[1]);
+    expect(component.visiveis.map(i => i.id)).toEqual(['B', 'A']); expect(component.resultados['A'].ok).toBeTrue();
+    await component.verificar();
+    expect(component.visiveis.map(i => i.id)).toEqual(['B']);
+    component.situacao = '';
+    expect(component.visiveis.map(i => i.id)).toEqual(['B', 'D', 'A']);
+  });
+
   it('filtra por texto e situação', async () => {
     await component.verificar();
     component.situacao = 'DIVERGENTE';

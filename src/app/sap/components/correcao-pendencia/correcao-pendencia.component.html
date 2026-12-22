@@ -31,6 +31,7 @@
           <div class="col-md-4 mb-2">
             <label for="situacao-correcao">Situação</label>
             <select id="situacao-correcao" class="form-control" [(ngModel)]="situacao">
+              <option value="PENDENTES">Pendentes ({{pendentes}})</option>
               <option value="">Todas ({{previa.itens.length}})</option>
               @for (s of ordem; track s) {
                 <option [value]="s">{{situacoes[s].texto}} ({{quantidade(s)}})</option>
@@ -39,6 +40,9 @@
           </div>
         </div>
         <p class="text-muted" aria-live="polite">{{visiveis.length}} de {{previa.itens.length}} exibida(s).</p>
+        @if (!pendentes && situacao === 'PENDENTES') {
+          <div class="alert alert-success">Todas as correções da lista já foram resolvidas.</div>
+        }
         <div class="table-responsive">
           <table class="table table-sm table-striped">
             <thead><tr><th>Contrato</th><th>Pendência</th><th class="text-right">Valor</th><th>O que será feito</th><th>Situação</th></tr></thead>

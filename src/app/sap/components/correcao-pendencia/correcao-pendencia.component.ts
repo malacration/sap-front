@@ -24,7 +24,8 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   aplicando: string = null;
   confirmando = false;
   filtro = '';
-  situacao: SituacaoCorrecao | '' = '';
+  /** PENDENTES = tudo menos a resolvida; '' = todas. */
+  situacao: SituacaoCorrecao | 'PENDENTES' | '' = 'PENDENTES';
   erro = '';
   resultados: Record<string, ResultadoCorrecao> = {};
   private destruido = new Subject<void>();
@@ -44,9 +45,16 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   get ocupado(): boolean { return this.carregando || this.confirmando || !!this.aplicando; }
   get visiveis(): CorrecaoPendencia[] {
     const filtro = this.filtro.trim().toLocaleLowerCase();
-    return (this.previa?.itens || []).filter(it => (!this.situacao || it.situacao === this.situacao) &&
+    const itens = (this.previa?.itens || []).filter(it => this.naSituacao(it) &&
       `${it.id} ${it.contrato} ${it.documento} ${it.titulo}`.toLocaleLowerCase().includes(filtro));
+    return [...itens.filter(it => it.situacao !== 'APLICADA'), ...itens.filter(it => it.situacao === 'APLICADA')];
   }
+  /** A que acabou de ser aplicada continua em "Pendentes", senao o resultado sumiria da tela junto com a linha. */
+  private naSituacao(it: CorrecaoPendencia): boolean {
+    if (this.situacao === 'PENDENTES') return it.situacao !== 'APLICADA' || !!this.resultados[it.id];
+    return !this.situacao || it.situacao === this.situacao;
+  }
+  get pendentes(): number { return (this.previa?.itens || []).length - this.quantidade('APLICADA'); }
   quantidade(situacao: SituacaoCorrecao): number { return (this.previa?.itens || []).filter(it => it.situacao === situacao).length; }
 
   podeAplicar(item: CorrecaoPendencia): boolean {
