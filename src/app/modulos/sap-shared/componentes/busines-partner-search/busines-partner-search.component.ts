@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { SearchComponent } from '../../../../shared/components/search/search.component';
 import { BusinessPartnerDefinition } from '../../../../sap/model/business-partner/business-partner-definition';
 import { BusinessPartnerService } from '../../_services/business-partners.service';
 import { SearchService } from '../../../../sap/service/search.service';
@@ -14,6 +15,9 @@ import { BusinessPartner } from '../../../../sap/model/business-partner/business
     standalone: false
 })
 export class BusinesPartnerSearchComponent {
+
+  @ViewChild(SearchComponent) private searchComponent: SearchComponent<BusinessPartner>;
+  limpar(): void { this.searchComponent?.clear(); }
 
   businessPartnerDefinition = new BusinessPartnerDefinition().getDefinition()
 

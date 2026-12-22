@@ -1,4 +1,6 @@
-import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { BranchSelectComponent } from '../../../modulos/sap-shared/componentes/branch/branch-select.component';
+import { BusinesPartnerSearchComponent } from '../../../modulos/sap-shared/componentes/busines-partner-search/busines-partner-search.component';
 import { AuthService } from '../../../shared/service/auth.service';
 import { Page } from '../../model/page.model';
 import { Column } from '../../../shared/components/table/column.model';
@@ -20,6 +22,8 @@ import { DocumentLines } from '../../model/markting/future-delivery-sales';
     standalone: false
 })
 export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
+  @ViewChild(BranchSelectComponent) filialSelect: BranchSelectComponent;
+  @ViewChild(BusinesPartnerSearchComponent) parceiroSearch: BusinesPartnerSearchComponent;
   nomeUsuario: string;
   loading = false;
   /** Ja houve uma busca concluida: so entao a tabela vazia vira a mensagem de "nenhum contrato". */
@@ -179,7 +183,9 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.idContrato = '';
     this.cardCode = '-1';
     this.status = 'aberto';
-    this.ngOnInit();
+    this.filialSelect?.limpar();
+    this.parceiroSearch?.limpar();
+    this.loadInicial();
   }
 
   selectParceiro($event) {

@@ -1,6 +1,7 @@
-import { Component, EventEmitter, Input, OnInit, OnDestroy, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, OnDestroy, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BranchService } from '../../../../sap/service/branch.service';
 import { Branch } from '../../../../sap/model/branch';
 import { Option } from '../../../../sap/model/form/option';
@@ -18,6 +19,9 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
   constructor(private service : BranchService){
 
   }
+
+  @ViewChild(SelectComponent) private selectComponent: SelectComponent;
+  limpar(): void { this.selected = null; this.selectComponent?.unselect(); }
 
   private selectedValue : string | number | Branch = null
   selectedBranch : Branch = null
