@@ -32,7 +32,8 @@
             @for (def of definition; track def) {
               <td scope="col"
                 [ngClass]="getCellClass(item, def)"
-                [class.table-cell-wrap]="def.wrap">
+                [class.table-cell-wrap]="def.wrap"
+                [class.text-nowrap]="def.nowrap">
                 @if (renderContent(item, def)) {
                   <div [innerHTML]="renderContent(item, def)  | appSafeHtml"></div>
                 }

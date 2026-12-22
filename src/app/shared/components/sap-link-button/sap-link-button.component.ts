@@ -22,6 +22,8 @@ export class SapLinkButtonComponent {
    * chave continua sendo util.
    */
   @Input() somenteCopiar = false;
+  /** Texto longo (nome de cliente) quebra a linha em vez de empurrar o botao de copiar para fora do card. */
+  @Input() quebrarTexto = false;
   @Input() buttonClass = 'btn-outline-info';
   @Input() title = 'Abrir em nova aba';
   copiado = false;

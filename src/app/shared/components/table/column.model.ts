@@ -6,6 +6,7 @@ export class Column {
   sticky = false
   highlightNegative = false
   wrap = false
+  nowrap = false
   clickable = false
   
   constructor(label : string, property : string, html : string = null, sticky : boolean = false,highlightNegative: boolean = false ){
@@ -18,6 +19,12 @@ export class Column {
 
   withWrap() : Column {
     this.wrap = true
+    return this
+  }
+
+  /** Status e valores: nunca quebra no meio. */
+  withNoWrap() : Column {
+    this.nowrap = true
     return this
   }
 

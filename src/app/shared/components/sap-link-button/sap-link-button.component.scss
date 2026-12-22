@@ -56,3 +56,23 @@
   border-bottom-left-radius: 0.2rem;
   margin-left: 0;
 }
+
+.sap-link-button-group--quebra {
+  max-width: 100%;
+
+  .sap-link-button,
+  .sap-link-button__main {
+    min-width: 0;
+  }
+
+  .sap-link-button__label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .sap-link-button__external,
+  .sap-link-button-copy {
+    flex-shrink: 0;
+  }
+}

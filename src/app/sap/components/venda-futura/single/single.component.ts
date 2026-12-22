@@ -455,7 +455,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         const detalhes = previa.adiantamentos.length
           ? 'Adiantamentos do contrato:\n' + previa.adiantamentos.map(a =>
             `• Nº ${a.docNum} · ${rotuloClasseAdiantamento(a.classe)} · ${moeda(a.valor)}` +
-            (Number(a.valorConsiderado) !== Number(a.valor) ? ` (conta ${moeda(a.valorConsiderado)})` : '')).join('\n')
+            (Number(a.valorConsiderado) !== Number(a.valor) ? ` (considerado ${moeda(a.valorConsiderado)})` : '')).join('\n')
           : 'Nenhum adiantamento vinculado.';
         const avisos = previa.avisos?.length ? `\nAtenção:\n${previa.avisos.join('\n')}` : '';
         // Antes do bloqueio: com o saldo absorvido nao ha o que emitir, e o back tambem o devolve como bloqueio.
@@ -968,24 +968,24 @@ export class VendaFuturaSingleComponent implements OnInit {
   definition = [
     new Column('Código do Item', 'U_itemCode'),
     new Column('Descrição', 'U_description'),
-    new Column('Preço Negociado', 'precoNegociadoCurrency'),
+    new Column('Preço Negociado', 'precoNegociadoCurrency').withNoWrap(),
     new Column('Quantidade', 'U_quantity'),
     new Column('Qtd. retirada', 'quantidadeEntregue'),
     new Column('Qtd. Disponível', 'qtdDisponivel'),
-    new Column('Total', 'totalCurrency'),
+    new Column('Total', 'totalCurrency').withNoWrap(),
   ];
 
   documentDefinition = [
     new Column('ID', 'documentRouterLink'),
     new Column('Tipo de Nota', 'tipoDocumentoHtml'),
-    new Column('Status', 'documentStatus'),
+    new Column('Status', 'documentStatus').withNoWrap(),
     new Column('Número da Nota', 'SequenceSerial'),
     new Column('Data de Emissão', 'formattedDocDate'),
     new Column('Código do Item', 'ItemCode'),
     new Column('Descrição do Item', 'ItemDescription'),
-    new Column('Preço', 'precoCurrency'),
+    new Column('Preço', 'precoCurrency').withNoWrap(),
     new Column('Entregue', 'quantidadeHtml'),
-    new Column('Total', 'totalLinhaCurrency'),
+    new Column('Total', 'totalLinhaCurrency').withNoWrap(),
   ];
 
   pedidoDefinition = this.documentDefinition.map(coluna => {
@@ -998,9 +998,9 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   pendentesDefinition = [
     new Column('Nota', 'DocNum'),
-    new Column('Valor da Nota', 'valorNotaCurrency'),
-    new Column('Adiantamento Aplicável', 'valorAplicavelCurrency'),
-    new Column('Diferença', 'diferencaCurrency'),
+    new Column('Valor da Nota', 'valorNotaCurrency').withNoWrap(),
+    new Column('Adiantamento Aplicável', 'valorAplicavelCurrency').withNoWrap(),
+    new Column('Diferença', 'diferencaCurrency').withNoWrap(),
     new Column('Orientação', 'orientacao'),
   ];
 }

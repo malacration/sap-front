@@ -120,4 +120,15 @@
 
 .card-header .card-tools { gap: .25rem; max-width: 100%; }
 .card-body dd { min-width: 0; overflow-wrap: anywhere; }
+// as tabelas das abas ficam dentro de um dd: ali a quebra em qualquer letra partia "Fechado" e "R$ 1.250,00"
+.card-body dd app-tabs { overflow-wrap: normal; }
+
+// Celular: o menu ocupa a largura do cabecalho, abaixo dos botoes, em vez de sair da tela a partir do botao.
+@media (max-width: 767.98px) {
+  .card-header .card-tools { position: relative; }
+  .acoes-dropdown { position: static; }
+  .acoes-dropdown .dropdown-menu,
+  .acoes-dropdown .dropdown-menu-right { left: 0; right: 0; max-width: 100%; }
+  .acoes-dropdown .dropdown-item { white-space: normal; }
+}
 .tab-content { overflow-x: auto; }
