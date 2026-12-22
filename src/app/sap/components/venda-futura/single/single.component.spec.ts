@@ -77,13 +77,13 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
   it('mostra o valor considerado dos devolvidos e permite cancelar', async () => {
     const component = Object.create(VendaFuturaSingleComponent.prototype) as any;
     const confirm = jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false });
-    const emitir = jasmine.createSpy('emitirBoletos');
+    const emitir = jasmine.createSpy('iniciarEmissao');
     component.alertService = { confirm };
     component.vendaFuturaService = {
       previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [
         { docNum: 2, docEntry: 3, classe: 'DEVOLVIDO', valor: 50, valorConsiderado: 20 }
       ] }),
-      emitirBoletos: emitir,
+      iniciarEmissao: emitir,
     };
     component.selected = { DocEntry: 1 };
 
@@ -104,11 +104,11 @@ describe('VendaFuturaSingleComponent - tolerância da emissão', () => {
       const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
       c.selected = { DocEntry: 1 };
       c.alertService = { info: jasmine.createSpy('info'), confirm: jasmine.createSpy('confirm') };
-      c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo, adiantamentos: [] }), emitirBoletos: jasmine.createSpy('emitir') };
+      c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo, adiantamentos: [] }), iniciarEmissao: jasmine.createSpy('emitir') };
       c.confirmEmitirBoletos();
       expect(c.alertService.info.calls.mostRecent().args[0]).toContain('será absorvido');
       expect(c.alertService.confirm).not.toHaveBeenCalled();
-      expect(c.vendaFuturaService.emitirBoletos).not.toHaveBeenCalled();
+      expect(c.vendaFuturaService.iniciarEmissao).not.toHaveBeenCalled();
     });
   }
   it('absorve o saldo mesmo quando a prévia também devolve um bloqueio', () => {
@@ -232,8 +232,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     localStorage.removeItem(chave);
     service = { previaAdiantamentos: jasmine.createSpy().and.returnValue(of({ total: 100, saldo: 80, adiantamentos: [] })),
       iniciarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'PENDENTE' })),
-      aguardarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'CONCLUIDO', avisos: [] })),
-      emitirBoletos: jasmine.createSpy().and.returnValue(of({ avisos: [] })) };
+      aguardarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'CONCLUIDO', avisos: [] })) };
     alerts = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy(), error: jasmine.createSpy(),
       atencao: jasmine.createSpy() };
     c = Object.create(VendaFuturaSingleComponent.prototype); c.selected = { DocEntry: 77 };
@@ -261,11 +260,6 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(chave)).toBeNull();
   });
-  it('retries an earlier saved alias with exactly the same request body', () => {
-    localStorage.setItem(chave, JSON.stringify({ chave: 'legacy-key', saldoConfirmado: 80, tentativas: 1 }));
-    c.confirmEmitirBoletos();
-    expect(service.iniciarEmissao).toHaveBeenCalledWith(77, { chave: 'legacy-key', saldoConfirmado: 80 });
-  });
   it('keeps pending on null result, error operation and polling failure', async () => {
     service.iniciarEmissao.and.returnValues(of(null), of({ id: 'op', situacao: 'ERRO', mensagem: 'Retome' }), of({ id: 'op', situacao: 'PENDENTE' }));
     service.aguardarEmissao.and.returnValue(throwError(() => new Error('timeout')));
@@ -275,28 +269,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     c.confirmEmitirBoletos(); await Promise.resolve();
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(JSON.parse(localStorage.getItem(chave)!).chave).toBe(saved.chave);
-    expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
-  });
-  it('falls back to GET only after the first POST returns 404', async () => {
-    service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 404 })));
-    c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(service.emitirBoletos).toHaveBeenCalledWith(77, 80);
-    expect(localStorage.getItem(chave)).toBeNull();
-  });
-  it('never repeats an ambiguous legacy GET or falls back after a prior unknown POST', async () => {
-    service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 404 })));
-    service.emitirBoletos.and.returnValue(of(null));
-    c.confirmEmitirBoletos(); await Promise.resolve();
-    alerts.confirm.and.resolveTo({ isConfirmed: false });
-    c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(service.emitirBoletos).toHaveBeenCalledTimes(1); expect(c.temEmissaoPendente).toBeTrue();
-    alerts.confirm.and.resolveTo({ isConfirmed: true });
-    localStorage.removeItem(chave); service.iniciarEmissao.calls.reset(); service.emitirBoletos.calls.reset();
-    service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 0 })), throwError(() => ({ status: 404 })));
-    c.confirmEmitirBoletos(); await Promise.resolve();
-    alerts.confirm.and.resolveTo({ isConfirmed: false });
-    c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
+    expect(service.iniciarEmissao).toHaveBeenCalledTimes(3); expect(c.temEmissaoPendente).toBeTrue();
   });
   it('fails closed when saved state is malformed, unless the user discards it', async () => {
     localStorage.setItem(chave, '');
@@ -345,7 +318,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Resultado desconhecido.');
     expect(c.temEmissaoPendente).toBeTrue();
   });
-  for (const status of [400, 409]) {
+  for (const status of [400, 404, 409]) {
     it(`HTTP ${status} on the first POST: nothing started, so a fresh preview opens`, async () => {
       service.iniciarEmissao.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Contrato em uso.' } })));
       alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
@@ -369,22 +342,16 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       expect(c.temEmissaoPendente).toBeTrue(); expect(alerts.confirm).toHaveBeenCalledTimes(1);
     });
   }
-  it('a refused retry says nothing about the earlier attempt: 409 keeps the key, 403 only offers to discard', async () => {
+  it('a refused retry says nothing about the earlier attempt: 409 keeps the key, 403 and 404 only offer to discard', async () => {
     localStorage.setItem(chave, JSON.stringify({ chave: 'saved-key', valorConferido: 80, tentativas: 1 }));
-    service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 409 })), throwError(() => ({ status: 403 })));
+    service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 409 })), throwError(() => ({ status: 403 })), throwError(() => ({ status: 404 })));
     alerts.confirm.and.resolveTo({ isConfirmed: false });
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(alerts.confirm).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(alerts.confirm).toHaveBeenCalledTimes(1); expect(c.temEmissaoPendente).toBeTrue();
-  });
-  it('legacy issuance without a known result can be discarded after checking', async () => {
-    localStorage.setItem(chave, JSON.stringify({ chave: 'legacy-key', valorConferido: 80, tentativas: 1, legado: true }));
-    alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
     c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(service.iniciarEmissao).not.toHaveBeenCalled();
-    expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
-    expect(c.temEmissaoPendente).toBeFalse();
+    expect(alerts.confirm).toHaveBeenCalledTimes(2); expect(c.temEmissaoPendente).toBeTrue();
   });
   it('does not call the server if persistence fails', async () => {
     spyOn(localStorage, 'setItem').and.throwError('storage full');

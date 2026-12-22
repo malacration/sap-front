@@ -20,7 +20,7 @@ import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/
 import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { AcaoContrato, podeNoContrato } from '../papeis-contrato';
 
-interface EmissaoPendente { chave: string; valorConferido?: number; saldoConfirmado?: number; tentativas: number; legado?: boolean; }
+interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
 
 
 
@@ -474,7 +474,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     try {
       const pedido: EmissaoPendente | null = JSON.parse(salvo);
       return pedido && typeof pedido.chave === 'string' && pedido.chave &&
-        Number.isFinite(pedido.valorConferido ?? pedido.saldoConfirmado) && Number.isInteger(pedido.tentativas) ? pedido : null;
+        Number.isFinite(pedido.valorConferido) && Number.isInteger(pedido.tentativas) ? pedido : null;
     } catch { return null; }
   }
 
@@ -529,10 +529,6 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   private enviarEmissao(id: number, pedido: EmissaoPendente): void {
-    if (pedido.legado) {
-      this.oferecerDescarte(id, 'O resultado da emissão pelo sistema anterior não foi confirmado.');
-      return;
-    }
     this.loadingCriaBoletos = true;
     const primeiraTentativa = pedido.tentativas === 0;
     pedido.tentativas++;
@@ -542,9 +538,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.');
       return;
     }
-    this.vendaFuturaService.iniciarEmissao(id, pedido.valorConferido !== undefined
-      ? { chave: pedido.chave, valorConferido: pedido.valorConferido }
-      : { chave: pedido.chave, saldoConfirmado: pedido.saldoConfirmado! }).subscribe({
+    this.vendaFuturaService.iniciarEmissao(id, { chave: pedido.chave, valorConferido: pedido.valorConferido }).subscribe({
       next: op => {
         if (!op || !op.id || !op.situacao) return this.emissaoIncerta();
         if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op, primeiraTentativa);
@@ -553,22 +547,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           error: () => this.emissaoIncerta(),
         });
       },
-      error: err => {
-        if (err?.status !== 404 || !primeiraTentativa) return this.tratarErroEnvio(id, err, primeiraTentativa);
-        // A legacy GET is not idempotent: persist this transition before sending it.
-        pedido.legado = true;
-        try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
-        catch { return this.emissaoIncerta(); }
-        this.vendaFuturaService.emitirBoletos(id, (pedido.valorConferido ?? pedido.saldoConfirmado)!).subscribe({
-          next: resultado => {
-            if (!resultado) return this.emissaoIncerta();
-            this.concluirEmissao(id, resultado.avisos ?? []);
-          },
-          error: e => e?.status === 403
-            ? this.emissaoRecusada(id, mensagemErroVendaFutura(e, 'Você não tem permissão para gerar adiantamentos.'), false)
-            : this.emissaoIncerta(),
-        });
-      },
+      error: err => this.tratarErroEnvio(id, err, primeiraTentativa),
     });
   }
 
@@ -585,7 +564,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       : 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.');
     if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return this.emissaoRecusada(id, mensagem, status !== 403);
     if (codigo) return this.emissaoIncerta();
-    if (primeiraTentativa && [400, 401, 403, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
+    if (primeiraTentativa && [400, 401, 403, 404, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
     if (!primeiraTentativa && [400, 403, 404, 422].includes(status))
       return this.oferecerDescarte(id, mensagemErroVendaFutura(err, 'Não foi possível retomar a emissão anterior.'));
     this.emissaoIncerta();
