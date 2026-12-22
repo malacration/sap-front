@@ -434,12 +434,10 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.error(`${previa.bloqueio}${avisos}`);
           return;
         }
-        const parcelas = (previa.parcelas ?? []).map(p => `• venc. ${this.dataCurta(p.vencimento)} · ${moeda(p.valor)}`).join('\n');
-        const plano = previa.retomada
-          ? `\nA emissão anterior foi interrompida. Os adiantamentos já gerados serão mantidos e só o que falta será gerado${parcelas ? ':\n' + parcelas : '.'}`
-          : parcelas && `\nParcelas a gerar:\n${parcelas}`;
+        const parcelas = (previa.parcelas ?? []).map(p => `• Parcela ${p.parcela} · venc. ${this.dataCurta(p.vencimento)} · ${moeda(p.valor)}`).join('\n');
+        const plano = parcelas && `\nSerão geradas somente estas parcelas; os adiantamentos já existentes são mantidos:\n${parcelas}`;
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
-          previa.retomada ? 'Gerar parcelas restantes' : 'Gerar adiantamentos')
+          parcelas ? 'Gerar parcelas' : 'Gerar adiantamentos')
       .then(it => {
         if (it.isConfirmed) {
           const cryptoApi: any = globalThis.crypto;

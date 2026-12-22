@@ -25,10 +25,8 @@ export interface PreviaAdiantamentos {
   saldo: number;
   avisos?: string[];
   bloqueio?: string | null;
-  /** Uma emissao interrompida sera completada: confirmar gera so as `parcelas` que faltam. */
-  retomada?: boolean;
-  /** Parcelas que a confirmacao vai gerar. */
-  parcelas?: Array<{ vencimento: string | number[]; valor: number }>;
+  /** Quando vem preenchido, a confirmacao gera so estas parcelas (ex.: as que faltam de uma emissao interrompida). */
+  parcelas?: Array<{ parcela: number; vencimento: string; valor: number }>;
   adiantamentos: Array<{
     docEntry: number; docNum: number; vencimento: string; valor: number;
     classe: string; valorConsiderado: number;

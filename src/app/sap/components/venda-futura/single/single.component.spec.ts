@@ -142,14 +142,14 @@ describe('VendaFuturaSingleComponent - emissão interrompida', () => {
     return c.alertService.confirm.calls.mostRecent().args;
   };
   it('mostra só as parcelas que faltam e o que será mantido', () => {
-    const [texto, botao] = montar({ retomada: true, parcelas: [{ vencimento: '2027-02-10', valor: 100 }, { vencimento: [2027, 3, 10], valor: 100 }] });
-    expect(texto).toContain('já gerados serão mantidos');
-    expect(texto).toContain('10/02/2027'); expect(texto).toContain('10/03/2027');
-    expect(botao).toBe('Gerar parcelas restantes');
+    const [texto, botao] = montar({ parcelas: [{ parcela: 2, vencimento: '2027-02-10', valor: 100 }, { parcela: 3, vencimento: '2027-03-10', valor: 100 }] });
+    expect(texto).toContain('já existentes são mantidos');
+    expect(texto).toContain('Parcela 2 · venc. 10/02/2027'); expect(texto).toContain('Parcela 3 · venc. 10/03/2027');
+    expect(botao).toBe('Gerar parcelas');
   });
-  it('API sem os campos novos mantém o texto de hoje', () => {
-    const [texto, botao] = montar({});
-    expect(texto).not.toContain('interrompida'); expect(texto).not.toContain('undefined');
+  it('sem lista de parcelas mantém o texto de hoje', () => {
+    const [texto, botao] = montar({ parcelas: [] });
+    expect(texto).not.toContain('somente estas parcelas'); expect(texto).not.toContain('undefined');
     expect(botao).toBe('Gerar adiantamentos');
   });
 });
