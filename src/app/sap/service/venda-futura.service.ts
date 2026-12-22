@@ -33,6 +33,14 @@ export interface PreviaAdiantamentos {
   }>;
 }
 
+/** O que cancelar o contrato vai fazer: `devolver` sao os adiantamentos sem pagamento; `bloqueios` impede. */
+export interface PreviaEncerramento {
+  contrato: number;
+  status: string;
+  devolver: Array<{ docEntry: number; docNum: number; vencimento: string; valor: number }>;
+  bloqueios: string[];
+}
+
 @Injectable({
     providedIn: 'root'
   })
@@ -118,9 +126,29 @@ export class VendaFuturaService{
     }
 
 
-    encerrarContrato(docEntry) : Observable<string>{
-      let url = this.url+"/encerrar/"+docEntry
-      return this.http.get<string>(url)
+    previaEncerramento(docEntry: number): Observable<PreviaEncerramento> {
+      return this.http.get<PreviaEncerramento>(`${this.url}/${docEntry}/encerramento/previa`, this.silencioso());
+    }
+
+    encerrarContrato(docEntry: number): Observable<OperacaoContrato> {
+      return this.http.post<OperacaoContrato>(`${this.url}/${docEntry}/encerrar`, {}, this.silencioso());
+    }
+
+    aguardarEncerramento(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
+      return this.aguardar(() => this.http.get<OperacaoContrato>(
+        `${this.url}/${docEntry}/encerramento/operacoes/${encodeURIComponent(inicial.id)}`, this.silencioso()), intervaloMs, limiteMs);
+    }
+
+    /** A tela trata o proprio erro: sem o alerta global por cima. */
+    private silencioso() { return { context: new HttpContext().set(SILENT_ERRORS, true) }; }
+
+    /** Consulta ate a operacao terminar. exhaustMap: uma consulta lenta termina antes da proxima. */
+    private aguardar(consultar: () => Observable<OperacaoContrato | null>, intervaloMs: number, limiteMs: number): Observable<OperacaoContrato> {
+      return timer(0, intervaloMs).pipe(
+        exhaustMap(consultar),
+        filter((op): op is OperacaoContrato => !!op && (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO')),
+        take(1), timeout(limiteMs),
+      );
     }
 
     private vendaFuturaAssing(it) : VendaFutura{
@@ -161,11 +189,7 @@ export class VendaFuturaService{
     }
 
     aguardarEmissao(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
-      return timer(0, intervaloMs).pipe(
-        exhaustMap(() => this.operacaoEmissao(docEntry, inicial.id)),
-        filter((op): op is OperacaoContrato => !!op && (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO')),
-        take(1), timeout(limiteMs),
-      );
+      return this.aguardar(() => this.operacaoEmissao(docEntry, inicial.id), intervaloMs, limiteMs);
     }
 
     previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {

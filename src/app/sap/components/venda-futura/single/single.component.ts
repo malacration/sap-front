@@ -882,17 +882,75 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.trocaModal.closeModal();
   }
 
+  encerrando = false;
+
+  /** Mostra o que sera devolvido antes de confirmar; o backend confere tudo de novo e a operacao pode ser repetida. */
   encerrarContrato(): void {
-    if (this.contratoEncerrado) return;
-    this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível. Pendências de entrega ou de adiantamento impedem o cancelamento.', 'Cancelar contrato', true).then(it => {
-      if (it.isConfirmed) {
-        this.alertService.loading(this.vendaFuturaService.encerrarContrato(this.selected.DocEntry)).then(() => {
-          this.alertService.info('Contrato cancelado com sucesso.');
-          this.recarregar();
-        // a mensagem do back ja aparece pelo ErrorInterceptor
-        }).catch(() => {});
-      }
+    if (this.contratoEncerrado || this.encerrando) return;
+    const id = this.selected.DocEntry;
+    this.encerrando = true;
+    this.vendaFuturaService.previaEncerramento(id).subscribe({
+      next: previa => {
+        if (previa.bloqueios?.length) {
+          this.encerrando = false;
+          this.alertService.atencao(previa.bloqueios.map(b => `• ${b}`).join('\n'), 'Não é possível cancelar o contrato');
+          return;
+        }
+        const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const devolver = (previa.devolver ?? []).map(a => `• Nº ${a.docNum} · venc. ${this.dataCurta(a.vencimento)} · ${moeda(a.valor)}`).join('\n');
+        this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível.' +
+          (devolver && `\nOs adiantamentos sem pagamento abaixo serão devolvidos (nota de crédito):\n${devolver}`), 'Cancelar contrato', true)
+          .then(res => { if (res.isConfirmed) this.enviarEncerramento(id); else this.encerrando = false; });
+      },
+      error: err => {
+        this.encerrando = false;
+        this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível consultar o cancelamento do contrato. Tente novamente.'));
+      },
     });
+  }
+
+  private enviarEncerramento(id: number): void {
+    this.vendaFuturaService.encerrarContrato(id).subscribe({
+      next: op => {
+        if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.terminarEncerramento(id, op);
+        this.vendaFuturaService.aguardarEncerramento(id, op).subscribe({
+          next: fim => this.terminarEncerramento(id, fim),
+          error: () => this.encerramentoIncerto(id),
+        });
+      },
+      error: err => {
+        if (![400, 401, 403, 404, 409, 422].includes(err?.status)) return this.encerramentoIncerto(id);
+        this.encerrando = false;
+        this.alertService.error(mensagemErroVendaFutura(err, err.status === 403
+          ? 'Você não tem permissão para cancelar este contrato.' : 'O cancelamento foi recusado.'));
+      },
+    });
+  }
+
+  private encerramentoIncerto(id: number): void {
+    this.encerrando = false;
+    this.alertService.atencao('Não foi possível confirmar o cancelamento. O contrato foi recarregado: confira o status e os adiantamentos. ' +
+      'Se ele continuar aberto, use “Cancelar Contrato” de novo.');
+    if (this.selected?.DocEntry === id) this.recarregar();
+  }
+
+  private terminarEncerramento(id: number, op: OperacaoContrato): void {
+    this.encerrando = false;
+    const docs = (op.documentos ?? []).map(d => `• Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
+    if (op.situacao === 'CONCLUIDO') {
+      const extras = [docs && `Notas de crédito dos adiantamentos devolvidos:\n${docs}`, ...(op.avisos ?? [])].filter(Boolean).join('\n');
+      if (extras) this.alertService.atencao(extras, 'Contrato cancelado com sucesso');
+      else this.alertService.info('Contrato cancelado com sucesso.');
+    } else if (op.codigo === 'GRAVADO_PARCIAL') {
+      this.alertService.atencao([
+        this.mensagemOperacao(op, 'O cancelamento foi interrompido antes de terminar.'),
+        docs && `Já devolvidos:\n${docs}`,
+        'O contrato ainda não foi cancelado. Use “Cancelar Contrato” de novo para concluir.',
+      ].filter(Boolean).join('\n'), 'Cancelamento incompleto');
+    } else {
+      this.alertService.error(this.mensagemOperacao(op, 'Não foi possível cancelar o contrato.'));
+    }
+    if (this.selected?.DocEntry === id) this.recarregar();
   }
 
   // ── Definições de tabela ─────────────────────────────────────────────────

@@ -15,6 +15,16 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     expect(http.get.calls.mostRecent().args[0]).toBe('http://backend/contrato-venda-futura/42/emissao-adiantamentos/operacoes/op%2F1');
   });
 
+  it('uses the close preview, POST and poll endpoints', () => {
+    const http = jasmine.createSpyObj('http', ['post', 'get']);
+    http.post.and.returnValue(of({ id: 'op/1' })); http.get.and.returnValue(of({ id: 'op/1', situacao: 'CONCLUIDO' }));
+    const service = new VendaFuturaService({ getHost: () => 'http://backend' } as any, http);
+    service.previaEncerramento(42).subscribe();
+    expect(http.get.calls.mostRecent().args[0]).toBe('http://backend/contrato-venda-futura/42/encerramento/previa');
+    service.encerrarContrato(42).subscribe();
+    expect(http.post.calls.mostRecent().args[0]).toBe('http://backend/contrato-venda-futura/42/encerrar');
+  });
+
   it('does not cancel a slow poll and waits for a terminal result', fakeAsync(() => {
     const http = jasmine.createSpyObj('http', ['get']);
     const slow = new Subject<any>();
@@ -25,5 +35,15 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     tick(30); expect(http.get).toHaveBeenCalledTimes(1);
     slow.next({ id: 'op', situacao: 'EXECUTANDO' }); slow.complete();
     tick(10); expect(final.situacao).toBe('CONCLUIDO');
+  }));
+
+  it('polls the close operation until it ends', fakeAsync(() => {
+    const http = jasmine.createSpyObj('http', ['get']);
+    http.get.and.returnValues(of({ id: 'op/1', situacao: 'EXECUTANDO' }), of({ id: 'op/1', situacao: 'ERRO' }));
+    const service = new VendaFuturaService({ getHost: () => '' } as any, http);
+    let final: any;
+    service.aguardarEncerramento(42, { id: 'op/1' } as any, 10, 100).subscribe(op => final = op);
+    tick(10); expect(final.situacao).toBe('ERRO');
+    expect(http.get.calls.mostRecent().args[0]).toBe('/contrato-venda-futura/42/encerramento/operacoes/op%2F1');
   }));
 });

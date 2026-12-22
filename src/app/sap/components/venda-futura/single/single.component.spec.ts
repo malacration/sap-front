@@ -446,7 +446,8 @@ describe('VendaFuturaSingleComponent - acoes conforme o status do contrato', () 
     c.selected = Object.assign(new VendaFutura(), { DocEntry: 627, U_status: status });
     c.loadingEntregas = false;
     c.alertService = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
-    c.vendaFuturaService = { previaAdiantamentos: jasmine.createSpy('previa').and.returnValue(of({ total: 0, saldo: 0, adiantamentos: [] })) };
+    c.vendaFuturaService = { previaAdiantamentos: jasmine.createSpy('previa').and.returnValue(of({ total: 0, saldo: 0, adiantamentos: [] })),
+      previaEncerramento: jasmine.createSpy('previaEncerramento').and.returnValue(of({ devolver: [], bloqueios: [] })) };
     return c;
   };
 
@@ -459,6 +460,7 @@ describe('VendaFuturaSingleComponent - acoes conforme o status do contrato', () 
       c.confirmEmitirBoletos();
       expect(c.alertService.confirm).not.toHaveBeenCalled();
       expect(c.vendaFuturaService.previaAdiantamentos).not.toHaveBeenCalled();
+      expect(c.vendaFuturaService.previaEncerramento).not.toHaveBeenCalled();
     });
   });
 
@@ -576,24 +578,67 @@ describe('VendaFuturaSingleComponent - falhas por aba', () => {
 });
 
 describe('VendaFuturaSingleComponent - cancelar contrato', () => {
-  const montar = (loading: Promise<any>) => {
+  const previa = { contrato: 1, status: 'aberto', devolver: [{ docEntry: 3, docNum: 30, vencimento: '2027-01-15', valor: 250 }], bloqueios: [] as string[] };
+  const montar = (extra: any = {}, confirmado = true) => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1, U_status: 'aberto' };
-    c.alertService = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy('info'), loading: () => loading };
-    c.vendaFuturaService = { encerrarContrato: jasmine.createSpy('encerrar') };
+    c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error', 'atencao']);
+    c.alertService.confirm.and.resolveTo({ isConfirmed: confirmado });
+    c.vendaFuturaService = {
+      previaEncerramento: jasmine.createSpy('previa').and.returnValue(of({ ...previa, ...extra })),
+      encerrarContrato: jasmine.createSpy('encerrar').and.returnValue(of({ id: 'x', situacao: 'PENDENTE' })),
+      aguardarEncerramento: jasmine.createSpy('aguardar').and.returnValue(of({ id: 'x', situacao: 'CONCLUIDO', documentos: [] })),
+    };
     c.recarregar = jasmine.createSpy('recarregar');
     return c;
   };
-  it('não promete encerrar os documentos vinculados e recarrega depois', async () => {
-    const c = montar(Promise.resolve());
-    c.encerrarContrato(); await Promise.resolve(); await Promise.resolve();
-    expect(c.alertService.confirm.calls.mostRecent().args[0]).not.toContain('encerrará todos os documentos');
-    expect(c.recarregar).toHaveBeenCalled();
+  const executar = async (c: any) => { c.encerrarContrato(); await Promise.resolve(); await Promise.resolve(); };
+
+  it('mostra os adiantamentos a devolver, acompanha a operação e recarrega', async () => {
+    const c = montar();
+    await executar(c);
+    const [texto, , destrutiva] = c.alertService.confirm.calls.mostRecent().args;
+    expect(texto).toContain('Nº 30 · venc. 15/01/2027'); expect(texto).toContain('250,00'); expect(destrutiva).toBeTrue();
+    expect(c.vendaFuturaService.aguardarEncerramento).toHaveBeenCalled();
+    expect(c.alertService.info).toHaveBeenCalledWith('Contrato cancelado com sucesso.');
+    expect(c.recarregar).toHaveBeenCalled(); expect(c.encerrando).toBeFalse();
   });
-  it('recusa do servidor não recarrega nem anuncia sucesso', async () => {
-    const c = montar(Promise.reject({ status: 409 }));
-    c.encerrarContrato(); await new Promise(r => setTimeout(r));
-    expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.recarregar).not.toHaveBeenCalled();
+  it('bloqueio da prévia ou desistência não envia nada', async () => {
+    const bloqueado = montar({ bloqueios: ['Boleto 30 ativo no banco.'] });
+    await executar(bloqueado);
+    expect(bloqueado.alertService.atencao.calls.mostRecent().args[0]).toContain('Boleto 30 ativo no banco.');
+    expect(bloqueado.alertService.confirm).not.toHaveBeenCalled();
+    const desistiu = montar({}, false);
+    await executar(desistiu);
+    for (const c of [bloqueado, desistiu]) {
+      expect(c.vendaFuturaService.encerrarContrato).not.toHaveBeenCalled(); expect(c.encerrando).toBeFalse();
+    }
+  });
+  it('contrato já cancelado (200) conclui sem consultar a operação', async () => {
+    const c = montar();
+    c.vendaFuturaService.encerrarContrato.and.returnValue(of({ id: 'x', situacao: 'CONCLUIDO', documentos: [] }));
+    await executar(c);
+    expect(c.vendaFuturaService.aguardarEncerramento).not.toHaveBeenCalled(); expect(c.recarregar).toHaveBeenCalled();
+  });
+  it('gravação parcial não anuncia sucesso e orienta a repetir', async () => {
+    const c = montar();
+    c.vendaFuturaService.aguardarEncerramento.and.returnValue(of({ id: 'x', situacao: 'ERRO', codigo: 'GRAVADO_PARCIAL', mensagem: 'Falhou no segundo.',
+      documentos: [{ tipo: 'DEVOLUCAO', docEntry: 9, docNum: 90 }] }));
+    await executar(c);
+    const texto = c.alertService.atencao.calls.mostRecent().args[0];
+    expect(texto).toContain('Nº 90 (DocEntry 9)'); expect(texto).toContain('ainda não foi cancelado');
+    expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.recarregar).toHaveBeenCalled();
+  });
+  it('recusa mostra o motivo; sem resposta avisa que o resultado é incerto e recarrega', async () => {
+    const recusado = montar();
+    recusado.vendaFuturaService.encerrarContrato.and.returnValue(throwError(() => ({ status: 403, error: { mensagem: 'Sem acesso a este contrato' } })));
+    await executar(recusado);
+    expect(recusado.alertService.error).toHaveBeenCalledWith('Sem acesso a este contrato'); expect(recusado.recarregar).not.toHaveBeenCalled();
+    const semResposta = montar();
+    semResposta.vendaFuturaService.encerrarContrato.and.returnValue(throwError(() => ({ status: 0 })));
+    await executar(semResposta);
+    expect(semResposta.alertService.atencao.calls.mostRecent().args[0]).toContain('Não foi possível confirmar'); expect(semResposta.recarregar).toHaveBeenCalled();
+    for (const c of [recusado, semResposta]) { expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.encerrando).toBeFalse(); }
   });
 });
 

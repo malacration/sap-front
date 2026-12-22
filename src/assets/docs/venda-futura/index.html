@@ -736,8 +736,8 @@
             <ol class="steps-inline">
               <li>Abra o grupo <span class="btnex btnex--danger">Reversões</span> e clique em
                 <span class="btnex btnex--danger">Cancelar Contrato</span>.</li>
-              <li>Confirme: <em>”Deseja cancelar este contrato? Essa ação é irreversível.
-                Pendências de entrega ou de adiantamento impedem o cancelamento.”</em></li>
+              <li>Confira a lista de adiantamentos sem pagamento: eles serão devolvidos (nota de crédito)
+                junto com o cancelamento. Confirme somente se estiver correta; a ação é irreversível.</li>
               <li>Sucesso: <em>”Contrato cancelado com sucesso.”</em></li>
             </ol>
             <div class="callout callout--warn">
@@ -746,11 +746,13 @@
               <ul>
                 <li><strong>Entregas não conciliadas</strong> — <em>”Existe entregas que
                   não foram conciliadas.”</em></li>
-                <li><strong>Boletos em aberto</strong> (não pagos) — <em>”Existe boletos
-                  em abertos”</em></li>
+                <li><strong>Boleto ainda ativo no banco</strong> — cancele o boleto no banco antes de
+                  cancelar o contrato.</li>
                 <li><strong>Adiantamento pago e não utilizado</strong> — <em>”Existe
                   adiantamento pagos e não utilizado”</em></li>
               </ul>
+              <p>Se aparecer <strong>Cancelamento incompleto</strong>, o contrato continua aberto: use
+                Cancelar Contrato de novo para concluir.</p>
             </div>
           </div>
         </article>
@@ -900,7 +902,7 @@
             <tr><td>Vincular Devolução — nota já conciliada com devolução</td><td><em>”A nota de saída já está conciliada com uma devolução (provável cancelamento em duplicidade)”</em></td></tr>
             <tr><td>Vincular Devolução — reclassificação já apropriada</td><td><em>”A reclassificação desta nota já teve o adiantamento apropriado; faça o acerto dessa devolução manualmente no SAP por enquanto”</em></td></tr>
             <tr><td>Cancelar contrato com entregas não conciliadas</td><td><em>”Existe entregas que não foram conciliadas.”</em></td></tr>
-            <tr><td>Cancelar contrato com boletos em aberto</td><td><em>”Existe boletos em abertos”</em></td></tr>
+            <tr><td>Cancelar contrato com adiantamento sem pagamento</td><td>O adiantamento é devolvido no próprio cancelamento, desde que o boleto já esteja cancelado no banco.</td></tr>
             <tr><td>Cancelar contrato com adiantamento pago não utilizado</td><td><em>”Existe adiantamento pagos e não utilizado”</em></td></tr>
           </tbody>
         </table>
@@ -938,7 +940,7 @@
 
         <details class="faq">
           <summary>Por que não consigo encerrar o contrato?</summary>
-          <p>Provavelmente há pendências: entregas não conciliadas, boletos em aberto ou
+          <p>Provavelmente há pendências: entregas não conciliadas, boleto ainda ativo no banco ou
             adiantamento pago não utilizado. Resolva-as e tente novamente (veja a seção
             <a href="#especiais">5</a>).</p>
         </details>

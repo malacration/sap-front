@@ -135,9 +135,10 @@
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item cancelar-contrato" type="button"
                   [class.text-danger]="!contratoEncerrado"
-                  [disabled]="contratoEncerrado"
+                  [disabled]="contratoEncerrado || encerrando"
                   (click)="menuAberto = null; encerrarContrato()">
-                  <i class="fa-solid fa-ban"></i> Cancelar Contrato
+                  <i class="fas" [ngClass]="encerrando ? 'fa-sync-alt fa-spin' : 'fa-ban'"></i>
+                  {{ encerrando ? 'Cancelando...' : 'Cancelar Contrato' }}
                 </button>
               </span>
             </div>
