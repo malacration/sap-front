@@ -240,7 +240,7 @@
               <strong>Status</strong>.</p>
             <ul>
               <li>A coluna <strong>Valor Entregue</strong> começa vazia
-                (<code>-</code>). Clique na ação <strong>“Carregar Entregas”</strong>
+                (<code>-</code>). Clique na ação <strong>“Ver valor entregue”</strong>
                 da linha para calcular e exibir esse valor.</li>
               <li>Para abrir o contrato, clique em <strong>“Abrir”</strong> na linha
                 desejada.</li>
@@ -274,7 +274,7 @@
             <div class="tabs-demo">
               <div class="tabs-demo__item"><strong>Produtos</strong><span>Itens do contrato: preço negociado, quantidade, já retirada, disponível e total.</span></div>
               <div class="tabs-demo__item"><strong>Pedidos</strong><span>Cotações e pedidos de venda gerados pelas retiradas do contrato.</span></div>
-              <div class="tabs-demo__item"><strong>Boletos</strong><span>Parcelas, com vencimento, valor e situação (Aberto, Fechado, Cancelado).</span></div>
+              <div class="tabs-demo__item"><strong>Adiantamentos</strong><span>Parcelas, com vencimento, valor e situação (Aberto, Fechado, Cancelado).</span></div>
               <div class="tabs-demo__item"><strong>Entregas</strong><span>Notas de entrega (saídas) e devoluções já realizadas.</span></div>
               <div class="tabs-demo__item"><strong>Pendentes de Baixa</strong><span>Só para administradores: entregas cujo adiantamento não fechou por centavos. Veja a seção <a href="#especiais">5</a>.</span></div>
             </div>
@@ -307,18 +307,18 @@
             </table>
             <figure class="shot">
               <img class="shot__img" src="img/detalhe.png" alt="Tela Detalhes da Venda Futura com dados do contrato e abas">
-              <figcaption class="shot__cap">Detalhes do contrato: dados principais, botões de ação e as abas (Produtos, Pedidos, Boletos, Entregas).</figcaption>
+              <figcaption class="shot__cap">Detalhes do contrato: dados principais, botões de ação e as abas (Produtos, Pedidos, Adiantamentos, Entregas e Histórico).</figcaption>
             </figure>
             <div class="callout callout--note">
               <div class="callout__title">As ações ficam agrupadas em botões</div>
               <p>No topo do detalhe, as ações estão organizadas em <strong>grupos</strong>.
                 Clique no grupo para abrir as opções:</p>
               <ul>
-                <li><span class="btnex btnex--ghost">Financeiro</span> — Emitir Boletos e
+                <li><span class="btnex btnex--ghost">Financeiro</span> — Gerar adiantamentos e
                   Gerar PIX. O <strong>Gerar PIX (Sem Juros)</strong> só aparece para quem
                   tem autorização para dispensar o juros de mora;</li>
                 <li><span class="btnex btnex--ghost">Produtos</span> — Retirar e Troca;</li>
-                <li><span class="btnex btnex--ghost">Minutar Contrato</span> — gera a minuta em PDF (botão direto);</li>
+                <li><span class="btnex btnex--ghost">Minuta do contrato</span> — gera a minuta em PDF (botão direto);</li>
                 <li><span class="btnex btnex--danger">Reversões</span> — Vincular Devolução e Cancelar Contrato. É o único
                   grupo em vermelho, porque desfaz operações. Em contrato <strong>concluído</strong> ou
                   <strong>cancelado</strong>, “Cancelar Contrato” e “Gerar adiantamentos” ficam desabilitados
@@ -343,22 +343,21 @@
           </header>
           <div class="step__body">
             <p>
-              “Emitir boletos” é o ato de <strong>gerar a cobrança do contrato</strong>
+              “Gerar adiantamentos” é o ato de <strong>gerar a cobrança do contrato</strong>
               — transformar o valor total em parcelas com vencimentos e gerar os boletos
               (e o PIX) correspondentes.
             </p>
             <ol class="steps-inline">
               <li>No detalhe do contrato, abra o grupo <span class="btnex btnex--success">Financeiro</span>
-                e clique em <span class="btnex btnex--warning">Emitir Boletos</span>.</li>
-              <li>Confirme a mensagem: <em>”Ao emitir os boletos, os prazos de pagamento
-                passam a valer imediatamente. Essa ação é irreversível. Confirmar emissão?”</em>.</li>
+                e clique em <span class="btnex btnex--warning">Gerar adiantamentos</span>.</li>
+              <li>Confira o total, os adiantamentos vinculados e o saldo a gerar; confirme somente se os valores estiverem corretos.</li>
               <li>O sistema cria as parcelas conforme a <strong>condição de pagamento do
                 pedido</strong> e gera os boletos. Mensagem de sucesso:
-                <em>”Boletos emitidos com sucesso.”</em></li>
+                <em>”Adiantamentos gerados com sucesso.”</em></li>
             </ol>
             <figure class="shot">
-              <img class="shot__img" src="img/emitir-boletos.png" alt="Botão Emitir Boletos e o diálogo de confirmação">
-              <figcaption class="shot__cap">Botão “Emitir Boletos” e o diálogo de confirmação (ação irreversível).</figcaption>
+              <img class="shot__img" src="img/emitir-boletos.png" alt="Botão Gerar adiantamentos e o diálogo de confirmação">
+              <figcaption class="shot__cap">Botão “Gerar adiantamentos” e o diálogo de confirmação (ação irreversível).</figcaption>
             </figure>
             <div class="callout callout--info">
               <div class="callout__title">A emissão marca o início do contrato</div>
@@ -375,12 +374,11 @@
             <div class="callout callout--warn">
               <div class="callout__title">Regras importantes</div>
               <ul>
-                <li><strong>Os boletos só podem ser emitidos uma vez.</strong> Se o
-                  contrato já tiver boletos, o sistema bloqueia uma nova emissão.</li>
+                <li>A geração considera os adiantamentos existentes e cobra apenas o saldo restante. Saldos de até R$ 0,10 são absorvidos sem novo adiantamento.</li>
                 <li>O valor total (produtos + frete) é dividido entre as parcelas, e os
                   centavos de arredondamento são ajustados para que a soma das parcelas
                   seja exatamente igual ao total do contrato.</li>
-                <li>Cada boleto fica visível na aba <strong>Boletos</strong>, com número,
+                <li>Cada boleto fica visível na aba <strong>Adiantamentos</strong>, com número,
                   vencimento, valor, situação e os dados de <strong>PIX</strong> (QR Code,
                   copia-e-cola e link).</li>
               </ul>
@@ -398,7 +396,7 @@
             <p>
               O cliente paga cada boleto por <strong>boleto bancário</strong> ou
               <strong>PIX</strong>. À medida que os pagamentos entram, a situação de cada
-              boleto na aba <strong>Boletos</strong> muda de <span class="badge badge--aberto">Aberto</span>
+              boleto na aba <strong>Adiantamentos</strong> muda de <span class="badge badge--aberto">Aberto</span>
               para <span class="badge badge--ok">Fechado</span> (quitado). Esse
               acompanhamento é <strong>automático</strong> — você não precisa dar baixa
               manualmente.
@@ -493,9 +491,9 @@
             <ol class="steps-inline">
               <li>No detalhe do contrato, abra o grupo <span class="btnex btnex--info">Produtos</span>
                 e clique em <span class="btnex btnex--warning">Troca</span>.</li>
-              <li>Em <strong>“Itens a serem substituídos”</strong>, escolha o produto que
+              <li>Em <strong>“Produtos a remover”</strong>, escolha o produto que
                 <strong>sai</strong> e a quantidade, e clique em
-                <span class="btnex btnex--success">Trocar</span>.</li>
+                <span class="btnex btnex--success">Remover do contrato</span>.</li>
               <li>Em <strong>“Novos Produtos”</strong>, adicione os produtos que
                 <strong>entram</strong> no lugar.</li>
               <li>O sistema mostra o <strong>Resultado financeiro</strong> (acréscimo ou
@@ -587,9 +585,7 @@
                 devolução da nota ainda não teve o estorno; os parâmetros fiscais ainda não foram
                 validados; ou faltam dados da nota para calcular o valor. O valor final é sempre o da
                 nota de crédito gerada no SAP.</p>
-              <p>Se uma confirmação pendente terminar em erro (por exemplo, outra pessoa devolveu a mesma
-                quantidade), use <strong>Descartar e recomeçar</strong>: a quantidade disponível é recarregada
-                e a nova devolução recebe uma nova confirmação.</p>
+              <p>Quando o sistema comprovar que nada foi gravado, é possível descartar a confirmação e recomeçar. Se o resultado for incerto ou parcial, use <strong>Retomar confirmação</strong> e mantenha a mesma operação.</p>
               <p>Se a prévia mudar entre o cálculo e a confirmação (outra pessoa devolveu ao mesmo
                 tempo, por exemplo), nada é gravado: o sistema avisa e pede uma nova confirmação.</p>
             </div>
@@ -758,7 +754,7 @@
           </header>
           <div class="step__body">
             <p>Para imprimir/salvar o contrato em PDF, no detalhe clique no botão
-              <span class="btnex btnex--warning">Minutar Contrato</span>.</p>
+              <span class="btnex btnex--warning">Minuta do contrato</span>.</p>
             <ol class="steps-inline">
               <li>Abre-se uma <strong>prévia</strong> do documento já preenchido (nome do
                 cliente, data, valor dos produtos, frete, total a pagar e a tabela de
@@ -777,6 +773,14 @@
               mais juros de <strong>1% ao mês</strong>).</p>
           </div>
         </article>
+      </section>
+
+      <section class="block"><h2>Outros recursos financeiros e histórico</h2>
+        <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar.</p>
+        <p>Em trocas, situações como inadimplência ou alteração de frete podem exigir um código de liberação fornecido pelo responsável autorizado. Confira o resultado financeiro e os avisos antes de confirmar.</p>
+        <p>Se a geração ficar pendente, abra Financeiro e escolha <strong>Retomar emissão</strong>. A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação.</p>
+        <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Quando um contrato concluído volta a ter saldo, o sistema o reabre automaticamente.</p>
+        <p>As imagens desta página são ilustrativas de uma versão anterior; siga os nomes de ações descritos no texto.</p>
       </section>
 
       <!-- 6. STATUS -->
@@ -819,7 +823,7 @@
       <!-- 7. BOLETOS -->
       <section id="boletos" class="block">
         <h2><span class="h2-num">7</span> Entendendo os boletos</h2>
-        <p>Na aba <strong>Boletos</strong> do contrato, cada parcela mostra sua situação:</p>
+        <p>Na aba <strong>Adiantamentos</strong> do contrato, cada parcela mostra sua situação:</p>
         <table class="tbl">
           <thead><tr><th>Situação</th><th>O que significa</th></tr></thead>
           <tbody>
@@ -876,7 +880,7 @@
         <table class="tbl">
           <thead><tr><th>Situação</th><th>Regra / Mensagem</th></tr></thead>
           <tbody>
-            <tr><td>Emitir boletos duas vezes</td><td>Bloqueado — os boletos só podem ser emitidos <strong>uma vez</strong>.</td></tr>
+            <tr><td>Gerar adiantamentos novamente</td><td>O sistema considera os adiantamentos existentes e só gera o saldo restante; pode exigir equalização pelo administrador.</td></tr>
             <tr><td>Retirar sem boletos</td><td><em>”…Emita os boletos antes de realizar a retirada.”</em></td></tr>
             <tr><td>Quantidade maior que a disponível (retirada ou troca)</td><td><em>”A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.”</em></td></tr>
             <tr><td>Trocar com entregas em aberto</td><td><em>”Existe entregas programadas para esse contrato, cancele elas para realizar a troca!”</em></td></tr>
