@@ -43,6 +43,7 @@ export class RetiradaComponent implements OnInit {
   }
 
   loadingSalvar = false
+  confirmando = false
   selectedItem: LinhaItem | null = null;
   quantity: number | null = null;
   erroQuantidade: string | null = null;
@@ -132,13 +133,20 @@ export class RetiradaComponent implements OnInit {
   }
 
   async salvarPedido(){
-    if (this.loadingSalvar || !this.itensRetirados.length) return;
+    if (this.loadingSalvar || this.confirmando || !this.itensRetirados.length) return;
+    const assinatura = JSON.stringify([this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName]);
+    this.confirmando = true;
     const linhas = this.itensRetirados.map(item => {
       const original = this.vendaFutura.AR_CF_LINHACollection.find(l => l.LineId === item.LineId);
       return `${item.descricao}: ${item.quantidade} (saldo restante: ${Math.max(0, Number(original?.qtdDisponivel ?? 0) - item.quantidade)})`;
     });
-    const resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\nEndereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`);
+    let resposta;
+    try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\nEndereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }
+    finally { this.confirmando = false; }
     if (!resposta.isConfirmed || this.loadingSalvar) return;
+    if (assinatura !== JSON.stringify([this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName])) {
+      this.alertService.info('Os dados mudaram durante a confirmação. Revise e confirme novamente.'); return;
+    }
     this.loadingSalvar = true
     let pedidoRetireada = this.vendaFutura.getPedidoRetirada(
       this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName)

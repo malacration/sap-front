@@ -451,7 +451,7 @@
 
   <app-devolucao-entrega #devolucaoEntrega (concluida)="recarregar()"></app-devolucao-entrega>
 
-  <app-modal #retirada [title]="'Retirada de Produtos'" [fechamentoBloqueado]="retiradaConteudo?.temRascunho || retiradaConteudo?.loadingSalvar">
+  <app-modal #retirada [title]="'Retirada de Produtos'" [fechamentoBloqueado]="retiradaConteudo?.temRascunho || retiradaConteudo?.loadingSalvar || retiradaConteudo?.confirmando">
     <app-venda-futura-retirada #retiradaConteudo
       (fecharSemSalvar)="closeModal($event)"
       [vendaFutura]="selected"

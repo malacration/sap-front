@@ -66,7 +66,7 @@
       @if (itensRetirados?.length > 0) {
         <div class="row">
           <div class="col">
-            <button (click)="salvarPedido()" class="btn btn-primary">Criar Pedido de Retirada</button>
+            <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="loadingSalvar || confirmando">Criar Pedido de Retirada</button>
           </div>
         </div>
       }
