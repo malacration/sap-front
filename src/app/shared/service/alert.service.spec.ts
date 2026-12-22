@@ -11,6 +11,14 @@ describe('AlertService - confirmações e avisos', () => {
     expect(opcoes.confirmButtonColor).toBe('#dc3545');
     expect(opcoes.customClass.htmlContainer).toBe('alert-preserve-lines');
   });
+  it('info e error preservam as quebras de linha', () => {
+    const fire = spyOn(Swal, 'fire').and.returnValue(Promise.resolve({} as any));
+    const alerta = new AlertService();
+    for (const mostrar of [() => alerta.info('a\nb'), () => alerta.error('a\nb')]) {
+      mostrar();
+      expect((fire.calls.mostRecent().args[0] as any).customClass.htmlContainer).toBe('alert-preserve-lines');
+    }
+  });
   it('mostra alerta de atenção com título e ícone de aviso', () => {
     const fire = spyOn(Swal, 'fire').and.returnValue(Promise.resolve({} as any));
     new AlertService().atencao('Pendência');

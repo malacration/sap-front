@@ -118,10 +118,12 @@ export class AlertService {
             title: titulo,
             text: text,
             icon: 'error',
-            confirmButtonText: 'Ok'
+            confirmButtonText: 'Ok',
+            customClass: { htmlContainer: 'alert-preserve-lines' },
         })
     }
 
+    /** Aviso ou recusa por regra de negocio; error() fica para falha. */
     atencao(text: string, titulo = 'Atenção'): Promise<any> {
         return Swal.fire({ title: titulo, text, icon: 'warning', confirmButtonText: 'Ok', customClass: { htmlContainer: 'alert-preserve-lines' } });
     }
@@ -131,7 +133,8 @@ export class AlertService {
             title: 'Aviso',
             text: msg,
             icon: 'info',
-            confirmButtonText: 'Ok'
+            confirmButtonText: 'Ok',
+            customClass: { htmlContainer: 'alert-preserve-lines' },
         })
     }
 }

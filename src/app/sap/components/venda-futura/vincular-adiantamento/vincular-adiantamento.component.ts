@@ -10,6 +10,8 @@ import {
  * (nota de crédito, sequência Cancelado) os adiantamentos abertos que ele substitui.
  * A prévia é só informativa: o backend revalida tudo na hora de gravar.
  */
+import { rotuloClasseAdiantamento } from '../classe-adiantamento';
+
 @Component({
   selector: 'app-vincular-adiantamento',
   templateUrl: './vincular-adiantamento.component.html',
@@ -76,7 +78,7 @@ export class VincularAdiantamentoComponent {
   get candidatosElegiveis(): CandidatoVinculo[] { return (this.previa?.candidatos ?? []).filter(c => c.elegivel); }
   get candidatosBloqueados(): CandidatoVinculo[] { return (this.previa?.candidatos ?? []).filter(c => !c.elegivel); }
   classeAdiantamento(classe: string): string {
-    return ({ ABERTO: 'Aberto', PAGO: 'Pago', PARCIAL: 'Parcialmente pago', DEVOLVIDO: 'Devolvido', CANCELADO: 'Cancelado', CREDITO_DEVOLUCAO: 'Crédito de devolução' } as Record<string, string>)[classe] ?? classe;
+    return rotuloClasseAdiantamento(classe);
   }
 
   get candidatoEscolhido(): CandidatoVinculo | null {

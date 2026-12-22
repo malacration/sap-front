@@ -46,6 +46,7 @@ describe('VincularAdiantamentoComponent', () => {
     expect(component.candidatosElegiveis.map(c => c.docEntry)).toEqual([7]);
     expect(component.candidatosBloqueados.map(c => c.docEntry)).toEqual([8]);
     expect(component.classeAdiantamento('DEVOLVIDO')).toBe('Devolvido');
+    expect(component.classeAdiantamento('APROPRIADO')).toBe('Usado em entrega');
   });
 
   it('erros da previa bloqueiam a confirmacao', () => {

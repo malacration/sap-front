@@ -18,6 +18,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeCancelarContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
@@ -451,9 +452,11 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
       next: previa => {
         const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-        const detalhes = previa.adiantamentos.map(a =>
-          `Nº ${a.docNum} · DocEntry ${a.docEntry}: ${a.classe}, ${moeda(a.valor)}; considerado ${moeda(a.valorConsiderado)}`
-        ).join('\n') || 'Nenhum adiantamento vinculado.';
+        const detalhes = previa.adiantamentos.length
+          ? 'Adiantamentos do contrato:\n' + previa.adiantamentos.map(a =>
+            `• Nº ${a.docNum} · ${rotuloClasseAdiantamento(a.classe)} · ${moeda(a.valor)}` +
+            (Number(a.valorConsiderado) !== Number(a.valor) ? ` (conta ${moeda(a.valorConsiderado)})` : '')).join('\n')
+          : 'Nenhum adiantamento vinculado.';
         const avisos = previa.avisos?.length ? `\nAtenção:\n${previa.avisos.join('\n')}` : '';
         // Antes do bloqueio: com o saldo absorvido nao ha o que emitir, e o back tambem o devolve como bloqueio.
         if (Number(previa.saldo) <= 0.10) {
@@ -466,13 +469,13 @@ export class VendaFuturaSingleComponent implements OnInit {
         }
         if (previa.bloqueio) {
           this.loadingCriaBoletos = false;
-          this.alertService.error(`${previa.bloqueio}${avisos}`);
+          this.alertService.atencao(`${previa.bloqueio}${avisos}`, 'Não é possível gerar adiantamentos');
           return;
         }
         const parcelas = (previa.parcelas ?? []).map(p => `• Parcela ${p.parcela} · venc. ${this.dataCurta(p.vencimento)} · ${moeda(p.valor)}`).join('\n');
-        const plano = parcelas && `\nSerão geradas somente estas parcelas; os adiantamentos já existentes são mantidos:\n${parcelas}`;
+        const plano = parcelas && `\nParcelas a gerar${previa.adiantamentos.length ? ' (os adiantamentos já existentes são mantidos)' : ''}:\n${parcelas}`;
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
-          parcelas ? 'Gerar parcelas' : 'Gerar adiantamentos')
+          'Gerar adiantamentos')
       .then(it => {
         if (it.isConfirmed) {
           const cryptoApi: any = globalThis.crypto;
@@ -541,7 +544,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.loadingCriaBoletos = false;
     if (!this.limparEmissao(id)) return;
     if (this.selected?.DocEntry === id) this.recarregar();
-    Promise.resolve(this.alertService.error(mensagem)).then(() => { if (abrirPrevia) this.reabrirPrevia(id); });
+    Promise.resolve(this.alertService.atencao(mensagem, 'Adiantamentos não gerados')).then(() => { if (abrirPrevia) this.reabrirPrevia(id); });
   }
 
   /** Parte das parcelas foi gravada: o saldo mudou, entao o que falta sai de uma previa nova. */
@@ -559,6 +562,13 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private mensagemOperacao(op: OperacaoContrato, padrao: string): string {
     return mensagemErroVendaFutura({ error: { mensagem: op.mensagem } }, padrao);
+  }
+
+  /** Recusa que o servidor garante que nao gravou nada e aviso; o resto e falha. */
+  private avisarFalha(op: OperacaoContrato, padrao: string): void {
+    const mensagem = this.mensagemOperacao(op, padrao);
+    if (op.codigo === 'NADA_GRAVADO') this.alertService.atencao(mensagem);
+    else this.alertService.error(mensagem);
   }
 
   private enviarEmissao(id: number, pedido: EmissaoPendente): void {
@@ -648,7 +658,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       next: previa => {
         if (previa.bloqueios.length) {
           this.equalizando = false;
-          this.alertService.error(`Não é possível equalizar:\n${previa.bloqueios.join('\n')}`);
+          this.alertService.atencao(previa.bloqueios.map(b => `• ${b}`).join('\n'), 'Não é possível equalizar os títulos');
           return;
         }
         if (!previa.cancelar.length && !previa.novos.length && !previa.retomada) {
@@ -694,7 +704,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.equalizando = false;
     if (op.codigo === 'PREVIA_DIVERGENTE') {
       const id = this.selected.DocEntry;
-      Promise.resolve(this.alertService.error(this.mensagemOperacao(op, 'Os títulos mudaram desde a prévia. Confira a nova prévia.')))
+      Promise.resolve(this.alertService.atencao(this.mensagemOperacao(op, 'Os títulos mudaram desde a prévia. Confira a nova prévia.')))
         .then(() => { if (this.selected?.DocEntry === id) this.equalizarTitulos(); });
     } else if (op.codigo === 'GRAVADO_PARCIAL') {
       const feitos = (op.documentos ?? []).map(d => `• ${d.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Adiantamento'} Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
@@ -704,7 +714,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         'Execute “Equalizar títulos financeiros” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Equalização incompleta');
     } else if (op.situacao !== 'CONCLUIDO') {
-      this.alertService.error(op.mensagem ?? 'Não foi possível equalizar os títulos.');
+      this.avisarFalha(op, 'Não foi possível equalizar os títulos.');
     } else {
       const doc = (d: { docNum: number | null; docEntry: number }) => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`;
       const de = (tipo: string) => op.documentos.filter(d => d.tipo === tipo).map(doc).join(', ');
@@ -752,7 +762,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           const notas = op.documentos.map(d => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join(', ');
           this.alertService.info(`Adiantamento devolvido.${notas ? ' Nota de crédito: ' + notas + '.' : ''}`);
         } else {
-          this.alertService.error(op.mensagem ?? 'Não foi possível devolver o adiantamento.');
+          this.avisarFalha(op, 'Não foi possível devolver o adiantamento.');
         }
         this.carregarBoletos();
       };
@@ -921,8 +931,8 @@ export class VendaFuturaSingleComponent implements OnInit {
       error: err => {
         if (![400, 401, 403, 404, 409, 422].includes(err?.status)) return this.encerramentoIncerto(id);
         this.encerrando = false;
-        this.alertService.error(mensagemErroVendaFutura(err, err.status === 403
-          ? 'Você não tem permissão para cancelar este contrato.' : 'O cancelamento foi recusado.'));
+        this.alertService.atencao(mensagemErroVendaFutura(err, err.status === 403
+          ? 'Você não tem permissão para cancelar este contrato.' : 'O cancelamento foi recusado.'), 'Contrato não cancelado');
       },
     });
   }
@@ -948,7 +958,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         'O contrato ainda não foi cancelado. Use “Cancelar Contrato” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Cancelamento incompleto');
     } else {
-      this.alertService.error(this.mensagemOperacao(op, 'Não foi possível cancelar o contrato.'));
+      this.avisarFalha(op, 'Não foi possível cancelar o contrato.');
     }
     if (this.selected?.DocEntry === id) this.recarregar();
   }

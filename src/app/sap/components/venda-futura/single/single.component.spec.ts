@@ -103,7 +103,7 @@ describe('VendaFuturaSingleComponent - previa de emissao', () => {
     await Promise.resolve();
 
     expect(confirm).toHaveBeenCalled();
-    expect(confirm.calls.mostRecent().args[0]).toContain('DEVOLVIDO');
+    expect(confirm.calls.mostRecent().args[0]).toContain('Devolvido');
     expect(confirm.calls.mostRecent().args[0]).toContain('considerado');
     expect(emitir).not.toHaveBeenCalled();
     expect(component.loadingCriaBoletos).toBeFalse();
@@ -155,13 +155,29 @@ describe('VendaFuturaSingleComponent - emissão interrompida', () => {
   };
   it('mostra só as parcelas que faltam e o que será mantido', () => {
     const [texto, botao] = montar({ parcelas: [{ parcela: 2, vencimento: '2027-02-10', valor: 100 }, { parcela: 3, vencimento: '2027-03-10', valor: 100 }] });
-    expect(texto).toContain('já existentes são mantidos');
+    expect(texto).toContain('Parcelas a gerar:');
     expect(texto).toContain('Parcela 2 · venc. 10/02/2027'); expect(texto).toContain('Parcela 3 · venc. 10/03/2027');
-    expect(botao).toBe('Gerar parcelas');
+    expect(botao).toBe('Gerar adiantamentos');
+  });
+  it('lista os adiantamentos um por linha, com o status traduzido', () => {
+    const [texto] = montar({ parcelas: [{ parcela: 1, vencimento: '2027-02-10', valor: 100 }], adiantamentos: [
+      { docEntry: 9, docNum: 90, classe: 'APROPRIADO', valor: 50, valorConsiderado: 50 },
+      { docEntry: 8, docNum: 80, classe: 'DEVOLVIDO', valor: 70, valorConsiderado: 0 }] });
+    expect(texto).toMatch(/• Nº 90 · Usado em entrega · R\$\s50,00\n• Nº 80 · Devolvido · R\$\s70,00 \(conta R\$\s0,00\)\n/);
+    expect(texto).not.toContain('DocEntry');
+    expect(texto).toContain('já existentes são mantidos');
+  });
+  it('recusa da equalização é aviso, não erro', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 }; c.alertService = jasmine.createSpyObj('AlertService', ['atencao', 'error', 'confirm']);
+    c.adiantamentoContratoService = { previaEqualizacao: () => of({ bloqueios: ['Regra A', 'Regra B'] }) };
+    c.equalizarTitulos();
+    expect(c.alertService.atencao).toHaveBeenCalledWith('• Regra A\n• Regra B', 'Não é possível equalizar os títulos');
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.equalizando).toBeFalse();
   });
   it('sem lista de parcelas mantém o texto de hoje', () => {
     const [texto, botao] = montar({ parcelas: [] });
-    expect(texto).not.toContain('somente estas parcelas'); expect(texto).not.toContain('undefined');
+    expect(texto).not.toContain('Parcelas a gerar'); expect(texto).not.toContain('undefined');
     expect(botao).toBe('Gerar adiantamentos');
   });
 });
@@ -195,10 +211,10 @@ describe('VendaFuturaSingleComponent - bloqueio da prévia', () => {
   it('shows a server refusal without asking for issuance confirmation', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1 };
-    c.alertService = { error: jasmine.createSpy('error'), confirm: jasmine.createSpy('confirm') };
+    c.alertService = { atencao: jasmine.createSpy('atencao'), confirm: jasmine.createSpy('confirm') };
     c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [], bloqueio: 'Peça ao administrador para equalizar.' }) };
     c.confirmEmitirBoletos();
-    expect(c.alertService.error).toHaveBeenCalledWith('Peça ao administrador para equalizar.');
+    expect(c.alertService.atencao).toHaveBeenCalledWith('Peça ao administrador para equalizar.', 'Não é possível gerar adiantamentos');
     expect(c.alertService.confirm).not.toHaveBeenCalled();
     expect(c.loadingCriaBoletos).toBeFalse();
   });
@@ -302,7 +318,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
       service.previaAdiantamentos.and.returnValues(of({ total: 100, saldo: 80, adiantamentos: [] }), of({ total: 100, saldo: 60, adiantamentos: [] }));
       c.confirmEmitirBoletos(); await Promise.resolve();
-      expect(alerts.error).toHaveBeenCalledWith('O saldo do contrato mudou.');
+      expect(alerts.atencao).toHaveBeenCalledWith('O saldo do contrato mudou.', 'Adiantamentos não gerados');
       expect(c.temEmissaoPendente).toBeFalse();
       await Promise.resolve(); await Promise.resolve();
       expect(service.previaAdiantamentos).toHaveBeenCalledTimes(2);
@@ -335,7 +351,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       service.iniciarEmissao.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Contrato em uso.' } })));
       alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
       c.confirmEmitirBoletos(); await Promise.resolve();
-      expect(alerts.error).toHaveBeenCalledWith('Contrato em uso.');
+      expect(alerts.atencao).toHaveBeenCalledWith('Contrato em uso.', 'Adiantamentos não gerados');
       expect(c.temEmissaoPendente).toBeFalse();
       await Promise.resolve(); await Promise.resolve();
       expect(service.previaAdiantamentos).toHaveBeenCalledTimes(2);
@@ -344,7 +360,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
   it('HTTP 403 on the first POST: releases the key without reopening the preview', async () => {
     service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 403, error: { mensagem: 'Sem acesso à filial.' } })));
     c.confirmEmitirBoletos(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
-    expect(alerts.error).toHaveBeenCalledWith('Sem acesso à filial.');
+    expect(alerts.atencao).toHaveBeenCalledWith('Sem acesso à filial.', 'Adiantamentos não gerados');
     expect(c.temEmissaoPendente).toBeFalse(); expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
   });
   for (const err of [{ status: 0 }, { status: 500 }, { status: 503, error: { mensagem: 'Indisponível' } }, { status: 409, error: { codigo: 'RESULTADO_INCERTO' } }]) {
@@ -569,7 +585,7 @@ describe('Equalização - resultado do servidor', () => {
     const c = montar({ assinatura: 'abc' }, { codigo: 'PREVIA_DIVERGENTE', mensagem: 'Os títulos mudaram.' });
     await new Promise(r => setTimeout(r));
     expect(c.adiantamentoContratoService.equalizar).toHaveBeenCalledOnceWith(1, 'abc');
-    expect(c.alertService.error).toHaveBeenCalledWith('Os títulos mudaram.');
+    expect(c.alertService.atencao).toHaveBeenCalledWith('Os títulos mudaram.');
     expect(c.adiantamentoContratoService.previaEqualizacao).toHaveBeenCalledTimes(2);
     expect(c.equalizando).toBeFalse();
   });
@@ -660,7 +676,7 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
     const recusado = montar();
     recusado.vendaFuturaService.encerrarContrato.and.returnValue(throwError(() => ({ status: 403, error: { mensagem: 'Sem acesso a este contrato' } })));
     await executar(recusado);
-    expect(recusado.alertService.error).toHaveBeenCalledWith('Sem acesso a este contrato'); expect(recusado.recarregar).not.toHaveBeenCalled();
+    expect(recusado.alertService.atencao).toHaveBeenCalledWith('Sem acesso a este contrato', 'Contrato não cancelado'); expect(recusado.recarregar).not.toHaveBeenCalled();
     const semResposta = montar();
     semResposta.vendaFuturaService.encerrarContrato.and.returnValue(throwError(() => ({ status: 0 })));
     await executar(semResposta);
