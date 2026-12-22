@@ -460,10 +460,12 @@ export class TrocaComponent implements OnInit, OnDestroy {
     })
   }
 
-  /** Treat server errors as uncertain unless a 503 explicitly reports a pre-write refusal. */
+  /** Treat server errors as uncertain unless the code, or a 503 with a message, reports that nothing was written. */
   static resultadoDesconhecido(e: any): boolean {
     const status = e?.status
-    return e?.error?.codigo === 'RESULTADO_INCERTO' || !status || status === 500 || status === 502 || status === 504 ||
+    const codigo = e?.error?.codigo
+    if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return false
+    return codigo === 'RESULTADO_INCERTO' || !status || status === 500 || status === 502 || status === 504 ||
       (status === 503 && !(typeof e?.error?.mensagem === 'string' && e.error.mensagem.trim()))
   }
 

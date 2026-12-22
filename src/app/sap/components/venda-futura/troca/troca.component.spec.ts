@@ -538,5 +538,19 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(TrocaComponent.resultadoDesconhecido({ status: 503 })).toBeTrue();
     expect(TrocaComponent.resultadoDesconhecido({ status: 503, error: { mensagem: 'Nada gravado' } })).toBeFalse();
     expect(TrocaComponent.resultadoDesconhecido({ status: 409, error: { codigo: 'RESULTADO_INCERTO' } })).toBeTrue();
+    expect(TrocaComponent.resultadoDesconhecido({ status: 500, error: { codigo: 'NADA_GRAVADO' } })).toBeFalse();
+  });
+
+  it('keeps the form and refreshes the preview when SAP refuses the batch', () => {
+    retirar();
+    component.carregarPrevia().subscribe();
+    const fechou = spyOn(component.closeModal, 'emit');
+    troca.trocar.and.returnValue(throwError(() => ({ status: 409, error: { codigo: 'NADA_GRAVADO', mensagem: 'O SAP recusou: período fechado.' } })));
+    component.salvarPedido();
+    expect(fechou).not.toHaveBeenCalled();
+    expect(component.itensRetirados.length).toBe(1);
+    expect(component.previaDesatualizada).toBeTrue();
+    expect(component.previaMudouNaConfirmacao).toBeFalse();
+    expect(component.loadingSalvar).toBeFalse();
   });
 });
