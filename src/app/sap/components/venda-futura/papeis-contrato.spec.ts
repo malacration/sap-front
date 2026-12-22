@@ -1,7 +1,8 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
+import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 import { AlertService } from '../../../shared/service/alert.service';
 import { AuthService } from '../../../shared/service/auth.service';
 import { VendaFutura } from '../../model/venda/venda-futura';
@@ -10,6 +11,7 @@ import { DownPaymentService } from '../../service/DownPaymentService';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { PixService } from '../../service/pix.service';
 import { VendaFuturaService } from '../../service/venda-futura.service';
+import { podeCancelarContrato } from './papeis-contrato';
 import { VendaFuturaSingleComponent } from './single/single.component';
 
 describe('Ações do contrato por papel (tela renderizada)', () => {
@@ -17,6 +19,9 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     'Vincular Devolução', 'Cancelar Contrato', 'Consultar Pagamento'];
 
   /** Rotulos das acoes visiveis para quem tem so estes papeis, num contrato aberto com um boleto sem PIX e um com. */
+  let me: any;
+  beforeEach(() => me = of({ id: '7', origin: 'SalePerson', bussinesPlace: [2] }));
+
   function acoes(...papeis: string[]): { visiveis: string[]; menus: string[] } {
     TestBed.resetTestingModule();
     const provide = (tipo: any, useValue: any) => ({ provide: tipo, useValue });
@@ -25,6 +30,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
       providers: [
         provide(AlertService, {}), provide(PixService, {}), provide(AdiantamentoContratoService, {}),
         provide(AuthService, { hasRole: (p: string) => papeis.includes(p), podePixSemJuros: papeis.includes('pix_admin') }),
+        provide(UsuarioAtualService, { get: () => me }),
         provide(VendaFuturaService, { getEntregas: () => of([]), listarPendentesBaixa: () => of([]) }),
         provide(FutureDeliverySalesService, { getPedidosByContrato: () => of([]) }),
         provide(DownPaymentService, { getByContrato: () => of([
@@ -34,7 +40,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
       ],
     });
     const f = TestBed.createComponent(VendaFuturaSingleComponent);
-    f.componentInstance.selected = Object.assign(new VendaFutura(), { DocEntry: 987654, U_status: 'aberto', AR_CF_LINHACollection: [] });
+    f.componentInstance.selected = Object.assign(new VendaFutura(), { DocEntry: 987654, U_status: 'aberto', U_vendedor: 7, U_filial: 2, AR_CF_LINHACollection: [] });
     f.detectChanges();
     const textos = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLElement>).map(b => (b.textContent ?? '').trim());
     return {
@@ -44,7 +50,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
   }
 
   it('cobrança não vê ação que daria 403, nem menu vazio', () => {
-    expect(acoes('cobranca')).toEqual({ visiveis: ['Cancelar Contrato'], menus: ['Reversões'] });
+    expect(acoes('cobranca')).toEqual({ visiveis: [], menus: [] });
   });
 
   for (const papel of ['vendedor', 'vendedor_admin']) {
@@ -55,17 +61,40 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
 
   it('vf_adiantamento: emite e vincula, sem ações de produto', () => {
     expect(acoes('vf_adiantamento')).toEqual({
-      visiveis: ['Gerar adiantamentos', 'Vincular / substituir', 'Cancelar Contrato'], menus: ['Financeiro', 'Reversões'],
+      visiveis: ['Gerar adiantamentos', 'Vincular / substituir'], menus: ['Financeiro'],
     });
   });
 
   it('pix: gera e consulta PIX, sem emitir adiantamento', () => {
     expect(acoes('cobranca', 'pix')).toEqual({
-      visiveis: ['Gerar PIX', 'Cancelar Contrato', 'Consultar Pagamento'], menus: ['Financeiro', 'Reversões'],
+      visiveis: ['Gerar PIX', 'Consultar Pagamento'], menus: ['Financeiro'],
     });
   });
 
   it('admin vê tudo, menos gerar PIX, que o backend só aceita de pix e pix_admin', () => {
     expect(acoes('admin').visiveis).toEqual(ACOES.filter(a => a !== 'Gerar PIX'));
+  });
+
+  it('cancelar: espera o /me; se ele falhar vale o papel e o backend decide', () => {
+    me = NEVER;
+    expect(acoes('vendedor').menus).not.toContain('Reversões');
+    me = throwError(() => ({ status: 403 }));
+    expect(acoes('vendedor').visiveis).toContain('Cancelar Contrato');
+    expect(acoes('cobranca').visiveis).not.toContain('Cancelar Contrato');
+  });
+
+  it('cancelar: só admin, o vendedor dono e vendedor_admin da filial', () => {
+    const contrato = { U_vendedor: 7, U_filial: '2' };
+    const pode = (papeis: string[], usuario: any) => podeCancelarContrato(contrato, usuario, p => papeis.includes(p));
+    const vendedor = (id: string, ...bussinesPlace: number[]) => ({ id, origin: 'SalePerson', bussinesPlace });
+    expect(pode(['admin'], undefined)).toBeTrue();
+    expect(pode(['vendedor'], vendedor('7'))).toBeTrue();
+    expect(pode(['vendedor'], vendedor('8', 2))).toBeFalse();
+    // codigo de colaborador igual ao do vendedor do contrato nao faz dele o dono
+    expect(pode(['vendedor'], { id: '7', origin: 'EmployeesInfo', bussinesPlace: [2] })).toBeFalse();
+    expect(pode(['vendedor_admin'], vendedor('8', 1, 2))).toBeTrue();
+    expect(pode(['vendedor_admin'], vendedor('8', 1))).toBeFalse();
+    expect(pode(['vendedor_admin'], vendedor('7', 1))).toBeTrue();
+    for (const papel of ['vf_adiantamento', 'cobranca', 'pix']) expect(pode([papel], vendedor('7', 2))).toBeFalse();
   });
 });

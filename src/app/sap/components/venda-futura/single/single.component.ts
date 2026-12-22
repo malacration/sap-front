@@ -18,7 +18,8 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
-import { AcaoContrato, podeNoContrato } from '../papeis-contrato';
+import { AcaoContrato, podeCancelarContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
+import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
 
@@ -43,6 +44,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     private pixService: PixService,
     private authService: AuthService,
     private adiantamentoContratoService: AdiantamentoContratoService,
+    private usuarioAtualService: UsuarioAtualService,
   ) {}
 
   // Só admin enxerga a aba - o backend também restringe (pendentes-baixa/baixar-com-spread),
@@ -59,6 +61,19 @@ export class VendaFuturaSingleComponent implements OnInit {
   /** So esconde o que o papel nao pode fazer; o 403 do backend continua tratado. */
   pode(acao: AcaoContrato): boolean {
     return podeNoContrato(acao, papel => this.authService.hasRole(papel));
+  }
+
+  private usuario: QuemUsa | null | undefined;
+
+  get podeCancelar(): boolean {
+    return podeCancelarContrato(this.selected, this.usuario, papel => this.authService.hasRole(papel));
+  }
+
+  /** Filial e codigo de vendedor nao vem no token do SSO; admin e quem nao cancela de jeito nenhum nao precisam. */
+  private carregarUsuario(): void {
+    if (this.usuario || this.authService.hasRole('admin')) return;
+    if (!this.authService.hasRole('vendedor') && !this.authService.hasRole('vendedor_admin')) return;
+    this.usuarioAtualService.get(true).subscribe({ next: it => this.usuario = it, error: () => this.usuario = null });
   }
 
   /** Sem nenhuma acao dentro, o menu nem aparece. */
@@ -181,6 +196,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.loadingPedidos = true;
     this.autorizadoPixSemJuros = this.authService.podePixSemJuros;
 
+    this.carregarUsuario();
     this.carregarBoletos();
 
     this.selected?.AR_CF_LINHACollection?.forEach(it => {

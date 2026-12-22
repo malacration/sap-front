@@ -121,6 +121,7 @@
           </button>
 
           <!-- Reversões -->
+          @if (pode('vincularDevolucao') || podeCancelar) {
           <div class="btn-group btn-group-sm acoes-dropdown">
             <button type="button" class="btn btn-danger dropdown-toggle"
               [attr.aria-expanded]="menuAberto === 'reversoes'" (click)="toggleMenu('reversoes')">
@@ -132,6 +133,7 @@
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
               }
+              @if (podeCancelar) {
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item cancelar-contrato" type="button"
                   [class.text-danger]="!contratoEncerrado"
@@ -141,8 +143,10 @@
                   {{ encerrando ? 'Cancelando...' : 'Cancelar Contrato' }}
                 </button>
               </span>
+              }
             </div>
           </div>
+          }
         </div>
       </div>
       <div class="card-body">

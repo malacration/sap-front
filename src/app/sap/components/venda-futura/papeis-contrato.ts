@@ -17,6 +17,25 @@ export const PAPEIS_CONTRATO = {
   consultarPix: ['admin', 'pix', 'pix_admin'],
 } as const;
 
+/** O que GET /me diz de quem esta logado. */
+export interface QuemUsa { id: string; origin: string; bussinesPlace: number[]; }
+
+/**
+ * POST {id}/encerrar: admin, o vendedor dono do contrato e vendedor_admin na propria filial.
+ * `usuario`: undefined enquanto o /me nao respondeu (nao oferece ainda); null se falhou (vale so o papel, o 403 explica).
+ */
+export function podeCancelarContrato(
+  contrato: { U_vendedor: number; U_filial: number | string }, usuario: QuemUsa | null | undefined, temPapel: (papel: string) => boolean,
+): boolean {
+  if (temPapel('admin')) return true;
+  const vendedorAdmin = temPapel('vendedor_admin');
+  if ((!vendedorAdmin && !temPapel('vendedor')) || !contrato || usuario === undefined) return false;
+  if (usuario === null) return true;
+  // o id so e codigo de vendedor quando o login tem vendedor vinculado; sem isso e o codigo de colaborador
+  const dono = usuario.origin === 'SalePerson' && Number(usuario.id) === Number(contrato.U_vendedor);
+  return dono || (vendedorAdmin && (usuario.bussinesPlace ?? []).some(f => Number(f) === Number(contrato.U_filial)));
+}
+
 export type AcaoContrato = keyof typeof PAPEIS_CONTRATO;
 
 export function podeNoContrato(acao: AcaoContrato, temPapel: (papel: string) => boolean): boolean {
