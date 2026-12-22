@@ -68,3 +68,10 @@ describe('DocumentLines - devolucoes na aba Entregas', () => {
     expect(nota.quantidadeHtml).toBe('10');
   });
 });
+
+describe('Ações e preço de documentos', () => {
+  it('oculta ações bloqueadas e não exibe preço zero de devolução', () => {
+    const linha = Object.assign(new DocumentLines(), { DocObjectCode: 'oCreditNotes', U_preco_negociado: 0, acoesBloqueadas: true });
+    expect(linha.precoCurrency).toBe('-'); expect(linha.getActions()).toEqual([]);
+  });
+});

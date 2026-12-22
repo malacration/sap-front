@@ -46,6 +46,15 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     expect(c.definition.some(col => col.label === 'Valor dos produtos')).toBe(false);
   });
 
+  it('limpa os componentes visuais e recarrega sem recriar inscrição de rota', () => {
+    const c: any = novo();
+    c.filialSelect = { limpar: jasmine.createSpy('filial') }; c.parceiroSearch = { limpar: jasmine.createSpy('cliente') };
+    c.loadInicial = jasmine.createSpy('carregar'); c.ngOnInit = jasmine.createSpy('inicializar');
+    c.limpar();
+    expect(c.filialSelect.limpar).toHaveBeenCalled(); expect(c.parceiroSearch.limpar).toHaveBeenCalled();
+    expect(c.loadInicial).toHaveBeenCalled(); expect(c.ngOnInit).not.toHaveBeenCalled();
+  });
+
   it('busca que falhou nao vira "nenhum contrato"', () => {
     const c = novo();
     c.carregado = true;

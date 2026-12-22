@@ -42,6 +42,12 @@ describe('VincularAdiantamentoComponent', () => {
     expect(component.podeConfirmar).toBe(true);
   });
 
+  it('separa candidatos elegíveis dos bloqueados e mostra situação legível', () => {
+    expect(component.candidatosElegiveis.map(c => c.docEntry)).toEqual([7]);
+    expect(component.candidatosBloqueados.map(c => c.docEntry)).toEqual([8]);
+    expect(component.classeAdiantamento('DEVOLVIDO')).toBe('Devolvido');
+  });
+
   it('erros da previa bloqueiam a confirmacao', () => {
     service.previaVinculo.and.returnValue(of(previa({ erros: ['Contrato concluido'] })));
     component.carregar();
