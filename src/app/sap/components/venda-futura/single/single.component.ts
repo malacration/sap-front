@@ -265,6 +265,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   gerarPixContrato(comJuros: boolean = true): void {
+    if (this.contratoEncerrado) return;
     this.gerarPixLoading = true;
     this.downPaymentService.gerarPixContrato(this.selected.DocEntry, comJuros).subscribe({
       next: (boletos) => { this.boletos = boletos; },
@@ -516,6 +517,7 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   /** Cancela os adiantamentos sem pagamento e emite o que falta em cada parcela da condição. */
   equalizarTitulos(): void {
+    if (this.contratoEncerrado) return;
     const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const data = (valor: string | number[]) => Array.isArray(valor)
       ? `${String(valor[2]).padStart(2, '0')}/${String(valor[1]).padStart(2, '0')}/${valor[0]}`
@@ -586,6 +588,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   // ── Vincular / substituir adiantamento ───────────────────────────────────
 
   openModalVincularAdiantamento(): void {
+    if (this.contratoEncerrado) return;
     this.vincularAdiantamentoModal.classeModal = 'modal-lg';
     this.vincularAdiantamentoModal.openModal();
     this.vincularAdiantamentoComponent?.reiniciar();
@@ -597,11 +600,13 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   /** Aberto e sem nada recebido; com várias parcelas, o botão fica só no primeiro card do adiantamento. */
   podeDevolverAdiantamento(boleto: BoletoVf, i: number): boolean {
+    if (this.contratoEncerrado) return false;
     if (boleto.DocStatus !== 'O' || boleto.StatusPagamento !== 'ABERTO' || Number(boleto.PaidToDate ?? 0) > 0) return false;
     return i === 0 || this.boletos[i - 1]?.DocEntry !== boleto.DocEntry;
   }
 
   devolverAdiantamento(boleto: BoletoVf): void {
+    if (this.contratoEncerrado) return;
     this.alertService.confirm(
       `Devolver o adiantamento Nº ${boleto.DocNum} (DocEntry ${boleto.DocEntry})? Ele será desvinculado do contrato ` +
       'e receberá uma nota de crédito na sequência Cancelado. Isso não gera um novo adiantamento: ' +
@@ -655,6 +660,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   action(event: ActionReturn): void {
+    if (this.contratoEncerrado) return;
     if (event.type === 'emitirDevolucao') {
       this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry);
     }
@@ -664,6 +670,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   baixarComSpread(docEntry: number, docNum: number): void {
+    if (this.contratoEncerrado) return;
     this.alertService.confirmWithInput(
       `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (ex.: 0.10).`,
       'number',
@@ -685,6 +692,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   openModalRetirada(): void {
+    if (this.contratoEncerrado) return;
     this.retiradaModal.classeModal = 'modal-xl';
     this.retiradaModal.openModal();
   }
@@ -696,6 +704,7 @@ export class VendaFuturaSingleComponent implements OnInit {
    * proprio `selected` - a troca recebe o mesmo objeto e le o valor na hora de precificar.
    */
   openModalTroca(): void {
+    if (this.contratoEncerrado) return;
     if (this.selected?.U_condicaoPagamento != null) {
       this.abrirTroca();
       return;
@@ -727,6 +736,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   openModalVincularDevolucao(): void {
+    if (this.contratoEncerrado) return;
     this.vincularDevolucaoDocNum = null;
     this.vincularNotaSaidaDocEntry = null;
     this.vincularDevolucaoModal.classeModal = 'modal-lg';
@@ -774,6 +784,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       if (it.isConfirmed) {
         this.alertService.loading(this.vendaFuturaService.encerrarContrato(this.selected.DocEntry)).then(() => {
           this.alertService.info('Contrato cancelado com sucesso.');
+          this.recarregar();
         });
       }
     });

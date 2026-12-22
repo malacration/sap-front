@@ -54,14 +54,14 @@
                 </button>
               </span>
               @if (podeVerPendentesBaixa) {
-                <button class="dropdown-item" type="button" [disabled]="equalizando"
+                <button class="dropdown-item" type="button" [disabled]="equalizando || contratoEncerrado" [title]="motivoBloqueioEncerrado"
                   (click)="menuAberto = null; equalizarTitulos()">
                   <i class="fas" [ngClass]="equalizando ? 'fa-sync-alt fa-spin' : 'fa-scale-balanced'"></i>
                   {{ equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
                 </button>
               }
               @if (podeGerarPix) {
-                <button class="dropdown-item" type="button" [disabled]="gerarPixLoading"
+                <button class="dropdown-item" type="button" [disabled]="gerarPixLoading || contratoEncerrado"
                   (click)="menuAberto = null; gerarPixContrato(true)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.emitir"></i>
@@ -74,7 +74,7 @@
               }
               @if (podeGerarPix && autorizadoPixSemJuros) {
                 <button class="dropdown-item" type="button"
-                  [disabled]="gerarPixLoading"
+                  [disabled]="gerarPixLoading || contratoEncerrado"
                   (click)="menuAberto = null; gerarPixContrato(false)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.semJuros"></i>
@@ -86,7 +86,7 @@
                 </button>
               }
               @if (podeGerirAdiantamentos) {
-                <button class="dropdown-item" type="button"
+                <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado"
                   (click)="menuAberto = null; openModalVincularAdiantamento()">
                   <i class="fa-solid fa-link"></i> Vincular / substituir adiantamento
                 </button>
@@ -101,10 +101,10 @@
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
-              <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalRetirada()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalRetirada()">
                 <i class="fa-solid fa-box-open"></i> Retirar
               </button>
-              <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalTroca()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalTroca()">
                 <i class="fa-solid fa-right-left"></i> Troca
               </button>
             </div>
@@ -122,7 +122,7 @@
               <i class="fa-solid fa-rotate-left"></i> Reversões
             </button>
             <div class="dropdown-menu dropdown-menu-right" [class.show]="menuAberto === 'reversoes'">
-              <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalVincularDevolucao()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalVincularDevolucao()">
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
               <span class="d-block" [title]="motivoBloqueioEncerrado">
