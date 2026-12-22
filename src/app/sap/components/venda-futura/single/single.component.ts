@@ -541,9 +541,9 @@ export class VendaFuturaSingleComponent implements OnInit {
         try {
         const texto = [
           `Total do contrato: ${moeda(previa.total)}`,
-          `Mantidos (com pagamento): ${previa.mantidos.map(linha).join('; ') || 'nenhum'}`,
-          `Cancelados (sem pagamento): ${previa.cancelar.map(linha).join('; ') || 'nenhum'}`,
-          `Novos: ${previa.novos.map(n => `venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('; ') || 'nenhum'}`,
+          `Mantidos (com pagamento):\n${previa.mantidos.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
+          `Cancelados (sem pagamento):\n${previa.cancelar.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
+          `Novos:\n${previa.novos.map(n => `• venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('\n') || 'nenhum'}`,
           'Confirmar a equalização?',
         ].join('\n');
         this.alertService.confirm(texto, 'Equalizar títulos').then(res => {
