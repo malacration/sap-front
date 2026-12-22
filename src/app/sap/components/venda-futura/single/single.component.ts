@@ -18,7 +18,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 
-interface EmissaoPendente { chave: string; saldoConfirmado: number; tentativas: number; legado?: boolean; }
+interface EmissaoPendente { chave: string; valorConferido?: number; saldoConfirmado?: number; tentativas: number; legado?: boolean; }
 
 
 
@@ -378,7 +378,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       const salvo = localStorage.getItem(this.chaveEmissao(id));
       pendente = salvo !== null ? JSON.parse(salvo) : null;
       if (salvo !== null && (!pendente || typeof pendente.chave !== 'string' || !pendente.chave ||
-          !Number.isFinite(pendente.saldoConfirmado) || !Number.isInteger(pendente.tentativas))) throw new Error();
+          !Number.isFinite(pendente.valorConferido ?? pendente.saldoConfirmado) || !Number.isInteger(pendente.tentativas))) throw new Error();
     } catch {
       this.alertService.error('Não foi possível consultar a confirmação salva. Verifique o armazenamento do navegador.');
       return;
@@ -412,7 +412,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           const cryptoApi: any = globalThis.crypto;
           const chave = cryptoApi?.randomUUID ? cryptoApi.randomUUID() :
             'emissao-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-          const pedido: EmissaoPendente = { chave, saldoConfirmado: Number(previa.saldo), tentativas: 0 };
+          const pedido: EmissaoPendente = { chave, valorConferido: Number(previa.saldo), tentativas: 0 };
           try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
           catch {
             this.loadingCriaBoletos = false;
@@ -445,7 +445,9 @@ export class VendaFuturaSingleComponent implements OnInit {
       this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.');
       return;
     }
-    this.vendaFuturaService.iniciarEmissao(id, { chave: pedido.chave, saldoConfirmado: pedido.saldoConfirmado }).subscribe({
+    this.vendaFuturaService.iniciarEmissao(id, pedido.valorConferido !== undefined
+      ? { chave: pedido.chave, valorConferido: pedido.valorConferido }
+      : { chave: pedido.chave, saldoConfirmado: pedido.saldoConfirmado! }).subscribe({
       next: op => {
         if (!op || !op.id || !op.situacao) return this.emissaoIncerta();
         if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op);
@@ -460,7 +462,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         pedido.legado = true;
         try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
         catch { return this.emissaoIncerta(); }
-        this.vendaFuturaService.emitirBoletos(id, pedido.saldoConfirmado).subscribe({
+        this.vendaFuturaService.emitirBoletos(id, (pedido.valorConferido ?? pedido.saldoConfirmado)!).subscribe({
           next: resultado => {
             if (!resultado) return this.emissaoIncerta();
             this.concluirEmissao(id, resultado.avisos ?? []);

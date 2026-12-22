@@ -152,7 +152,7 @@ export class VendaFuturaService{
       return this.http.get<{ avisos?: string[] } | null>(this.url+"/emitir-boletos/"+docEntry, { params: { valorConferido } })
     }
 
-    iniciarEmissao(docEntry: number, pedido: { chave: string; saldoConfirmado: number }): Observable<OperacaoContrato | null> {
+    iniciarEmissao(docEntry: number, pedido: { chave: string; valorConferido: number } | { chave: string; saldoConfirmado: number }): Observable<OperacaoContrato | null> {
       return this.http.post<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos`, pedido,
         { context: new HttpContext().set(SILENT_ERRORS, true) });
     }

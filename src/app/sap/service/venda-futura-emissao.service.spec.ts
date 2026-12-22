@@ -7,9 +7,9 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     const http = jasmine.createSpyObj('http', ['post', 'get']);
     http.post.and.returnValue(of(null)); http.get.and.returnValue(of(null));
     const service = new VendaFuturaService({ getHost: () => 'http://backend' } as any, http);
-    service.iniciarEmissao(42, { chave: 'key', saldoConfirmado: 123.45 }).subscribe();
+    service.iniciarEmissao(42, { chave: 'key', valorConferido: 123.45 }).subscribe();
     expect(http.post.calls.mostRecent().args.slice(0, 2)).toEqual([
-      'http://backend/contrato-venda-futura/42/emissao-adiantamentos', { chave: 'key', saldoConfirmado: 123.45 },
+      'http://backend/contrato-venda-futura/42/emissao-adiantamentos', { chave: 'key', valorConferido: 123.45 },
     ]);
     service.operacaoEmissao(42, 'op/1').subscribe();
     expect(http.get.calls.mostRecent().args[0]).toBe('http://backend/contrato-venda-futura/42/emissao-adiantamentos/operacoes/op%2F1');

@@ -130,7 +130,7 @@ describe('VendaFuturaSingleComponent - saldo conferido', () => {
     c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), info: () => {} };
     c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 73.45, adiantamentos: [] }), iniciarEmissao: emitir };
     c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(emitir).toHaveBeenCalledWith(7, jasmine.objectContaining({ saldoConfirmado: 73.45, chave: jasmine.any(String) }));
+    expect(emitir).toHaveBeenCalledWith(7, jasmine.objectContaining({ valorConferido: 73.45, chave: jasmine.any(String) }));
   });
 });
 
@@ -209,7 +209,7 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
   afterEach(() => localStorage.removeItem(chave));
   it('posts a fresh key and polls to completion', async () => {
     c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(service.iniciarEmissao).toHaveBeenCalledWith(77, jasmine.objectContaining({ saldoConfirmado: 80, chave: jasmine.any(String) }));
+    expect(service.iniciarEmissao).toHaveBeenCalledWith(77, jasmine.objectContaining({ valorConferido: 80, chave: jasmine.any(String) }));
     expect(service.aguardarEmissao).toHaveBeenCalled();
     expect(localStorage.getItem(chave)).toBeNull(); expect(c.recarregar).toHaveBeenCalled();
     c.confirmEmitirBoletos(); await Promise.resolve();
@@ -224,9 +224,14 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     reopened.selected = { DocEntry: 77, U_status: 'concluido' }; reopened.vendaFuturaService = service;
     reopened.alertService = alerts; reopened.recarregar = jasmine.createSpy();
     reopened.confirmEmitirBoletos();
-    expect(service.iniciarEmissao.calls.mostRecent().args[1]).toEqual({ chave: saved.chave, saldoConfirmado: 80 });
+    expect(service.iniciarEmissao.calls.mostRecent().args[1]).toEqual({ chave: saved.chave, valorConferido: 80 });
     expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(chave)).toBeNull();
+  });
+  it('retries an earlier saved alias with exactly the same request body', () => {
+    localStorage.setItem(chave, JSON.stringify({ chave: 'legacy-key', saldoConfirmado: 80, tentativas: 1 }));
+    c.confirmEmitirBoletos();
+    expect(service.iniciarEmissao).toHaveBeenCalledWith(77, { chave: 'legacy-key', saldoConfirmado: 80 });
   });
   it('keeps pending on null result, error operation and polling failure', async () => {
     service.iniciarEmissao.and.returnValues(of(null), of({ id: 'op', situacao: 'ERRO', mensagem: 'Retome' }), of({ id: 'op', situacao: 'PENDENTE' }));
