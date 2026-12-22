@@ -6,10 +6,12 @@ import { ConfigService } from '../../core/services/config.service';
 import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
 import { OperacaoContrato } from './adiantamento-contrato.service';
 
-export type SituacaoCorrecao = 'PRONTA' | 'DIVERGENTE' | 'INCOMPLETA' | 'APLICADA';
+export type SituacaoCorrecao = 'PRONTA' | 'AGUARDANDO' | 'DIVERGENTE' | 'INCOMPLETA' | 'APLICADA';
 export interface CorrecaoPendencia {
   id: string; classe: string; titulo: string; contrato: number; documento: string; valor: number;
   situacao: SituacaoCorrecao; passos: string[]; divergencias: string[]; observacao: string | null;
+  /** Correções do mesmo contrato a aplicar antes (situação AGUARDANDO). */
+  aguarda: string[];
 }
 export interface PreviaCorrecoes { habilitada: boolean; data: string; impedimento: string | null; itens: CorrecaoPendencia[]; }
 

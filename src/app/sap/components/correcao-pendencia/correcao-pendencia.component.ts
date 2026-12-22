@@ -31,11 +31,12 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
 
   readonly situacoes: Record<SituacaoCorrecao, { texto: string; classe: string }> = {
     PRONTA: { texto: 'Pronta para aplicar', classe: 'badge-primary' },
+    AGUARDANDO: { texto: 'Aguardando outras correções do contrato', classe: 'badge-secondary' },
     INCOMPLETA: { texto: 'Falta concluir', classe: 'badge-warning' },
     DIVERGENTE: { texto: 'Mudou no SAP', classe: 'badge-danger' },
     APLICADA: { texto: 'Resolvida', classe: 'badge-success' },
   };
-  readonly ordem: SituacaoCorrecao[] = ['PRONTA', 'INCOMPLETA', 'DIVERGENTE', 'APLICADA'];
+  readonly ordem: SituacaoCorrecao[] = ['PRONTA', 'AGUARDANDO', 'INCOMPLETA', 'DIVERGENTE', 'APLICADA'];
 
   constructor(private service: CorrecaoPendenciaService, private alert: AlertService) {}
   ngOnDestroy(): void { this.destruido.next(); this.destruido.complete(); }

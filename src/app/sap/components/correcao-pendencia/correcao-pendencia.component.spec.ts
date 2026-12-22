@@ -1,3 +1,6 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
 import { of, throwError } from 'rxjs';
 import { CorrecaoPendenciaComponent } from './correcao-pendencia.component';
 import { CorrecaoPendencia, CorrecaoPendenciaService, SituacaoCorrecao } from '../../service/correcao-pendencia.service';
@@ -9,7 +12,7 @@ describe('CorrecaoPendenciaComponent', () => {
   let component: CorrecaoPendenciaComponent;
   const item = (id: string, situacao: SituacaoCorrecao = 'PRONTA'): CorrecaoPendencia => ({
     id, classe: 'X', titulo: 'Nota devolvida', contrato: 131, documento: 'NF ' + id, valor: 10, situacao,
-    passos: ['Cancelar a apropriação', 'Lançar VFDV'], divergencias: [], observacao: null });
+    passos: ['Cancelar a apropriação', 'Lançar VFDV'], divergencias: [], observacao: null, aguarda: [] });
   const previa = (itens: CorrecaoPendencia[], extra = {}) => of({ habilitada: true, data: '2026-12-22', impedimento: null, itens, ...extra });
   const operacao = (situacao: string, extra = {}) => ({ id: 'x', tipo: 'CORRECAO_PENDENCIA', contrato: 131, situacao, usuario: 'u',
     mensagem: null, documentos: [], ...extra }) as any;
@@ -68,6 +71,26 @@ describe('CorrecaoPendenciaComponent', () => {
     service.aplicar.and.returnValue(throwError(() => ({ status: 0 })));
     await component.aplicar(component.previa.itens[0]);
     expect(component.resultados['A'].mensagem).toContain('pode ter sido gravada');
+  });
+
+  it('linha que depende de outra mostra o que aplicar antes e não tem botão', async () => {
+    service.previa.and.returnValue(previa([item('A'), { ...item('B', 'AGUARDANDO'), aguarda: ['C3-61846', 'C2-65175'] }]));
+    await TestBed.configureTestingModule({
+      declarations: [CorrecaoPendenciaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [{ provide: CorrecaoPendenciaService, useValue: service }, { provide: AlertService, useValue: alert }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CorrecaoPendenciaComponent);
+    component = fixture.componentInstance;
+    await component.verificar();
+    fixture.detectChanges();
+    const [pronta, aguardando] = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('tbody tr'));
+    expect(pronta.querySelector('button')).not.toBeNull();
+    expect(aguardando.querySelector('button')).toBeNull();
+    expect(aguardando.textContent).toContain('Aguardando outras correções do contrato');
+    expect(aguardando.textContent).toContain('Aplique antes: C3-61846, C2-65175');
+    expect(component.quantidade('AGUARDANDO')).toBe(1);
+    await component.aplicar(component.previa.itens[1]);
+    expect(service.aplicar).not.toHaveBeenCalled();
   });
 
   it('filtra por texto e situação', async () => {

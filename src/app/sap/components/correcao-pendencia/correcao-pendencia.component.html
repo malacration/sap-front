@@ -58,6 +58,9 @@
                   </td>
                   <td style="min-width: 220px; max-width: 420px;">
                     <span class="badge" [ngClass]="situacoes[it.situacao].classe">{{situacoes[it.situacao].texto}}</span>
+                    @if (it.situacao === 'AGUARDANDO') {
+                      <div><small>Aplique antes: {{it.aguarda.join(', ')}}</small></div>
+                    }
                     @if (it.divergencias.length) {
                       <details class="mt-1">
                         <summary>{{it.situacao === 'INCOMPLETA' ? 'O que falta' : 'O que mudou'}} ({{it.divergencias.length}})</summary>
