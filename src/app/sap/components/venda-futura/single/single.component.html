@@ -28,12 +28,14 @@
             [label]="'Mapa de Relações'">
           </app-mapa-relacoes-modal-button>
           <!-- Financeiro -->
+          @if (temMenuFinanceiro) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
               [attr.aria-expanded]="menuAberto === 'financeiro'" (click)="toggleMenu('financeiro')">
               <i class="fa-solid fa-coins"></i> Financeiro
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'financeiro'">
+              @if (pode('emitirAdiantamentos')) {
               <!-- span com o title: botao desabilitado nao dispara o tooltip em todo navegador -->
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item gerar-adiantamentos" type="button"
@@ -48,6 +50,7 @@
                   {{ loadingCriaBoletos ? 'Gerando...' : temEmissaoPendente ? 'Retomar emissão' : 'Gerar adiantamentos' }}
                 </button>
               </span>
+              }
               @if (podeVerPendentesBaixa) {
                 <button class="dropdown-item" type="button" [disabled]="equalizando || contratoEncerrado" [title]="motivoBloqueioEncerrado"
                   (click)="menuAberto = null; equalizarTitulos()">
@@ -55,7 +58,7 @@
                   {{ equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
                 </button>
               }
-              @if (podeGerarPix) {
+              @if (podeGerarPix && pode('gerarPix')) {
                 <button class="dropdown-item" type="button" [disabled]="gerarPixLoading || contratoEncerrado"
                   (click)="menuAberto = null; gerarPixContrato(true)">
                   @if (!gerarPixLoading) {
@@ -88,22 +91,29 @@
               }
             </div>
           </div>
+          }
 
           <!-- Produtos -->
+          @if (pode('retirar') || pode('trocar')) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
               [disabled]="loadingEntregas || erroEntregas" [attr.aria-expanded]="menuAberto === 'produtos'" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
+              @if (pode('retirar')) {
               <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalRetirada()">
                 <i class="fa-solid fa-box-open"></i> Retirar
               </button>
+              }
+              @if (pode('trocar')) {
               <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalTroca()">
                 <i class="fa-solid fa-right-left"></i> Troca
               </button>
+              }
             </div>
           </div>
+          }
 
           <!-- Minutar Contrato -->
           <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2">
@@ -117,9 +127,11 @@
               <i class="fa-solid fa-rotate-left"></i> Reversões
             </button>
             <div class="dropdown-menu dropdown-menu-right" [class.show]="menuAberto === 'reversoes'">
+              @if (pode('vincularDevolucao')) {
               <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalVincularDevolucao()">
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
+              }
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item cancelar-contrato" type="button"
                   [class.text-danger]="!contratoEncerrado"
@@ -341,6 +353,7 @@
                                   </div>
                                 }
                                 <div class="d-flex gap-2">
+                                  @if (pode('consultarPix')) {
                                   <button type="button"
                                     class="btn btn-sm btn-outline-info mr-2"
                                     [disabled]="isConsultando(boleto)"
@@ -353,6 +366,7 @@
                                     }
                                     {{ isConsultando(boleto) ? 'Consultando...' : 'Consultar Pagamento' }}
                                   </button>
+                                  }
                                   @if (boleto.U_pix_link) {
                                     <button
                                       type="button"

@@ -18,6 +18,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { AcaoContrato, podeNoContrato } from '../papeis-contrato';
 
 interface EmissaoPendente { chave: string; valorConferido?: number; saldoConfirmado?: number; tentativas: number; legado?: boolean; }
 
@@ -53,6 +54,17 @@ export class VendaFuturaSingleComponent implements OnInit {
   /** Vincular/substituir e devolver adiantamento: financeiro (vf_adiantamento) ou admin; o backend confere de novo. */
   get podeGerirAdiantamentos(): boolean {
     return this.authService.hasRole('admin') || this.authService.hasRole('vf_adiantamento');
+  }
+
+  /** So esconde o que o papel nao pode fazer; o 403 do backend continua tratado. */
+  pode(acao: AcaoContrato): boolean {
+    return podeNoContrato(acao, papel => this.authService.hasRole(papel));
+  }
+
+  /** Sem nenhuma acao dentro, o menu nem aparece. */
+  get temMenuFinanceiro(): boolean {
+    return this.pode('emitirAdiantamentos') || this.podeGerirAdiantamentos || this.podeVerPendentesBaixa ||
+      (this.podeGerarPix && this.pode('gerarPix'));
   }
 
   /** DocEntry do pedido e chave interna do SAP: so admin precisa dela na tela. */
