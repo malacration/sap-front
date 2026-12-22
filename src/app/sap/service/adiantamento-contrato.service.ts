@@ -79,6 +79,8 @@ export interface PreviaEqualizacao {
   cancelar: TituloEqualizacao[];
   novos: Array<{ vencimento: string | number[]; valor: number }>;
   bloqueios: string[];
+  /** Impressao digital da previa: volta no POST para o back recusar se os titulos mudaram. */
+  assinatura?: string | null;
 }
 
 export interface PedidoVinculo {
@@ -113,8 +115,8 @@ export class AdiantamentoContratoService {
     return this.http.get<PreviaEqualizacao>(`${this.url}/${contrato}/adiantamentos/equalizacao/previa`);
   }
 
-  equalizar(contrato: number): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/equalizar`, {});
+  equalizar(contrato: number, assinatura?: string | null): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/equalizar`, assinatura ? { assinatura } : {});
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {

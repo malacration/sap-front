@@ -642,7 +642,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         ].join('\n');
         this.alertService.confirm(texto, 'Equalizar títulos').then(res => {
           if (!res.isConfirmed) { this.equalizando = false; return; }
-          this.adiantamentoContratoService.equalizar(this.selected.DocEntry).subscribe({
+          this.adiantamentoContratoService.equalizar(this.selected.DocEntry, previa.assinatura).subscribe({
             next: op => {
               if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { this.terminarEqualizacao(op); return; }
               this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
@@ -667,7 +667,18 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private terminarEqualizacao(op: OperacaoContrato): void {
     this.equalizando = false;
-    if (op.situacao !== 'CONCLUIDO') {
+    if (op.codigo === 'PREVIA_DIVERGENTE') {
+      const id = this.selected.DocEntry;
+      Promise.resolve(this.alertService.error(this.mensagemOperacao(op, 'Os títulos mudaram desde a prévia. Confira a nova prévia.')))
+        .then(() => { if (this.selected?.DocEntry === id) this.equalizarTitulos(); });
+    } else if (op.codigo === 'GRAVADO_PARCIAL') {
+      const feitos = (op.documentos ?? []).map(d => `• ${d.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Adiantamento'} Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
+      this.alertService.atencao([
+        this.mensagemOperacao(op, 'A equalização foi interrompida antes de terminar.'),
+        feitos && `Já gravados:\n${feitos}`,
+        'Execute “Equalizar títulos financeiros” de novo para concluir.',
+      ].filter(Boolean).join('\n'), 'Equalização incompleta');
+    } else if (op.situacao !== 'CONCLUIDO') {
       this.alertService.error(op.mensagem ?? 'Não foi possível equalizar os títulos.');
     } else {
       const doc = (d: { docNum: number | null; docEntry: number }) => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`;

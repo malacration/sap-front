@@ -543,6 +543,35 @@ describe('Equalização - formatos de data', () => {
   });
 });
 
+describe('Equalização - resultado do servidor', () => {
+  const previa = { total: 10, bloqueios: [], mantidos: [], cancelar: [], novos: [{ vencimento: '2026-12-22', valor: 10 }] };
+  const montar = (extra: any, op: any) => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1 }; c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    c.alertService = { confirm: jasmine.createSpy().and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false })),
+      error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
+    c.adiantamentoContratoService = { previaEqualizacao: jasmine.createSpy('previa').and.returnValue(of({ ...previa, ...extra })),
+      equalizar: jasmine.createSpy('equalizar').and.returnValue(of({ id: 'e', situacao: 'ERRO', documentos: [], ...op })) };
+    c.equalizarTitulos();
+    return c;
+  };
+  it('envia a assinatura da prévia e, se divergiu, abre outra prévia', async () => {
+    const c = montar({ assinatura: 'abc' }, { codigo: 'PREVIA_DIVERGENTE', mensagem: 'Os títulos mudaram.' });
+    await new Promise(r => setTimeout(r));
+    expect(c.adiantamentoContratoService.equalizar).toHaveBeenCalledOnceWith(1, 'abc');
+    expect(c.alertService.error).toHaveBeenCalledWith('Os títulos mudaram.');
+    expect(c.adiantamentoContratoService.previaEqualizacao).toHaveBeenCalledTimes(2);
+    expect(c.equalizando).toBeFalse();
+  });
+  it('gravação parcial lista o que foi feito e orienta a executar de novo', async () => {
+    const c = montar({}, { codigo: 'GRAVADO_PARCIAL', mensagem: 'Emissão falhou.', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }] });
+    await new Promise(r => setTimeout(r));
+    const texto = c.alertService.atencao.calls.mostRecent().args[0];
+    expect(texto).toContain('Devolução Nº 50 (DocEntry 5)'); expect(texto).toContain('de novo');
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
+  });
+});
+
 describe('VendaFuturaSingleComponent - falhas por aba', () => {
   it('encerra carregamento, mostra erro e permite tentar novamente', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
