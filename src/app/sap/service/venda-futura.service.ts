@@ -2,10 +2,10 @@ import { Injectable } from "@angular/core";
 import { ConfigService } from "../../core/services/config.service";
 import { HttpClient, HttpContext } from "@angular/common/http";
 import { Page } from "../model/page.model";
-import { Observable, map, timer } from "rxjs";
-import { exhaustMap, filter, take, timeout } from "rxjs/operators";
+import { Observable, map } from "rxjs";
 import { SILENT_ERRORS } from "../../interceptors/error.interceptor";
 import { OperacaoContrato } from "./adiantamento-contrato.service";
+import { aguardarOperacao } from "./aguardar-operacao";
 import {LinhaItem, VendaFutura} from "../model/venda/venda-futura"
 import { PedidoRetirada } from "../model/venda/pedido-retirada";
 import { PedidoTroca } from "../model/venda/pedido-troca";
@@ -135,21 +135,12 @@ export class VendaFuturaService{
     }
 
     aguardarEncerramento(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
-      return this.aguardar(() => this.http.get<OperacaoContrato>(
+      return aguardarOperacao(() => this.http.get<OperacaoContrato>(
         `${this.url}/${docEntry}/encerramento/operacoes/${encodeURIComponent(inicial.id)}`, this.silencioso()), intervaloMs, limiteMs);
     }
 
     /** A tela trata o proprio erro: sem o alerta global por cima. */
     private silencioso() { return { context: new HttpContext().set(SILENT_ERRORS, true) }; }
-
-    /** Consulta ate a operacao terminar. exhaustMap: uma consulta lenta termina antes da proxima. */
-    private aguardar(consultar: () => Observable<OperacaoContrato | null>, intervaloMs: number, limiteMs: number): Observable<OperacaoContrato> {
-      return timer(0, intervaloMs).pipe(
-        exhaustMap(consultar),
-        filter((op): op is OperacaoContrato => !!op && (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO')),
-        take(1), timeout(limiteMs),
-      );
-    }
 
     private vendaFuturaAssing(it) : VendaFutura{
       const vendaFutura = Object.assign(new VendaFutura(), it);
@@ -180,7 +171,7 @@ export class VendaFuturaService{
     }
 
     aguardarEmissao(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
-      return this.aguardar(() => this.operacaoEmissao(docEntry, inicial.id), intervaloMs, limiteMs);
+      return aguardarOperacao(() => this.operacaoEmissao(docEntry, inicial.id), intervaloMs, limiteMs);
     }
 
     previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {

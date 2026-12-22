@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, timer } from 'rxjs';
-import { exhaustMap, filter, take, timeout } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
+import { aguardarOperacao } from './aguardar-operacao';
 
 export type SituacaoOperacao = 'PENDENTE' | 'EXECUTANDO' | 'CONCLUIDO' | 'ERRO';
 
@@ -127,12 +127,6 @@ export class AdiantamentoContratoService {
 
   /** Consulta a operação até ela terminar (CONCLUIDO ou ERRO); desiste depois de `limiteMs`. */
   aguardar(contrato: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
-    return timer(0, intervaloMs).pipe(
-      // exhaustMap: uma consulta lenta termina antes da proxima (switchMap a cancelava a cada intervalo)
-      exhaustMap(() => this.operacao(contrato, inicial.id)),
-      filter(op => op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO'),
-      take(1),
-      timeout(limiteMs),
-    );
+    return aguardarOperacao(() => this.operacao(contrato, inicial.id), intervaloMs, limiteMs);
   }
 }
