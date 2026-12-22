@@ -5,6 +5,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
+import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
 @Component({
@@ -198,9 +199,7 @@ export class DevolucaoEntregaComponent implements OnInit {
    * classe Java, SQL) ou sem resposta vira a mensagem amigavel [padrao].
    */
   static mensagemErro(err: any, padrao: string): string {
-    const msg = err?.error?.mensagem ?? err?.error?.message;
-    if (typeof msg !== 'string' || !msg.trim() || msg.length > 300) return padrao;
-    return /no endpoint|\/back\/|exception|\bat [a-z]+\.|java\.|org\.|sql|http\/|status code/i.test(msg) ? padrao : msg.trim();
+    return mensagemErroVendaFutura(err, padrao);
   }
   static novaChave(): string {
     const c: any = (globalThis as any).crypto;

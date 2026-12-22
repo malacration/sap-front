@@ -126,6 +126,12 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.podeConfirmar).toBeFalse();
   });
 
+  it('hides technical ODBC errors from the preview', () => {
+    troca.previa.and.returnValue(throwError(() => ({ status: 500, error: { mensagem: 'No matching records found (ODBC -2028)' } })));
+    retirar(); component.carregarPrevia().subscribe();
+    expect(component.erroPrevia).toBe('Não foi possível calcular a troca. Revise os itens e tente novamente.');
+  });
+
   it('shows the bank boleto refusal returned by the preview', () => {
     troca.previa.and.returnValue(throwError(() => ({ status: 409, error: { message: 'Cancele o boleto no banco.' } })));
     retirar();

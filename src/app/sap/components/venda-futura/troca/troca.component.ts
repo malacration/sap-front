@@ -13,6 +13,7 @@ import { CondicaoPagamento, CondicaoPagamentoService } from '../../../service/co
 import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
+import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
 
 export type ModoTroca = 'TROCA' | 'REMOCAO' | 'INCLUSAO'
@@ -223,7 +224,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
         if(versao != this.versaoPedido)
           return of(null)
         this.previa = null
-        this.erroPrevia = e?.error?.mensagem || e?.error?.message || 'Não foi possível calcular a troca. Revise os itens e tente novamente.'
+        this.erroPrevia = mensagemErroVendaFutura(e, 'Não foi possível calcular a troca. Revise os itens e tente novamente.');
         this.previaDesatualizada = false
         this.carregandoPrevia = false
         return of(null)
