@@ -23,6 +23,7 @@ describe('SelecaoLoteComponent', () => {
     const emit = spyOn(component.lotesSelecionados, 'emit');
     component.confirmar();
     expect(emit.calls.mostRecent().args[0][0].Quantity).toBe(2);
+    expect(component.lotes[0].Quantity).toBe(5);
     expect(original.Quantity).toBe(5);
     expect(original.quantitySelecionadaEditable).toBeNull();
     component.lotes[0].quantitySelecionadaEditable = 6;
