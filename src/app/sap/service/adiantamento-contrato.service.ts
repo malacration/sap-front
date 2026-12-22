@@ -81,6 +81,8 @@ export interface PreviaEqualizacao {
   bloqueios: string[];
   /** Impressao digital da previa: volta no POST para o back recusar se os titulos mudaram. */
   assinatura?: string | null;
+  /** Uma equalizacao anterior parou no meio: confirmar conclui o que faltou. */
+  retomada?: boolean;
 }
 
 export interface PedidoVinculo {

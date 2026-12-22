@@ -616,19 +616,20 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.error(`Não é possível equalizar:\n${previa.bloqueios.join('\n')}`);
           return;
         }
-        if (!previa.cancelar.length && !previa.novos.length) {
+        if (!previa.cancelar.length && !previa.novos.length && !previa.retomada) {
           this.equalizando = false;
           this.alertService.info('Os títulos do contrato já estão equalizados.');
           return;
         }
         try {
         const texto = [
+          previa.retomada && 'Uma equalização anterior foi interrompida. Confirmar conclui o que faltou.',
           `Total do contrato: ${moeda(previa.total)}`,
           `Mantidos (com pagamento):\n${previa.mantidos.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
           `Cancelados (sem pagamento):\n${previa.cancelar.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
           `Novos:\n${previa.novos.map(n => `• venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('\n') || 'nenhum'}`,
           'Confirmar a equalização?',
-        ].join('\n');
+        ].filter(Boolean).join('\n');
         this.alertService.confirm(texto, 'Equalizar títulos').then(res => {
           if (!res.isConfirmed) { this.equalizando = false; return; }
           this.adiantamentoContratoService.equalizar(this.selected.DocEntry, previa.assinatura).subscribe({

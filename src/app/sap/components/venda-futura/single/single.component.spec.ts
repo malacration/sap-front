@@ -532,6 +532,13 @@ describe('Equalização - resultado do servidor', () => {
     expect(c.adiantamentoContratoService.previaEqualizacao).toHaveBeenCalledTimes(2);
     expect(c.equalizando).toBeFalse();
   });
+  it('retomada avisa e permite concluir mesmo sem títulos novos ou a cancelar', async () => {
+    const c = montar({ retomada: true, novos: [], assinatura: 'r' }, { situacao: 'CONCLUIDO' });
+    c.alertService.info = jasmine.createSpy('info');
+    expect(c.alertService.confirm.calls.mostRecent().args[0]).toContain('foi interrompida');
+    await new Promise(r => setTimeout(r));
+    expect(c.adiantamentoContratoService.equalizar).toHaveBeenCalledOnceWith(1, 'r');
+  });
   it('gravação parcial lista o que foi feito e orienta a executar de novo', async () => {
     const c = montar({}, { codigo: 'GRAVADO_PARCIAL', mensagem: 'Emissão falhou.', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }] });
     await new Promise(r => setTimeout(r));
