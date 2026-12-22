@@ -8,5 +8,6 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 })
 export class TabComponent {
   @Input() tabTitle: string = '';
+  @Input() carregando = false;
   @Input() active: boolean = false;
 }

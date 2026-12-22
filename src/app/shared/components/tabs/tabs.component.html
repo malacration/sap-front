@@ -2,7 +2,7 @@
   <ul class="tab-titles" role="tablist">
     @for (tab of tabs; track tab) {
       <li role="tab" tabindex="0" [attr.aria-selected]="tab.active" (keydown.enter)="selectTab(tab)" (keydown.space)="selectTab(tab); $event.preventDefault()" (click)="selectTab(tab)" [class.active]="tab.active">
-        {{ tab.tabTitle }}
+        {{ tab.tabTitle }} @if (tab.carregando) { <i class="fas fa-sync-alt fa-spin ml-1" aria-label="Carregando"></i> }
       </li>
     }
   </ul>
