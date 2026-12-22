@@ -38,7 +38,7 @@
               [checked]="substituir.has(a.docEntry)" (change)="alternarSubstituicao(a)">
             <label class="custom-control-label" [for]="'subst-' + a.docEntry">
               Nº {{ a.docNum }} · DocEntry {{ a.docEntry }} — {{ moeda(a.valor) }}
-              <span class="badge badge-pill badge-secondary ml-1">{{ a.classe }}</span>
+              <span class="badge badge-pill badge-secondary ml-1">{{ classeAdiantamento(a.classe) }}</span>
               <small class="text-muted ml-1">venc. {{ a.vencimento | date:'dd/MM/yyyy':'':'pt-BR' }}; conta {{ moeda(a.valorConsiderado) }}</small>
             </label>
           </div>
@@ -54,7 +54,7 @@
       <p class="small text-muted">Nenhum adiantamento do cliente nesta filial fora do contrato.</p>
     }
     <ul class="list-group mb-3">
-      @for (c of previa.candidatos; track c.docEntry) {
+      @for (c of candidatosElegiveis; track c.docEntry) {
         <li class="list-group-item py-1 candidato" [class.text-muted]="!c.elegivel" [class.active-candidato]="novo === c.docEntry">
           <div class="custom-control custom-radio">
             <input type="radio" name="novoAdiantamento" class="custom-control-input" [id]="'novo-' + c.docEntry"
@@ -73,6 +73,21 @@
         </li>
       }
     </ul>
+
+    @if (candidatosBloqueados.length) {
+      <details class="mb-3">
+        <summary>Bloqueados ({{ candidatosBloqueados.length }})</summary>
+        <ul class="list-group mt-2">
+          @for (c of candidatosBloqueados; track c.docEntry) {
+            <li class="list-group-item text-muted">
+              Nº {{ c.docNum }} — {{ moeda(c.valor) }}
+              @if (c.aviso) { <small class="d-block">{{ c.aviso }}</small> }
+              @for (m of c.motivos; track m) { <small class="d-block">{{ m }}</small> }
+            </li>
+          }
+        </ul>
+      </details>
+    }
 
     @if (candidatoEscolhido; as c) {
       <div class="alert alert-light border py-2 comparacao">

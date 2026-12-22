@@ -73,6 +73,12 @@ export class VincularAdiantamentoComponent {
     if (c.elegivel) this.novo = c.docEntry;
   }
 
+  get candidatosElegiveis(): CandidatoVinculo[] { return (this.previa?.candidatos ?? []).filter(c => c.elegivel); }
+  get candidatosBloqueados(): CandidatoVinculo[] { return (this.previa?.candidatos ?? []).filter(c => !c.elegivel); }
+  classeAdiantamento(classe: string): string {
+    return ({ ABERTO: 'Aberto', PAGO: 'Pago', PARCIAL: 'Parcialmente pago', DEVOLVIDO: 'Devolvido', CANCELADO: 'Cancelado', CREDITO_DEVOLUCAO: 'Crédito de devolução' } as Record<string, string>)[classe] ?? classe;
+  }
+
   get candidatoEscolhido(): CandidatoVinculo | null {
     return this.previa?.candidatos.find(c => c.docEntry === this.novo) ?? null;
   }
