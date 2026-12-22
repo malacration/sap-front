@@ -6,7 +6,9 @@ import { ConfigService } from '../../core/services/config.service';
 import { OperacaoContrato } from './adiantamento-contrato.service';
 import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
 
-export interface LinhaDevolucaoEntrega {
+export interface BloqueioDevolucao { codigo: string; mensagem: string; }
+export interface LoteDevolucao { lote: string; entregue: number; devolvido: number; disponivel: number; }
+export interface LinhaDevolucaoV2 {
   linha: number;
   item: string;
   descricao: string | null;
@@ -15,29 +17,6 @@ export interface LinhaDevolucaoEntrega {
   devolvido: number;
   disponivel: number;
   precoUnitario: number;
-  lotes: number;
-}
-
-export interface PreviaDevolucaoEntrega {
-  contrato: number;
-  nota: number;
-  notaNum: string | null;
-  cliente: string;
-  clienteNome: string | null;
-  filial: string;
-  totalNota: number;
-  linhas: LinhaDevolucaoEntrega[];
-  bloqueios: string[];
-}
-
-export interface PedidoDevolucaoEntrega {
-  chave: string;
-  linhas: Array<{ linha: number; quantidade: number }>;
-}
-
-export interface BloqueioDevolucao { codigo: string; mensagem: string; }
-export interface LoteDevolucao { lote: string; entregue: number; devolvido: number; disponivel: number; }
-export interface LinhaDevolucaoV2 extends Omit<LinhaDevolucaoEntrega, 'lotes'> {
   gerenciadoPorLote: boolean;
   lotes: LoteDevolucao[];
 }
@@ -80,10 +59,6 @@ export class DevolucaoEntregaService {
     this.url = config.getHost() + '/contrato-venda-futura';
   }
 
-  previa(contrato: number, nota: number): Observable<PreviaDevolucaoEntrega> {
-    return this.http.get<PreviaDevolucaoEntrega>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`);
-  }
-
   itens(contrato: number, nota: number): Observable<ItensDevolucao> {
     return this.http.get<ItensDevolucao>(`${this.url}/${contrato}/entregas/${nota}/devolucao/itens`, this.silencioso());
   }
@@ -94,10 +69,6 @@ export class DevolucaoEntregaService {
 
   devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<OperacaoContrato> {
     return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido, this.silencioso());
-  }
-
-  devolver(contrato: number, nota: number, pedido: PedidoDevolucaoEntrega): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido);
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {
