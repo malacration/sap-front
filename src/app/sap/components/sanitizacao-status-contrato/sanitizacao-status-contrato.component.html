@@ -45,8 +45,8 @@
                   <td><input type="checkbox" [attr.aria-label]="'Selecionar contrato ' + c.contrato"
                     [checked]="selecionados.has(c.contrato)" [disabled]="ocupado || !!resultados[c.contrato]"
                     (change)="selecionar(c, $any($event.target).checked)"></td>
-                  <td><strong>{{c.contrato}}</strong> · Nº {{c.docNum}} · Filial {{c.filial}}<br>{{c.cliente}}<br>{{c.nomeCliente}}</td>
-                  <td><span class="badge badge-secondary">{{c.status}}</span></td>
+                  <td><strong>{{c.contrato}}</strong>@if (c.docNum !== c.contrato) { · Nº {{c.docNum}} } · Filial {{c.filial}}<br>{{c.cliente}}<br>{{c.nomeCliente}}</td>
+                  <td><span class="badge badge-secondary">{{c.status === 'concluido' ? 'Concluído' : c.status === 'entregue' ? 'Entregue' : c.status}}</span></td>
                   <td>
                     @for (i of divergentes(c); track i.item) {
                       <div>{{i.item}}: {{i.contratado | number:'1.0-4':'pt-BR'}} × {{i.entregue | number:'1.0-4':'pt-BR'}}</div>

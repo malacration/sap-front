@@ -12,7 +12,7 @@
       <i class="fas fa-search" [class.fa-spin]="carregando"></i>
       {{carregando ? 'Verificando contratos...' : 'Gerar prévia'}}
     </button>
-    <button type="button" class="btn btn-warning" [disabled]="ocupado || exigeNovaPrevia || !selecionados.size" (click)="aplicar()">
+    <button type="button" class="btn btn-warning" [hidden]="!elegiveis" [disabled]="ocupado || exigeNovaPrevia || !selecionados.size" (click)="aplicar()">
       <i class="fas fa-check"></i> {{aplicando ? 'Efetivando...' : 'Confirmar correções selecionadas'}}
       @if (selecionados.size) {
         <span>({{selecionados.size}})</span>
@@ -43,7 +43,7 @@
             <label for="filtro-sanitizacao">Filtrar por contrato, cliente, nota ou reclassificação</label>
             <input id="filtro-sanitizacao" class="form-control" [(ngModel)]="filtro" [disabled]="ocupado">
           </div>
-          <button type="button" class="btn btn-outline-secondary mr-2 mt-2" [disabled]="ocupado || exigeNovaPrevia" (click)="selecionarVisiveis()">Selecionar aptas visíveis</button>
+          <button type="button" class="btn btn-outline-secondary mr-2 mt-2" [hidden]="!elegiveis" [disabled]="ocupado || exigeNovaPrevia" (click)="selecionarVisiveis()">Selecionar aptas visíveis</button>
           <button type="button" class="btn btn-link mt-2" [disabled]="ocupado" (click)="selecionados.clear()">Limpar seleção</button>
         </div>
         <p class="text-muted">{{itensVisiveis.length}} exibida(s). {{selecionados.size}} selecionada(s), incluindo as ocultas pelo filtro.</p>
@@ -86,7 +86,7 @@
                   </div>
                 }
                 @for (impedimento of it.impedimentos; track impedimento) {
-                  <div class="text-warning mb-1">{{impedimento}}</div>
+                  <div class="text-dark mb-1"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> {{impedimento}}</div>
                 }
                 @if (it.acoes.length) {
                   <ol class="pl-3 mb-2">@for (acao of it.acoes; track acao) {
