@@ -909,7 +909,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const devolver = (previa.devolver ?? []).map(a => `• Nº ${a.docNum} · venc. ${this.dataCurta(a.vencimento)} · ${moeda(a.valor)}`).join('\n');
         this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível.' +
-          (devolver && `\nOs adiantamentos sem pagamento abaixo serão devolvidos (nota de crédito):\n${devolver}`), 'Cancelar contrato', true)
+          (devolver && `\nOs adiantamentos sem pagamento abaixo serão devolvidos (nota de crédito):\n${devolver}`), 'Cancelar contrato', true, 'Voltar')
           .then(res => { if (res.isConfirmed) this.enviarEncerramento(id); else this.encerrando = false; });
       },
       error: err => {

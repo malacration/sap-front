@@ -4,14 +4,13 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import {
   AdiantamentoContratoService, AdiantamentoDoContrato, CandidatoVinculo, OperacaoContrato, PreviaVinculo,
 } from '../../../service/adiantamento-contrato.service';
+import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 
 /**
  * Vincular um adiantamento pago e livre do cliente ao contrato e, opcionalmente, devolver
  * (nota de crédito, sequência Cancelado) os adiantamentos abertos que ele substitui.
  * A prévia é só informativa: o backend revalida tudo na hora de gravar.
  */
-import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-
 @Component({
   selector: 'app-vincular-adiantamento',
   templateUrl: './vincular-adiantamento.component.html',

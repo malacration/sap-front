@@ -9,6 +9,8 @@ describe('AlertService - confirmações e avisos', () => {
     expect(opcoes.confirmButtonText).toBe('Cancelar contrato');
     expect(opcoes.cancelButtonText).toBe('Cancelar');
     expect(opcoes.confirmButtonColor).toBe('#dc3545');
+    new AlertService().confirm('Texto', 'Cancelar contrato', true, 'Voltar');
+    expect((fire.calls.mostRecent().args[0] as any).cancelButtonText).toBe('Voltar');
     expect(opcoes.customClass.htmlContainer).toBe('alert-preserve-lines');
   });
   it('info e error preservam as quebras de linha', () => {

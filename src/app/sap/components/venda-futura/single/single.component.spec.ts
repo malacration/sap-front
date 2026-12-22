@@ -163,7 +163,7 @@ describe('VendaFuturaSingleComponent - emissão interrompida', () => {
     const [texto] = montar({ parcelas: [{ parcela: 1, vencimento: '2027-02-10', valor: 100 }], adiantamentos: [
       { docEntry: 9, docNum: 90, classe: 'APROPRIADO', valor: 50, valorConsiderado: 50 },
       { docEntry: 8, docNum: 80, classe: 'DEVOLVIDO', valor: 70, valorConsiderado: 0 }] });
-    expect(texto).toMatch(/• Nº 90 · Usado em entrega · R\$\s50,00\n• Nº 80 · Devolvido · R\$\s70,00 \(conta R\$\s0,00\)\n/);
+    expect(texto).toMatch(/• Nº 90 · Usado em entrega · R\$\s50,00\n• Nº 80 · Devolvido · R\$\s70,00 \(considerado R\$\s0,00\)\n/);
     expect(texto).not.toContain('DocEntry');
     expect(texto).toContain('já existentes são mantidos');
   });
@@ -640,7 +640,8 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
   it('mostra os adiantamentos a devolver, acompanha a operação e recarrega', async () => {
     const c = montar();
     await executar(c);
-    const [texto, , destrutiva] = c.alertService.confirm.calls.mostRecent().args;
+    const [texto, , destrutiva, sair] = c.alertService.confirm.calls.mostRecent().args;
+    expect(sair).toBe('Voltar');
     expect(texto).toContain('Nº 30 · venc. 15/01/2027'); expect(texto).toContain('250,00'); expect(destrutiva).toBeTrue();
     expect(c.vendaFuturaService.aguardarEncerramento).toHaveBeenCalled();
     expect(c.alertService.info).toHaveBeenCalledWith('Contrato cancelado com sucesso.');
