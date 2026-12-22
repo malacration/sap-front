@@ -18,6 +18,8 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 
+interface EmissaoPendente { chave: string; saldoConfirmado: number; tentativas: number; legado?: boolean; }
+
 
 
 @Component({
@@ -360,7 +362,28 @@ export class VendaFuturaSingleComponent implements OnInit {
   // ── Emitir boletos ───────────────────────────────────────────────────────
 
   loadingCriaBoletos = false;
+  get temEmissaoPendente(): boolean {
+    if (this.selected?.DocEntry == null) return false;
+    try { return localStorage.getItem(this.chaveEmissao(this.selected.DocEntry)) !== null; }
+    catch { return true; }
+  }
+  private chaveEmissao(id: number): string { return `emissao-adiantamentos:${id}`; }
+
   confirmEmitirBoletos(): void {
+    if (this.loadingCriaBoletos) return;
+    const id = this.selected?.DocEntry;
+    if (id == null) return;
+    let pendente: EmissaoPendente | null;
+    try {
+      const salvo = localStorage.getItem(this.chaveEmissao(id));
+      pendente = salvo !== null ? JSON.parse(salvo) : null;
+      if (salvo !== null && (!pendente || typeof pendente.chave !== 'string' || !pendente.chave ||
+          !Number.isFinite(pendente.saldoConfirmado) || !Number.isInteger(pendente.tentativas))) throw new Error();
+    } catch {
+      this.alertService.error('Não foi possível consultar a confirmação salva. Verifique o armazenamento do navegador.');
+      return;
+    }
+    if (pendente) { this.enviarEmissao(id, pendente); return; }
     if (this.contratoEncerrado) return;
     this.loadingCriaBoletos = true;
     this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
@@ -386,20 +409,17 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${avisos}\nConfirmar geração?`)
       .then(it => {
         if (it.isConfirmed) {
-          this.vendaFuturaService.emitirBoletos(this.selected.DocEntry, Number(previa.saldo)).subscribe({
-            next: (resultado: { avisos?: string[] } | null) => {
-              const avisos = resultado?.avisos ?? [];
-              if (avisos.length) this.alertService.error(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`, 'Atenção');
-              else this.alertService.info('Adiantamentos gerados com sucesso.');
-            },
-            error: () => {
-              this.loadingCriaBoletos = false;
-            },
-            complete: () => {
-              this.loadingCriaBoletos = false;
-              this.recarregar();
-            }
-          });
+          const cryptoApi: any = globalThis.crypto;
+          const chave = cryptoApi?.randomUUID ? cryptoApi.randomUUID() :
+            'emissao-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+          const pedido: EmissaoPendente = { chave, saldoConfirmado: Number(previa.saldo), tentativas: 0 };
+          try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
+          catch {
+            this.loadingCriaBoletos = false;
+            this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.');
+            return;
+          }
+          this.enviarEmissao(id, pedido);
         } else this.loadingCriaBoletos = false;
       });
       },
@@ -408,6 +428,74 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
       }
     });
+  }
+
+  private enviarEmissao(id: number, pedido: EmissaoPendente): void {
+    if (pedido.legado) {
+      this.loadingCriaBoletos = false;
+      this.alertService.error('O resultado da emissão pelo sistema anterior não foi confirmado. Confira os adiantamentos com o financeiro antes de qualquer nova emissão.');
+      return;
+    }
+    this.loadingCriaBoletos = true;
+    const primeiraTentativa = pedido.tentativas === 0;
+    pedido.tentativas++;
+    try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
+    catch {
+      this.loadingCriaBoletos = false;
+      this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.');
+      return;
+    }
+    this.vendaFuturaService.iniciarEmissao(id, { chave: pedido.chave, saldoConfirmado: pedido.saldoConfirmado }).subscribe({
+      next: op => {
+        if (!op || !op.id || !op.situacao) return this.emissaoIncerta();
+        if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op);
+        this.vendaFuturaService.aguardarEmissao(id, op).subscribe({
+          next: final => final ? this.finalizarEmissao(id, final) : this.emissaoIncerta(),
+          error: () => this.emissaoIncerta(),
+        });
+      },
+      error: err => {
+        if (err?.status !== 404 || !primeiraTentativa) return this.emissaoIncerta();
+        // A legacy GET is not idempotent: persist this transition before sending it.
+        pedido.legado = true;
+        try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
+        catch { return this.emissaoIncerta(); }
+        this.vendaFuturaService.emitirBoletos(id, pedido.saldoConfirmado).subscribe({
+          next: resultado => {
+            if (!resultado) return this.emissaoIncerta();
+            this.concluirEmissao(id, resultado.avisos ?? []);
+          },
+          error: () => this.emissaoIncerta(),
+        });
+      },
+    });
+  }
+
+  private emissaoIncerta(): void {
+    this.loadingCriaBoletos = false;
+    this.alertService.error('Não foi possível confirmar o resultado da emissão. Retome a mesma confirmação antes de gerar novos adiantamentos.');
+  }
+
+  private finalizarEmissao(id: number, op: OperacaoContrato): void {
+    if (op.situacao !== 'CONCLUIDO') {
+      this.loadingCriaBoletos = false;
+      this.alertService.error(op.mensagem ?? 'A emissão precisa ser retomada com a mesma confirmação.');
+      return;
+    }
+    this.concluirEmissao(id, op.avisos ?? []);
+  }
+
+  private concluirEmissao(id: number, avisos: string[]): void {
+    try { localStorage.removeItem(this.chaveEmissao(id)); }
+    catch {
+      this.loadingCriaBoletos = false;
+      this.alertService.error('A emissão foi concluída, mas não foi possível limpar a confirmação salva. Verifique o armazenamento do navegador.');
+      return;
+    }
+    this.loadingCriaBoletos = false;
+    if (avisos.length) this.alertService.error(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`, 'Atenção');
+    else this.alertService.info('Adiantamentos gerados com sucesso.');
+    if (this.selected?.DocEntry === id) this.recarregar();
   }
 
   // ── Equalizar títulos financeiros (só admin) ─────────────────────────────

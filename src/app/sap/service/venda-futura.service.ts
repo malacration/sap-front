@@ -1,8 +1,11 @@
 import { Injectable } from "@angular/core";
 import { ConfigService } from "../../core/services/config.service";
-import { HttpClient } from "@angular/common/http";
+import { HttpClient, HttpContext } from "@angular/common/http";
 import { Page } from "../model/page.model";
-import { Observable, map } from "rxjs";
+import { Observable, map, timer } from "rxjs";
+import { exhaustMap, filter, take, timeout } from "rxjs/operators";
+import { SILENT_ERRORS } from "../../interceptors/error.interceptor";
+import { OperacaoContrato } from "./adiantamento-contrato.service";
 import {LinhaItem, VendaFutura} from "../model/venda/venda-futura"
 import { PedidoRetirada } from "../model/venda/pedido-retirada";
 import { PedidoTroca } from "../model/venda/pedido-troca";
@@ -147,6 +150,24 @@ export class VendaFuturaService{
 
     emitirBoletos(docEntry: number, valorConferido: number){
       return this.http.get<{ avisos?: string[] } | null>(this.url+"/emitir-boletos/"+docEntry, { params: { valorConferido } })
+    }
+
+    iniciarEmissao(docEntry: number, pedido: { chave: string; saldoConfirmado: number }): Observable<OperacaoContrato | null> {
+      return this.http.post<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos`, pedido,
+        { context: new HttpContext().set(SILENT_ERRORS, true) });
+    }
+
+    operacaoEmissao(docEntry: number, id: string): Observable<OperacaoContrato | null> {
+      return this.http.get<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos/operacoes/${encodeURIComponent(id)}`,
+        { context: new HttpContext().set(SILENT_ERRORS, true) });
+    }
+
+    aguardarEmissao(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
+      return timer(0, intervaloMs).pipe(
+        exhaustMap(() => this.operacaoEmissao(docEntry, inicial.id)),
+        filter((op): op is OperacaoContrato => !!op && (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO')),
+        take(1), timeout(limiteMs),
+      );
     }
 
     previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {

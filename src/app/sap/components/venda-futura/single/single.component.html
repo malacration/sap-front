@@ -42,7 +42,7 @@
               <!-- span com o title: botao desabilitado nao dispara o tooltip em todo navegador -->
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item gerar-adiantamentos" type="button"
-                  [disabled]="loadingCriaBoletos || contratoEncerrado"
+                  [disabled]="loadingCriaBoletos || (contratoEncerrado && !temEmissaoPendente)"
                   (click)="menuAberto = null; confirmEmitirBoletos()">
                   @if (!loadingCriaBoletos) {
                     <i class="fa-solid fa-barcode"></i>
@@ -50,7 +50,7 @@
                   @if (loadingCriaBoletos) {
                     <i class="fas fa-sync-alt fa-spin"></i>
                   }
-                  {{ loadingCriaBoletos ? 'Gerando...' : 'Gerar adiantamentos' }}
+                  {{ loadingCriaBoletos ? 'Gerando...' : temEmissaoPendente ? 'Retomar emissão' : 'Gerar adiantamentos' }}
                 </button>
               </span>
               @if (podeVerPendentesBaixa) {

@@ -1,7 +1,7 @@
 import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf } from '../../../service/DownPaymentService';
-import { of } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 
 /**
  * Status do boleto na aba do contrato. Casos reais do HOMOLOG: 172 (pago e devolvido),
@@ -125,12 +125,12 @@ describe('VendaFuturaSingleComponent - tolerância da emissão', () => {
 describe('VendaFuturaSingleComponent - saldo conferido', () => {
   it('sends the exact balance confirmed in the preview', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
-    const emitir = jasmine.createSpy('emitir').and.returnValue(of(null));
+    const emitir = jasmine.createSpy('emitir').and.returnValue(of({ id: 'op', situacao: 'CONCLUIDO' }));
     c.selected = { DocEntry: 7 }; c.ngOnInit = () => {};
     c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), info: () => {} };
-    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 73.45, adiantamentos: [] }), emitirBoletos: emitir };
+    c.vendaFuturaService = { previaAdiantamentos: () => of({ total: 100, saldo: 73.45, adiantamentos: [] }), iniciarEmissao: emitir };
     c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(emitir).toHaveBeenCalledWith(7, 73.45);
+    expect(emitir).toHaveBeenCalledWith(7, jasmine.objectContaining({ saldoConfirmado: 73.45, chave: jasmine.any(String) }));
   });
 });
 
@@ -168,7 +168,7 @@ describe('VendaFuturaSingleComponent - aviso da emissao', () => {
     component.alertService = alertas;
     component.vendaFuturaService = {
       previaAdiantamentos: () => of({ total: 100, saldo: 80, adiantamentos: [] }),
-      emitirBoletos: () => of(resultado),
+      iniciarEmissao: () => of({ id: 'op', situacao: 'CONCLUIDO', ...resultado }),
     };
     component.ngOnInit = () => {};
     component.selected = { DocEntry: 1 };
@@ -190,6 +190,81 @@ describe('VendaFuturaSingleComponent - aviso da emissao', () => {
     await Promise.resolve(); await Promise.resolve();
     expect(alertas.info).toHaveBeenCalledWith('Adiantamentos gerados com sucesso.');
     expect(alertas.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
+  const chave = 'emissao-adiantamentos:77';
+  let c: any, service: any, alerts: any;
+  beforeEach(() => {
+    localStorage.removeItem(chave);
+    service = { previaAdiantamentos: jasmine.createSpy().and.returnValue(of({ total: 100, saldo: 80, adiantamentos: [] })),
+      iniciarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'PENDENTE' })),
+      aguardarEmissao: jasmine.createSpy().and.returnValue(of({ id: 'op', situacao: 'CONCLUIDO', avisos: [] })),
+      emitirBoletos: jasmine.createSpy().and.returnValue(of({ avisos: [] })) };
+    alerts = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy(), error: jasmine.createSpy() };
+    c = Object.create(VendaFuturaSingleComponent.prototype); c.selected = { DocEntry: 77 };
+    c.vendaFuturaService = service; c.alertService = alerts; c.recarregar = jasmine.createSpy();
+  });
+  afterEach(() => localStorage.removeItem(chave));
+  it('posts a fresh key and polls to completion', async () => {
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(service.iniciarEmissao).toHaveBeenCalledWith(77, jasmine.objectContaining({ saldoConfirmado: 80, chave: jasmine.any(String) }));
+    expect(service.aguardarEmissao).toHaveBeenCalled();
+    expect(localStorage.getItem(chave)).toBeNull(); expect(c.recarregar).toHaveBeenCalled();
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(service.iniciarEmissao.calls.argsFor(0)[1].chave).not.toBe(service.iniciarEmissao.calls.argsFor(1)[1].chave);
+  });
+  it('reuses the saved key and balance after an unknown response and reopening', async () => {
+    service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 0 })), of({ id: 'op', situacao: 'CONCLUIDO' }));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    const saved = JSON.parse(localStorage.getItem(chave)!);
+    expect(c.temEmissaoPendente).toBeTrue();
+    const reopened: any = Object.create(VendaFuturaSingleComponent.prototype);
+    reopened.selected = { DocEntry: 77, U_status: 'concluido' }; reopened.vendaFuturaService = service;
+    reopened.alertService = alerts; reopened.recarregar = jasmine.createSpy();
+    reopened.confirmEmitirBoletos();
+    expect(service.iniciarEmissao.calls.mostRecent().args[1]).toEqual({ chave: saved.chave, saldoConfirmado: 80 });
+    expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(chave)).toBeNull();
+  });
+  it('keeps pending on null result, error operation and polling failure', async () => {
+    service.iniciarEmissao.and.returnValues(of(null), of({ id: 'op', situacao: 'ERRO', mensagem: 'Retome' }), of({ id: 'op', situacao: 'PENDENTE' }));
+    service.aguardarEmissao.and.returnValue(throwError(() => new Error('timeout')));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    const saved = JSON.parse(localStorage.getItem(chave)!);
+    c.confirmEmitirBoletos(); c.confirmEmitirBoletos();
+    expect(JSON.parse(localStorage.getItem(chave)!).chave).toBe(saved.chave);
+    expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
+  });
+  it('falls back to GET only after the first POST returns 404', async () => {
+    service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 404 })));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(service.emitirBoletos).toHaveBeenCalledWith(77, 80);
+    expect(localStorage.getItem(chave)).toBeNull();
+  });
+  it('never repeats an ambiguous legacy GET or falls back after a prior unknown POST', async () => {
+    service.iniciarEmissao.and.returnValue(throwError(() => ({ status: 404 })));
+    service.emitirBoletos.and.returnValue(of(null));
+    c.confirmEmitirBoletos(); await Promise.resolve(); c.confirmEmitirBoletos();
+    expect(service.emitirBoletos).toHaveBeenCalledTimes(1); expect(c.temEmissaoPendente).toBeTrue();
+    localStorage.removeItem(chave); service.iniciarEmissao.calls.reset(); service.emitirBoletos.calls.reset();
+    service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 0 })), throwError(() => ({ status: 404 })));
+    c.confirmEmitirBoletos(); await Promise.resolve(); c.confirmEmitirBoletos();
+    expect(service.emitirBoletos).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeTrue();
+  });
+  it('fails closed when saved state is malformed', () => {
+    localStorage.setItem(chave, '');
+    c.confirmEmitirBoletos();
+    expect(service.previaAdiantamentos).not.toHaveBeenCalled();
+    expect(service.iniciarEmissao).not.toHaveBeenCalled();
+    expect(alerts.error).toHaveBeenCalled();
+    expect(c.temEmissaoPendente).toBeTrue();
+  });
+  it('does not call the server if persistence fails', async () => {
+    spyOn(localStorage, 'setItem').and.throwError('storage full');
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(service.iniciarEmissao).not.toHaveBeenCalled(); expect(alerts.error).toHaveBeenCalled();
   });
 });
 
