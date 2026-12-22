@@ -40,6 +40,8 @@
               [max]="$safeNavigationMigration(selectedItem?.qtdDisponivel)" />
           </div>
 
+          @if (selectedItem) { <small class="d-block">Saldo disponível: {{ selectedItem.qtdDisponivel }}</small> }
+          @if (erroQuantidade) { <small class="text-danger d-block" role="alert">{{ erroQuantidade }}</small> }
           <button type="button" class="btn btn-success" (click)="validateEhAdiciona()">
             Adicionar
           </button>

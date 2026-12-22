@@ -37,6 +37,7 @@ export class RetiradaComponent implements OnInit {
   loadingSalvar = false
   selectedItem: LinhaItem | null = null;
   quantity: number | null = null;
+  erroQuantidade: string | null = null;
   itensRetirados: Array<ItemRetirada> = new Array();
   dtEntrega
 
@@ -94,11 +95,14 @@ export class RetiradaComponent implements OnInit {
   }
 
   validateEhAdiciona() {
-    if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.U_quantity) {
-      this.alertService.info("A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
-    } else {
-      this.adiciona();
-    }
+    const quantidade = Number(this.quantity);
+    if (!this.selectedItem || this.quantity == null || !Number.isFinite(quantidade))
+      this.erroQuantidade = 'Selecione o produto e informe a quantidade.';
+    else if (quantidade <= 0)
+      this.erroQuantidade = 'A quantidade deve ser maior que zero.';
+    else if (quantidade > Number(this.selectedItem.qtdDisponivel))
+      this.erroQuantidade = 'A quantidade supera o saldo disponível do item.';
+    else { this.erroQuantidade = null; this.adiciona(); }
   }
 
   removerItem(index: number) {
@@ -108,19 +112,25 @@ export class RetiradaComponent implements OnInit {
 
 
   adiciona() {
-    if (this.selectedItem && this.quantity && this.quantity <= this.selectedItem.U_quantity) {
+    if (this.selectedItem && this.quantity && this.quantity > 0 && this.quantity <= this.selectedItem.qtdDisponivel) {
       this.itensRetirados.push(
         new ItemRetirada(
           this.selectedItem.U_itemCode,
           this.quantity,this.selectedItem.U_description,
           this.selectedItem.LineId)
       );
-      console.log(this.itensRetirados)
       this.clearForm()
     }
   }
 
-  salvarPedido(){
+  async salvarPedido(){
+    if (this.loadingSalvar || !this.itensRetirados.length) return;
+    const linhas = this.itensRetirados.map(item => {
+      const original = this.vendaFutura.AR_CF_LINHACollection.find(l => l.LineId === item.LineId);
+      return `${item.descricao}: ${item.quantidade} (saldo restante: ${Math.max(0, Number(original?.qtdDisponivel ?? 0) - item.quantidade)})`;
+    });
+    const resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\nEndereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`);
+    if (!resposta.isConfirmed || this.loadingSalvar) return;
     this.loadingSalvar = true
     let pedidoRetireada = this.vendaFutura.getPedidoRetirada(
       this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName)
@@ -140,7 +150,7 @@ export class RetiradaComponent implements OnInit {
   clearForm(){
     this.selectedItem = null;
     this.quantity = null
-    this.selectComponent.unselect()
+    this.selectComponent?.unselect()
   }
 
 

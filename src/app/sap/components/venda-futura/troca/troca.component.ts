@@ -330,7 +330,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
   }
 
   validateEhAdiciona() {
-    if (this.selectedItem && this.quantity != null && this.quantity <= 0) {
+    if (!this.selectedItem || this.quantity == null || !Number.isFinite(Number(this.quantity))) {
+      this.alertService.info("Selecione o produto e informe a quantidade.");
+    } else if (this.selectedItem && this.quantity != null && this.quantity <= 0) {
       this.alertService.info("A quantidade a remover precisa ser maior que zero.");
     } else if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.qtdDisponivel) {
       this.alertService.info("A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
