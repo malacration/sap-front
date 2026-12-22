@@ -174,10 +174,12 @@ export class DocumentLines {
   }
 
   /** Definido pelo DevolucaoEntregaComponent conforme o papel do usuario (o backend confere de novo). */
+  acoesBloqueadas = false;
   static podeEmitirDevolucao = false
 
   getActions(): Action[] {
     const acoes: Action[] = []
+    if (this.acoesBloqueadas) return acoes;
     // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
     if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
       acoes.push(new Action("Emitir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))

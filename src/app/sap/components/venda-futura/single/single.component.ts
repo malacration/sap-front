@@ -193,7 +193,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     })).subscribe({ next: response => {
       this.entregasDocs = response;
       this.entregas = response.flatMap(entrega =>
-        entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
+        entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega, { acoesBloqueadas: this.contratoEncerrado }))
       );
       DocumentLines.anotarDevolucoes(this.entregas);
 
@@ -226,7 +226,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   carregarPendentesBaixa(): void {
     this.loadingPendentes = true; this.erroPendentes = false;
     this.vendaFuturaService.listarPendentesBaixa(this.selected.DocEntry).pipe(finalize(() => this.loadingPendentes = false)).subscribe({
-      next: (it) => { this.pendentesBaixa = it; },
+      next: (it) => { this.pendentesBaixa = it; this.pendentesBaixa.forEach(item => item.acoesBloqueadas = this.contratoEncerrado); },
       error: () => { this.erroPendentes = true; this.pendentesBaixa = []; }
     });
   }

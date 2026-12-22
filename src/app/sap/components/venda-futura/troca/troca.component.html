@@ -15,7 +15,7 @@
         <b>Frete (contrato de entrega):</b> só a quantidade <b>a mais</b> paga frete, pela tabela da região. Quantidade retirada abate o frete pelo <b>frete residual</b> do contrato; a troca nunca aumenta o frete por remover produto.
       </li>
       <li>
-        <b>Adiantamento vencido no contrato:</b> a troca precisa de <b>liberação de inadimplência</b>, com o novo vencimento informado pelo liberador.
+        <b>Adiantamento vencido no contrato:</b> a troca precisa de <b>liberação de inadimplência</b>, com o novo vencimento informado pelo responsável que libera a operação.
       </li>
       <li>
         <b>Se o cliente quiser outras condições de pagamento</b> para o valor a mais, não use a troca: <b>encerre este contrato e crie um novo acordo</b>.
@@ -216,7 +216,7 @@
             <div class="form-group mb-2">
               <div class="custom-control custom-checkbox">
                 <input type="checkbox" class="custom-control-input" id="freteManual" [(ngModel)]="freteManualAtivo" (ngModelChange)="changeFreteManual()">
-                <label class="custom-control-label" for="freteManual">Digitar o frete por unidade da quantidade adicionada (precisa de liberação)</label>
+                <label class="custom-control-label" for="freteManual">Digitar o frete por unidade da quantidade adicionada (precisa de código do responsável pela liberação)</label>
               </div>
               @if (freteManualAtivo) {
                 <input type="number" min="0" step="0.01" class="form-control mt-1" style="max-width: 220px"

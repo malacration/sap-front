@@ -8,6 +8,7 @@ export class EntregaPendenteBaixa {
   ValorAplicavel: number;
   Diferenca: number;
   TemAdiantamento: boolean;
+  acoesBloqueadas = false;
 
   get valorNotaCurrency() {
     return formatCurrency(this.ValorNota, 'pt', 'R$');
@@ -24,7 +25,7 @@ export class EntregaPendenteBaixa {
   get orientacao(): string { return this.TemAdiantamento ? '' : 'Sem adiantamento pago para apropriar'; }
 
   getActions(): Action[] {
-    if (!this.TemAdiantamento)
+    if (this.acoesBloqueadas || !this.TemAdiantamento)
       return [];
     return [
       new Action("Baixar c/ Spread", new ActionReturn("baixarSpread", this), "fa-solid fa-coins", "warning"),

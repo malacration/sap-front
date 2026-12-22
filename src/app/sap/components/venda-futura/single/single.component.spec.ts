@@ -439,3 +439,17 @@ describe('VendaFuturaSingleComponent - falhas por aba', () => {
     c.carregarEntregas(); expect(c.erroEntregas).toBeFalse();
   });
 });
+
+describe('VendaFuturaSingleComponent - contrato encerrado', () => {
+  it('não abre ações financeiras ou de produtos em contrato cancelado ou concluído', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    for (const status of ['cancelado', 'concluido']) {
+      c.selected = { U_status: status }; c.adiantamentoContratoService = { previaEqualizacao: jasmine.createSpy() };
+      c.retiradaModal = { openModal: jasmine.createSpy() }; c.trocaModal = { openModal: jasmine.createSpy() };
+      c.openModalRetirada(); c.openModalTroca(); c.equalizarTitulos();
+      expect(c.retiradaModal.openModal).not.toHaveBeenCalled();
+      expect(c.trocaModal.openModal).not.toHaveBeenCalled();
+      expect(c.adiantamentoContratoService.previaEqualizacao).not.toHaveBeenCalled();
+    }
+  });
+});
