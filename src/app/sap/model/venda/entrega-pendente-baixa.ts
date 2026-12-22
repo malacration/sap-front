@@ -22,10 +22,10 @@ export class EntregaPendenteBaixa {
     return formatCurrency(this.Diferenca, 'pt', 'R$');
   }
 
-  get orientacao(): string { return this.TemAdiantamento ? '' : 'Sem adiantamento pago para apropriar'; }
+  get orientacao(): string { return this.TemAdiantamento && Number(this.ValorAplicavel) > 0 ? '' : 'Sem adiantamento pago para apropriar'; }
 
   getActions(): Action[] {
-    if (this.acoesBloqueadas || !this.TemAdiantamento)
+    if (this.acoesBloqueadas || !this.TemAdiantamento || Number(this.ValorAplicavel) <= 0)
       return [];
     return [
       new Action("Baixar c/ Spread", new ActionReturn("baixarSpread", this), "fa-solid fa-coins", "warning"),
