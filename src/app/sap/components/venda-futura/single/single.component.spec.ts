@@ -490,6 +490,33 @@ describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', (
     expect(c.saldoDevolvidoLabel).toBe('3');
   });
 
+  it('concluido com saldo aceita as acoes; sem saldo, conferindo ou com erro nas entregas fica bloqueado', () => {
+    expect(novo('concluido', 10, 7).contratoEncerrado).toBeFalse();
+    expect(novo('concluido', 10, 7).motivoBloqueioEncerrado).toBe('');
+    expect(novo('concluido', 10, 10).contratoEncerrado).toBeTrue();
+    expect(novo('cancelado', 10, 7).contratoEncerrado).toBeTrue();
+    const carregando = novo('concluido', 10, 7, true);
+    expect(carregando.contratoEncerrado).toBeTrue(); expect(carregando.motivoBloqueioEncerrado).toContain('Conferindo');
+    const comErro = Object.assign(novo('concluido', 10, 0), { erroEntregas: true });
+    expect(comErro.saldoDevolvido).toBe(0); expect(comErro.contratoEncerrado).toBeTrue();
+    expect(comErro.motivoBloqueioEncerrado).toContain('Tente novamente');
+  });
+  it('libera as acoes das linhas depois de somar as entregas, em qualquer ordem de carga', () => {
+    for (const [entregue, bloqueada] of [[7, false], [10, true]] as const) {
+      const c = novo('concluido', 10, 0, true);
+      c.selected.DocEntry = 1; c.selected.AR_CF_LINHACollection[0].U_itemCode = 'A';
+      const pendente = { acoesBloqueadas: false };
+      c.vendaFuturaService = {
+        listarPendentesBaixa: () => of([pendente]),
+        getEntregas: () => of([{ DocumentLines: [{ ItemCode: 'A', Quantity: entregue }], DocObjectCode: 'oInvoices' }]),
+      };
+      c.carregarPendentesBaixa();
+      expect(pendente.acoesBloqueadas).toBeTrue();
+      c.carregarEntregas();
+      expect(c.entregas[0].acoesBloqueadas).toBe(bloqueada); expect(pendente.acoesBloqueadas).toBe(bloqueada);
+    }
+  });
+
   it('nao mostra nada para contrato aberto, entregue por completo ou enquanto carrega', () => {
     expect(novo('aberto', 10, 7).saldoDevolvido).toBe(0);
     expect(novo('concluido', 10, 10).saldoDevolvido).toBe(0);

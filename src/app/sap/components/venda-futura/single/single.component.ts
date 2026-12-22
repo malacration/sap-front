@@ -87,15 +87,20 @@ export class VendaFuturaSingleComponent implements OnInit {
     return this.authService.hasRole('admin');
   }
 
-  /** Contrato encerrado (concluido/cancelado) nao cancela de novo nem gera adiantamento. */
+  /**
+   * So leitura: cancelado, e concluido sem saldo a entregar. Concluido com saldo aceita tudo, porque o back o
+   * reabre ao gravar. Enquanto o saldo nao foi conferido, o concluido fica bloqueado.
+   */
   get contratoEncerrado(): boolean {
-    return this.selected?.U_status === 'concluido' || this.selected?.U_status === 'cancelado';
+    return this.selected?.U_status === 'cancelado' || (this.selected?.U_status === 'concluido' && this.saldoDevolvido === 0);
   }
 
   get motivoBloqueioEncerrado(): string {
     if (this.selected?.U_status === 'cancelado') return 'Contrato cancelado: não há o que cancelar nem cobrar.';
-    if (this.selected?.U_status === 'concluido') return 'Contrato concluído: entregas e financeiro já fechados.';
-    return '';
+    if (!this.contratoEncerrado) return '';
+    if (this.loadingEntregas) return 'Conferindo o saldo do contrato...';
+    if (this.erroEntregas) return 'Não foi possível conferir o saldo do contrato. Tente novamente na aba Entregas.';
+    return 'Contrato concluído: entregas e financeiro já fechados.';
   }
 
   /**
@@ -104,7 +109,8 @@ export class VendaFuturaSingleComponent implements OnInit {
    * enquanto ele nao volta para aberto, o cabecalho explica a diferenca em vez de esconder.
    */
   get saldoDevolvido(): number {
-    if (this.loadingEntregas) return 0;
+    // com erro nas entregas o entregue fica zerado e o contrato inteiro pareceria disponivel
+    if (this.loadingEntregas || this.erroEntregas) return 0;
     if (this.selected?.U_status !== 'concluido' && this.selected?.U_status !== 'entregue') return 0;
     const saldo = (this.selected?.AR_CF_LINHACollection ?? [])
       .reduce((acc, it) => acc + Math.max(0, Number(it.qtdDisponivel) || 0), 0);
@@ -219,10 +225,11 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.vendaFuturaService.getEntregas(this.selected.DocEntry).pipe(finalize(() => {
       this.loadingEntregas = false;
       this.selected?.AR_CF_LINHACollection?.forEach(it => it.produtoEntregueLoading = false);
+      this.atualizarBloqueioDasLinhas();
     })).subscribe({ next: response => {
       this.entregasDocs = response;
       this.entregas = response.flatMap(entrega =>
-        entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega, { acoesBloqueadas: this.contratoEncerrado }))
+        entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
       );
       DocumentLines.anotarDevolucoes(this.entregas);
 
@@ -241,6 +248,11 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   }
 
+  /** O bloqueio depende do saldo, que so existe depois de somar as entregas; as abas carregam em qualquer ordem. */
+  private atualizarBloqueioDasLinhas(): void {
+    [...(this.entregas ?? []), ...(this.pendentesBaixa ?? [])].forEach(it => it.acoesBloqueadas = this.contratoEncerrado);
+  }
+
   carregarPedidos(): void {
     this.loadingPedidos = true; this.erroPedidos = false;
     this.futureDeliverySalesService.getPedidosByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingPedidos = false)).subscribe({ next: response => {
@@ -255,7 +267,7 @@ export class VendaFuturaSingleComponent implements OnInit {
   carregarPendentesBaixa(): void {
     this.loadingPendentes = true; this.erroPendentes = false;
     this.vendaFuturaService.listarPendentesBaixa(this.selected.DocEntry).pipe(finalize(() => this.loadingPendentes = false)).subscribe({
-      next: (it) => { this.pendentesBaixa = it; this.pendentesBaixa.forEach(item => item.acoesBloqueadas = this.contratoEncerrado); },
+      next: (it) => { this.pendentesBaixa = it; this.atualizarBloqueioDasLinhas(); },
       error: () => { this.erroPendentes = true; this.pendentesBaixa = []; }
     });
   }
