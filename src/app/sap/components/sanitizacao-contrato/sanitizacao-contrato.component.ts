@@ -28,6 +28,9 @@ export class SanitizacaoContratoComponent implements OnDestroy {
   constructor(private service: SanitizacaoContratoService, private alert: AlertService) {}
   ngOnDestroy(): void { this.destruido = true; }
 
+  formatarAviso(texto: string): string {
+    return texto.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+  }
   get ocupado(): boolean { return this.carregando || this.aplicando || this.confirmando; }
   get itensVisiveis(): ReclassificacaoSanitizacao[] {
     const filtro = this.filtro.trim().toLocaleLowerCase();
