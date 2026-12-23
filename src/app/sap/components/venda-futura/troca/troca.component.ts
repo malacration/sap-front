@@ -354,7 +354,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
     } else if (this.selectedItem && this.quantity != null && this.quantity <= 0) {
       this.alertService.info("A quantidade a remover precisa ser maior que zero.");
     } else if (this.selectedItem && this.quantity && this.quantity > this.disponivel(this.selectedItem)) {
-      this.alertService.info("A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
+      this.alertService.info(this.selectedItem.erroLimiteDaLinha(this.selectedItem.saldoAEntregarItem, this.itensRetirados)
+        ?? "A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
     } else {
       this.adiciona();
     }

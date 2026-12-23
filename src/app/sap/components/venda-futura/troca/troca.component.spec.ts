@@ -662,4 +662,16 @@ describe('TrocaComponent - item em mais de uma linha', () => {
     expect(c.totalItensRetirada()).toBe(9 * 65 + 2 * 66 + 67);
     c.removerItem(0); expect(maximos()).toEqual([[0, 9]]);
   });
+  it('a recusa diz se quem limita é a linha ou o item', () => {
+    const info = jasmine.createSpy('info');
+    const c = new TrocaComponent({ info } as any, {} as any, {} as any, {} as any);
+    c.vendaFutura = new VendaFutura();
+    const [l1, l2] = [linha(0, 15, 0), linha(1, 10, 0)];
+    c.vendaFutura.definirItens([l1, l2]);
+    c.vendaFutura.definirSaldo([{ item: 'A', contratado: 25, entregue: 8, reservado: 0, aEntregar: 17, aguardandoAutorizacao: 0 }]);
+    const recusa = (l: LinhaItem, q: number) => { info.calls.reset(); c.selectedItem = l; c.quantity = q; c.validateEhAdiciona(); return info.calls.mostRecent()?.args[0]; };
+    expect(recusa(l1, 16)).toBe('A quantidade supera o máximo desta linha (15).');
+    expect(recusa(l1, 15)).toBeUndefined();
+    expect(recusa(l2, 3)).toContain('supera o saldo disponível do item'); // sobram 2 do item
+  });
 });

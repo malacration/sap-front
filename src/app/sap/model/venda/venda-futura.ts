@@ -301,6 +301,12 @@ export class LinhaItem {
     return Math.min(this.U_quantity, this.sobra(saldoDoItem, escolhidos));
   }
 
+  /** Recusa de quantidade acima do maximo quando quem limita e a linha, e o item ainda tem saldo nas outras. Nulo = quem limita e o item. */
+  erroLimiteDaLinha(saldoDoItem: number, escolhidos: ItemRetirada[]): string | null {
+    return this.itemRepetido && this.U_quantity < this.sobra(saldoDoItem, escolhidos)
+      ? `A quantidade supera o máximo desta linha (${this.U_quantity}).` : null;
+  }
+
   foiEscolhida(escolhidos: ItemRetirada[]): boolean {
     return escolhidos.some(it => it.itemCode === this.U_itemCode && it.LineId === this.LineId);
   }

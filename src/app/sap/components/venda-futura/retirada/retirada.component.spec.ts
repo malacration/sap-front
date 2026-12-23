@@ -44,6 +44,13 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(texto).toContain('Produto (linha 1, R$ 65,00): 6'); expect(texto).toContain('Produto (linha 2, R$ 66,00): 2');
     expect(c.itensRetirados.map(i => i.descricao)).toEqual(['Produto', 'Produto']);
   });
+  it('a recusa diz se quem limita é a linha ou o item', () => {
+    const { c } = criar();
+    const recusa = (v: VendaFutura, q: number) => { c.vendaFutura = v; c.selectedItem = v.AR_CF_LINHACollection[0]; c.quantity = q; c.validateEhAdiciona(); return c.erroQuantidade; };
+    expect(recusa(contrato([15, 10], 17), 16)).toBe('A quantidade supera o máximo desta linha (15).');
+    expect(recusa(contrato([15, 10], 17, 5), 13)).toBe('A quantidade supera o saldo disponível do item.');
+    expect(recusa(contrato([15], 15), 16)).toBe('A quantidade supera o saldo disponível do item.');
+  });
   it('desconta o que já está em outra retirada aberta; sem saldo lido não oferece item', () => {
     const { c } = criar(); c.vendaFutura = contrato([10], 8, 5);
     expect(c.disponivel(c.vendaFutura.AR_CF_LINHACollection[0])).toBe(3);

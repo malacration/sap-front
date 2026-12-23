@@ -122,7 +122,8 @@ export class RetiradaComponent implements OnInit {
     else if (quantidade <= 0)
       this.erroQuantidade = 'A quantidade deve ser maior que zero.';
     else if (quantidade > this.disponivel(this.selectedItem))
-      this.erroQuantidade = 'A quantidade supera o saldo disponível do item.';
+      this.erroQuantidade = this.selectedItem.erroLimiteDaLinha(this.selectedItem.saldoRetiradaItem, this.itensRetirados)
+        ?? 'A quantidade supera o saldo disponível do item.';
     else { this.erroQuantidade = null; this.adiciona(); }
   }
 
