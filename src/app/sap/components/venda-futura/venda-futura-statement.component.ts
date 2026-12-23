@@ -9,6 +9,7 @@ import { VendaFuturaService } from '../../service/venda-futura.service';
 import { VendaFutura } from '../../model/venda/venda-futura';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 import { ParameterService } from '../../../shared/service/parameter.service';
 import { AlertService } from '../../../shared/service/alert.service';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
@@ -73,30 +74,37 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.routeSubscriptions = this.parameterService.subscribeToParam(
       this.route,
       'id',
-      (id) => {
-        if (id) {
-          let contrato = this.pageContent.content.find(
-            (it) => it.DocEntry.toString() == id
-          );
-          if (contrato) {
-            this.selected = contrato;
-            contrato.itensLoading = true;
-            this.service.getAllItens(contrato.DocEntry).subscribe({
-              next: (it) => {
-                contrato.definirItens(it);
-              },
-              complete: () => {
-                contrato.itensLoading = false;
-              }
-            });
-          } else {
-            this.service.get(id).subscribe((it) => {
-              this.selected = it;
-            });
-          }
-        }
-      }
+      (id) => this.abrirContrato(id)
     );
+  }
+
+  /** Contrato que nao abriu, ou abriu sem os itens: a tela diz o que faltou e oferece tentar de novo. */
+  erroAbertura: { id: string; mensagem: string } | null = null;
+  abrindo = false;
+  private abertura: Subscription;
+
+  abrirContrato(id: string | null): void {
+    // a resposta atrasada de outro contrato nao pode abrir por cima deste
+    this.abertura?.unsubscribe();
+    this.erroAbertura = null;
+    if (!id) return;
+    const contrato = this.pageContent.content.find((it) => it.DocEntry.toString() == id);
+    if (contrato) {
+      this.selected = contrato;
+      contrato.itensLoading = true;
+      this.abertura = this.service.getAllItens(contrato.DocEntry)
+        .pipe(finalize(() => (contrato.itensLoading = false)))
+        .subscribe({
+          next: (it) => contrato.definirItens(it),
+          error: () => (this.erroAbertura = { id, mensagem: 'Não foi possível carregar os itens do contrato.' }),
+        });
+      return;
+    }
+    this.abrindo = true;
+    this.abertura = this.service.get(id).pipe(finalize(() => (this.abrindo = false))).subscribe({
+      next: (it) => (this.selected = it),
+      error: () => (this.erroAbertura = { id, mensagem: `Não foi possível abrir o contrato ${id}.` }),
+    });
   }
 
   loadInicial() {
@@ -163,6 +171,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSubscriptions.forEach((it) => it.unsubscribe());
+    this.abertura?.unsubscribe();
   }
 
   /** Com ID informado a busca ignora o status (o back tambem). */

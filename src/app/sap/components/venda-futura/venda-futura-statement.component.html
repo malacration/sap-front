@@ -1,5 +1,10 @@
 
 <section class="content">
+  @if (erroAbertura) {
+    <div class="alert alert-danger erro-abertura" role="alert">{{ erroAbertura.mensagem }}
+      <button type="button" class="btn btn-sm btn-light" (click)="abrirContrato(erroAbertura.id)">Tentar novamente</button>
+    </div>
+  }
   @if (!selected || selected == null) {
     <div class="card card-primary">
       <div class="card-header">
@@ -131,7 +136,7 @@
             </div>
           }
         </div>
-        @if (loading) {
+        @if (loading || abrindo) {
           <div class="overlay">
             <i class="fas fa-2x fa-sync-alt fa-spin"></i>
           </div>
