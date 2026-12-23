@@ -303,7 +303,7 @@
             </table>
             <figure class="shot">
               <img class="shot__img" src="img/detalhe.png" alt="Tela Detalhes da Venda Futura com dados do contrato e abas">
-              <figcaption class="shot__cap">Detalhes do contrato: dados principais, botões de ação e as abas (Produtos, Pedidos, Adiantamentos, Entregas e Histórico).</figcaption>
+              <figcaption class="shot__cap">Detalhes do contrato: dados principais, botões de ação e as abas (Produtos, Pedidos, Adiantamentos, Entregas e Histórico). As ações variam conforme o perfil.</figcaption>
             </figure>
             <div class="callout callout--note">
               <div class="callout__title">As ações ficam agrupadas em botões</div>
@@ -316,9 +316,8 @@
                 <li><span class="btnex btnex--ghost">Produtos</span> — Retirar e Troca;</li>
                 <li><span class="btnex btnex--ghost">Minuta do contrato</span> — gera a minuta em PDF (botão direto);</li>
                 <li><span class="btnex btnex--danger">Reversões</span> — Vincular Devolução e Cancelar Contrato. É o único
-                  grupo em vermelho, porque desfaz operações. Em contrato <strong>concluído</strong> ou
-                  <strong>cancelado</strong>, “Cancelar Contrato” e “Gerar adiantamentos” ficam desabilitados
-                  (passe o mouse para ver o motivo);</li>
+                  grupo em vermelho, porque desfaz operações. Em contrato <strong>cancelado</strong>
+                  ou <strong>concluído sem saldo</strong>, as ações ficam desabilitadas (passe o mouse para ver o motivo);</li>
                 <li><span class="btnex btnex--ghost">Mapa de Relações</span> — abre o desenho
                   de tudo que está amarrado ao contrato (pedido, cotações, notas,
                   adiantamentos, devoluções e recebimentos) e de como um gerou o outro. É o
@@ -346,7 +345,8 @@
             <ol class="steps-inline">
               <li>No detalhe do contrato, abra o grupo <span class="btnex btnex--success">Financeiro</span>
                 e clique em <span class="btnex btnex--warning">Gerar adiantamentos</span>.</li>
-              <li>Confira o total, os adiantamentos vinculados e o saldo a gerar; confirme somente se os valores estiverem corretos.</li>
+              <li>Confira o total, os adiantamentos do contrato, o saldo e as parcelas a gerar, com vencimento e valor;
+                confirme somente se estiverem corretos.</li>
               <li>O sistema cria as parcelas conforme a <strong>condição de pagamento do
                 pedido</strong> e gera os boletos. Mensagem de sucesso:
                 <em>”Adiantamentos gerados com sucesso.”</em></li>
@@ -511,8 +511,8 @@
                 Sucesso: <em>”Troca realizada com sucesso. Os boletos serão ajustados automaticamente.”</em></li>
             </ol>
             <figure class="shot">
-              <img class="shot__img" src="img/troca.png" alt="Modal Troca de Produtos com o aviso ao vendedor">
-              <figcaption class="shot__cap">Modal de Troca: aviso ao vendedor, itens a substituir e novos produtos.</figcaption>
+              <img class="shot__img" src="img/troca.png" alt="Modal Troca de Produtos com os produtos a remover e a incluir">
+              <figcaption class="shot__cap">Modal de Troca: como a troca afeta o pagamento, produtos a remover e produtos a incluir.</figcaption>
             </figure>
             <div class="callout callout--warn">
               <div class="callout__title">Atenção, Vendedor!</div>
@@ -740,6 +740,7 @@
                 <span class="btnex btnex--danger">Cancelar Contrato</span>.</li>
               <li>Confira a lista de adiantamentos sem pagamento: eles serão devolvidos (nota de crédito)
                 junto com o cancelamento. Confirme somente se estiver correta; a ação é irreversível.</li>
+              <li>Para desistir, clique em <span class="btnex btnex--ghost">Voltar</span>.</li>
               <li>Sucesso: <em>”Contrato cancelado com sucesso.”</em></li>
             </ol>
             <div class="callout callout--warn">
@@ -772,12 +773,12 @@
               <li>Abre-se uma <strong>prévia</strong> do documento já preenchido (nome do
                 cliente, data, valor dos produtos, frete, total a pagar e a tabela de
                 produtos), seguido das <strong>cláusulas e condições</strong>.</li>
-              <li>Clique em <span class="btnex btnex--success">Gerar PDF</span> para abrir
-                o documento em uma nova janela, pronto para imprimir ou salvar.</li>
+              <li>Clique em <span class="btnex btnex--success">Baixar PDF</span> para salvar
+                o documento no computador, pronto para imprimir ou enviar.</li>
             </ol>
             <figure class="shot">
-              <img class="shot__img" src="img/minuta.png" alt="Prévia da Minuta do Contrato (Controle de Pedido) e botão Gerar PDF">
-              <figcaption class="shot__cap">Prévia da Minuta: dados, tabela de produtos e cláusulas. Botão “Gerar PDF” no topo.</figcaption>
+              <img class="shot__img" src="img/minuta.png" alt="Prévia da Minuta do contrato e botão Baixar PDF">
+              <figcaption class="shot__cap">Prévia da Minuta: dados da negociação, tabela de produtos e cláusulas. Botão “Baixar PDF” no topo.</figcaption>
             </figure>
             <p>A minuta inclui as condições contratuais padrão (entre elas: prazo máximo
               de entrega de <strong>180 dias</strong>; entrega em até <strong>10 dias</strong>
@@ -792,8 +793,8 @@
         <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar.</p>
         <p>Em trocas, situações como inadimplência ou alteração de frete podem exigir um código de liberação fornecido pelo responsável autorizado. Confira o resultado financeiro e os avisos antes de confirmar.</p>
         <p>A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação.</p>
-        <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Quando um contrato concluído volta a ter saldo, o sistema o reabre automaticamente.</p>
-        <p>As imagens desta página são ilustrativas de uma versão anterior; siga os nomes de ações descritos no texto.</p>
+        <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Um contrato concluído que voltou a ter saldo mostra “com saldo disponível” no topo e aceita todas as ações: ele volta para Aberto na primeira que for confirmada.</p>
+        <p>As imagens desta página usam dados fictícios.</p>
       </section>
 
       <!-- 6. STATUS -->
