@@ -607,11 +607,24 @@ export class VendaFuturaSingleComponent implements OnInit {
       ? 'Você não tem permissão para gerar adiantamentos neste contrato.'
       : 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.');
     if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return this.emissaoRecusada(id, mensagem, status !== 403);
+    if (this.filaCheia(err?.error)) return this.avisarFilaCheia();
     if (codigo) return this.emissaoIncerta();
     if (primeiraTentativa && [400, 401, 403, 404, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
     if (!primeiraTentativa && [400, 403, 404, 422].includes(status))
       return this.oferecerDescarte(id, mensagemErroVendaFutura(err, 'Não foi possível retomar a emissão anterior.'));
     this.emissaoIncerta();
+  }
+
+  /** API antiga nao manda o codigo: ai vale o texto. */
+  private filaCheia(erro: { codigo?: string | null; mensagem?: string | null } | null | undefined): boolean {
+    return erro?.codigo === 'FILA_CHEIA' || (!erro?.codigo && /fila de opera/i.test(erro?.mensagem ?? ''));
+  }
+
+  /** A operacao nem comecou: a chave fica guardada e basta tentar de novo, sem oferecer descarte. */
+  private avisarFilaCheia(): void {
+    this.loadingCriaBoletos = false;
+    this.alertService.atencao('Há muitas operações em andamento. Aguarde alguns instantes e use “Retomar emissão” no menu Financeiro.',
+      'Emissão não iniciada');
   }
 
   private emissaoIncerta(): void {
@@ -624,13 +637,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'PREVIA_DIVERGENTE')
       return this.emissaoRecusada(id, this.mensagemOperacao(op, 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.'));
     if (op.codigo === 'GRAVADO_PARCIAL') return this.emissaoParcial(id, op);
-    // Fila cheia vem sem codigo e a operacao nem comecou: guarda a chave e basta tentar de novo, sem oferecer descarte.
-    if (!op.codigo && /fila de opera/i.test(op.mensagem ?? '')) {
-      this.loadingCriaBoletos = false;
-      this.alertService.atencao('Há muitas operações em andamento. Aguarde alguns instantes e use “Retomar emissão” no menu Financeiro.',
-        'Emissão não iniciada');
-      return;
-    }
+    if (this.filaCheia(op)) return this.avisarFilaCheia();
     // Sem codigo conhecido o resultado e incerto: guarda a chave. Se repetir tambem falhou, oferece a saida manual.
     const mensagem = this.mensagemOperacao(op, 'A emissão precisa ser retomada com a mesma confirmação.');
     if (!primeiraTentativa) return this.oferecerDescarte(id, mensagem);

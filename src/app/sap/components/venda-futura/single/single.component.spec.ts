@@ -346,9 +346,16 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(c.temEmissaoPendente).toBeFalse(); expect(c.recarregar).toHaveBeenCalled();
     expect(service.iniciarEmissao).toHaveBeenCalledTimes(1); expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
   });
-  for (const mensagem of ['Fila de operacoes cheia; tente novamente em instantes', 'Fila de operações cheia; tente novamente em instantes']) {
-    it(`queue full keeps the key on every attempt and never offers to discard: ${mensagem}`, async () => {
-      service.iniciarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem, documentos: [] }));
+  const op = (extra: any) => of({ id: 'op', situacao: 'ERRO', documentos: [], ...extra });
+  const filaCheia: [string, any][] = [
+    ['by codigo, whatever the text', op({ codigo: 'FILA_CHEIA', mensagem: 'Aguarde.' })],
+    ['by text without accents', op({ mensagem: 'Fila de operacoes cheia; tente novamente em instantes' })],
+    ['by text with accents', op({ mensagem: 'Fila de operações cheia; tente novamente em instantes' })],
+    ['as an HTTP error', throwError(() => ({ status: 503, error: { codigo: 'FILA_CHEIA' } }))],
+  ];
+  for (const [caso, resposta] of filaCheia) {
+    it(`queue full keeps the key on every attempt and never offers to discard: ${caso}`, async () => {
+      service.iniciarEmissao.and.returnValue(resposta);
       c.confirmEmitirBoletos(); await Promise.resolve();
       c.confirmEmitirBoletos(); await Promise.resolve();
       expect(service.iniciarEmissao).toHaveBeenCalledTimes(2);
@@ -357,6 +364,12 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       expect(c.temEmissaoPendente).toBeTrue(); expect(c.loadingCriaBoletos).toBeFalse();
     });
   }
+  it('another codigo is not taken as queue full because of its text', async () => {
+    service.iniciarEmissao.and.returnValue(op({ codigo: 'NADA_GRAVADO', mensagem: 'Fila de operações cheia' }));
+    alerts.confirm.and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false }));
+    c.confirmEmitirBoletos(); await Promise.resolve();
+    expect(c.temEmissaoPendente).toBeFalse();
+  });
   it('error without a code: keeps the key first and only offers to discard after a failed retry', async () => {
     service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem: 'Resultado desconhecido.', documentos: [] }));
     c.confirmEmitirBoletos(); await Promise.resolve();
