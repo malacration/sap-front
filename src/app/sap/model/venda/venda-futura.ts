@@ -22,7 +22,7 @@ export interface SaldoItemContrato {
   entregue: number;
   /** Em cotacao ou pedido de retirada aberto; nao inclui retirada que ainda espera autorizacao. */
   reservado: number;
-  /** Em retirada que ainda espera autorizacao. Nulo ou ausente = o servidor nao soube dizer, e nao zero. */
+  /** Em retirada que ainda espera autorizacao. Nulo = o servidor nao conseguiu ler, para todos os itens de uma vez; nunca zero. */
   aguardandoAutorizacao?: number | null;
   /** contratado - entregue; negativo quando foi entregue a mais. */
   aEntregar: number;
@@ -91,6 +91,9 @@ export class VendaFutura {
   /** As linhas e o saldo chegam em qualquer ordem. */
   definirItens(itens: LinhaItem[]): void { this.AR_CF_LINHACollection = itens; this.ligarSaldo(); }
   definirSaldo(saldo: SaldoItemContrato[] | null): void { this.saldo = saldo; this.ligarSaldo(); }
+
+  /** As retiradas que esperam autorizacao nao foram lidas: o saldo pode ser menor, e quem mostra o saldo da retirada avisa. */
+  get autorizacoesDesconhecidas(): boolean { return (this.saldo ?? []).some(it => it.aguardandoAutorizacao == null); }
 
   /** Nome de um item escolhido na retirada ou na troca, pela linha do contrato de onde saiu. */
   descricaoDoItem(item: ItemRetirada): string {
@@ -284,7 +287,10 @@ export class LinhaItem {
     return this.saldo ? Math.min(this.U_quantity, quantidadePositiva(this.saldo.aEntregar)) : 0;
   }
 
-  /** O que ainda pode ser retirado do item: desconta tambem o que ja esta em outra retirada, aberta ou esperando autorizacao. */
+  /**
+   * O que ainda pode ser retirado do item: desconta tambem o que ja esta em outra retirada, aberta ou esperando autorizacao.
+   * Sem saber destas (nulo) e so um teto: ver VendaFutura.autorizacoesDesconhecidas; o servidor confere de novo ao gravar.
+   */
   get saldoRetiradaItem(): number {
     return this.saldo ? quantidadePositiva(this.saldo.aEntregar - this.saldo.reservado - (this.saldo.aguardandoAutorizacao ?? 0)) : 0;
   }

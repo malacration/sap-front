@@ -32,6 +32,9 @@
               [label]="'Item'"
               (selectedOut)="selecionado($event)">
             </app-select>
+            @if (vendaFutura?.autorizacoesDesconhecidas) {
+              <small class="d-block text-muted">{{ avisoAutorizacoes }}</small>
+            }
           </div>
 
           <div class="form-group">
@@ -46,9 +49,6 @@
               @if (selectedItem.saldo?.reservado > 0) { · Já em outra retirada: {{ selectedItem.saldo.reservado }} }
               @if (selectedItem.saldo?.aguardandoAutorizacao > 0) { · Aguardando autorização: {{ selectedItem.saldo.aguardandoAutorizacao }} }
             </small>
-            @if (selectedItem.saldo && selectedItem.saldo.aguardandoAutorizacao == null) {
-              <small class="d-block text-muted">Retiradas que ainda aguardam autorização podem diminuir este saldo.</small>
-            }
           }
           @if (erroQuantidade) { <small class="text-danger d-block" role="alert">{{ erroQuantidade }}</small> }
           <button type="button" class="btn btn-success" (click)="validateEhAdiciona()">

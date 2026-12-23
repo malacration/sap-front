@@ -590,8 +590,8 @@ describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', (
     expect(c.saldoDevolvido).toBe(0); expect(c.contratoEncerrado).toBeTrue();
   });
 
-  it('falha, 204 e contrato desconhecido sao erro, nunca saldo zero; tentar de novo recupera', () => {
-    for (const resposta of [throwError(() => ({ status: 502 })), of(null), of([])]) {
+  it('falha, 404 (contrato desconhecido), 204 e lista vazia sao erro, nunca saldo zero; tentar de novo recupera', () => {
+    for (const resposta of [throwError(() => ({ status: 502 })), throwError(() => ({ status: 404, error: { mensagem: 'O contrato não foi encontrado' } })), of(null), of([])]) {
       const c = novo('concluido', 10, 7);
       c.vendaFuturaService = { getSaldo: () => resposta };
       c.carregarSaldo();

@@ -96,6 +96,8 @@ export class RetiradaComponent implements OnInit {
     this.enderecoEntrega = $event
   }
 
+  readonly avisoAutorizacoes = 'Não foi possível conferir as retiradas que aguardam autorização: o saldo pode ser menor.';
+
   /** Quanto a linha ainda aceita: o saldo do item, menos o que ja entrou nesta retirada por outra linha dele, ate o contratado nela. */
   disponivel(linha: LinhaItem | null): number {
     if (!linha) return 0;
@@ -161,7 +163,7 @@ export class RetiradaComponent implements OnInit {
       return `${this.vendaFutura.descricaoDoItem(item)}: ${item.quantidade} (saldo restante: ${original ? Math.max(0, this.restante(original)) : 0})`;
     });
     let resposta;
-    try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\nEndereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }
+    try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\n${this.vendaFutura.autorizacoesDesconhecidas ? this.avisoAutorizacoes + '\n' : ''}Endereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }
     finally { this.confirmando = false; }
     if (!resposta.isConfirmed || this.loadingSalvar) return;
     if (assinatura !== JSON.stringify([this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName])) {

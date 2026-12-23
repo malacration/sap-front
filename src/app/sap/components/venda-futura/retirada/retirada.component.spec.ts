@@ -61,21 +61,19 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(c.filteredItems.map(o => o.description.replace(/\s/g, ' '))).toEqual([
       'Produto (linha 1, R$ 65,00) - reservado em retiradas/pedidos abertos', 'Produto (linha 2, R$ 66,00) - reservado em retiradas/pedidos abertos']);
   });
-  it('tela: a opção reservada vem desligada; sem saber das autorizações, avisa que o saldo pode ser menor', () => {
+  it('tela: a opção reservada vem desligada; sem ler as autorizações, avisa já ao abrir que o saldo pode ser menor', () => {
     TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
       providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
-    const tela = (v: VendaFutura) => {
+    const tela = (v: VendaFutura, selecionar = true) => {
       const f = TestBed.createComponent(RetiradaComponent); f.componentInstance.vendaFutura = v;
-      f.componentInstance.selectedItem = v.AR_CF_LINHACollection[0]; f.detectChanges(); return f.nativeElement as HTMLElement;
+      f.componentInstance.selectedItem = selecionar ? v.AR_CF_LINHACollection[0] : null; f.detectChanges(); return f.nativeElement as HTMLElement;
     };
     expect(tela(contrato([10], 8, 8)).querySelectorAll('option')[1].disabled).toBeTrue();
     const conhecida = tela(contrato([10], 8, 0, 3));
     expect(conhecida.querySelectorAll('option')[1].disabled).toBeFalse();
-    expect(conhecida.textContent).toContain('Aguardando autorização: 3'); expect(conhecida.textContent).not.toContain('podem diminuir');
-    for (const desconhecida of [null, undefined]) {
-      const v = contrato([10], 8, 0); v.saldo[0].aguardandoAutorizacao = desconhecida;
-      const t = tela(v).textContent; expect(t).toContain('Saldo disponível: 8'); expect(t).toContain('podem diminuir este saldo');
-    }
+    expect(conhecida.textContent).toContain('Aguardando autorização: 3'); expect(conhecida.textContent).not.toContain('pode ser menor');
+    expect(tela(contrato([10], 8, 0, null)).textContent).toContain('Saldo disponível: 8');
+    for (const selecionar of [true, false]) expect(tela(contrato([10], 8, 0, null), selecionar).textContent).toContain('aguardam autorização: o saldo pode ser menor');
   });
   it('não envia a confirmação se os itens mudarem durante o diálogo', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
@@ -93,6 +91,13 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     await c.salvarPedido();
     expect(c.itensRetirados.length).toBe(1); expect(c.loadingSalvar).toBeFalse();
     expect(alert.info).not.toHaveBeenCalled(); expect(retirou).not.toHaveBeenCalled();
+  });
+  it('a confirmação também avisa quando as autorizações não foram lidas', async () => {
+    for (const [aguardando, avisa] of [[null, true], [0, false]] as const) {
+      const { c, alert } = criar(); c.vendaFutura = contrato([10], 3, 0, aguardando); c.selectedItem = c.vendaFutura.AR_CF_LINHACollection[0];
+      c.quantity = 2; c.validateEhAdiciona(); await c.salvarPedido();
+      expect(alert.confirm.calls.mostRecent().args[0].includes(c.avisoAutorizacoes)).toBe(avisa);
+    }
   });
   it('confirma os itens e saldo antes de enviar', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
