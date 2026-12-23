@@ -114,7 +114,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     await c.salvarPedido();
     expect(c.itensRetirados.length).toBe(1); expect(c.loadingSalvar).toBeFalse();
     expect(alert.info).not.toHaveBeenCalled(); expect(retirou).not.toHaveBeenCalled();
-    expect(alert.atencao).toHaveBeenCalledOnceWith('Disponível: 1', 'Retirada não criada'); expect(c.resultadoIncerto).toBeFalse();
+    expect(alert.error).toHaveBeenCalledOnceWith('Disponível: 1', 'Retirada não criada'); expect(alert.atencao).not.toHaveBeenCalled(); expect(c.resultadoIncerto).toBeFalse();
   });
   const chaves = (service: any) => service.retirar.calls.allArgs().map(([p]: any) => p.chave);
   it('depois de criada nada fica para reenviar, e a próxima retirada leva outra chave', async () => {
@@ -128,7 +128,8 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     c.selectedItem = c.vendaFutura.AR_CF_LINHACollection[0]; c.quantity = 2; c.validateEhAdiciona(); await c.salvarPedido();
     const [a, b] = chaves(service); expect(a).toBeTruthy(); expect(b).toBeTruthy(); expect(a).not.toBe(b);
   });
-  for (const erro of [{ status: 504, error: null }, { status: 0, error: {} }, { status: 502, error: '<html>' }, { status: 500, error: { message: 'Internal Server Error' } }, { status: 409, error: { codigo: 'RESULTADO_INCERTO' } }]) {
+  for (const erro of [{ status: 504, error: null }, { status: 0, error: {} }, { status: 502, error: '<html>' }, { status: 500, error: { message: 'Internal Server Error' } }, { status: 409, error: { codigo: 'RESULTADO_INCERTO' } },
+    { status: 409, error: { codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Resultado desconhecido: confira as cotações do contrato antes de repetir.' } }]) {
     it(`resultado desconhecido ${JSON.stringify(erro)}: avisa, recarrega e repete os mesmos dados com a mesma chave`, async () => {
       const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
       service.retirar.and.returnValue(throwError(() => erro));
@@ -142,6 +143,22 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       await c.descartar(); expect(c.resultadoIncerto).toBeFalse(); expect(c.itensRetirados).toEqual([]);
     });
   }
+  it('chave já usada com outros itens (409 sem código) é recusa, não resultado incerto', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    const mensagem = 'Esta confirmação já foi usada com outros itens; abra a retirada de novo';
+    service.retirar.and.returnValue(throwError(() => ({ status: 409, error: { mensagem, traceId: '' } })));
+    const recarregou = spyOn(c.eventoRetirou, 'emit');
+    await c.salvarPedido(); await Promise.resolve();
+    expect(alert.error).toHaveBeenCalledOnceWith(mensagem, 'Retirada não criada'); expect(alert.atencao).not.toHaveBeenCalled();
+    expect(c.resultadoIncerto).toBeFalse(); expect(recarregou).not.toHaveBeenCalled();
+  });
+  it('a chave cabe no formato do servidor, também sem randomUUID (página sem https)', async () => {
+    const enviar = async () => { const { c, service } = criar(); c.quantity = 2; c.validateEhAdiciona(); await c.salvarPedido(); return chaves(service)[0]; };
+    const formato = /^[A-Za-z0-9-]{8,64}$/;
+    expect(await enviar()).toMatch(formato);
+    spyOnProperty(globalThis as any, 'crypto', 'get').and.returnValue({});
+    const semUuid = await enviar(); expect(semUuid).toMatch(formato); expect(semUuid).toMatch(/^dev-/);
+  });
   it('500 com texto é a recusa do SAP: mostra o motivo e mantém os itens', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
     service.retirar.and.returnValue(throwError(() => ({ status: 500, error: { mensagem: 'Período fechado', traceId: 'abc' } })));

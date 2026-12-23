@@ -212,7 +212,7 @@ export class RetiradaComponent implements OnInit {
       this.alertService.error(texto, e.error?.traceId ? `Erro - ${e.error.traceId}` : undefined);
       return;
     }
-    this.alertService.atencao(texto ?? (e.status === 403 ? 'Você não tem permissão para criar retirada neste contrato.' : 'A retirada foi recusada.'),
+    this.alertService.error(texto ?? (e.status === 403 ? 'Você não tem permissão para criar retirada neste contrato.' : 'A retirada foi recusada.'),
       // depois de um resultado incerto, a recusa desta tentativa nada diz sobre a anterior
       this.resultadoIncerto ? undefined : 'Retirada não criada');
   }
