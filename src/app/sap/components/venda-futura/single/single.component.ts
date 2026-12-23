@@ -866,6 +866,8 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (this.contratoEncerrado) return;
     this.trocaModal.classeModal = 'modal-xl';
     this.trocaModal.openModal();
+    // a pendencia que faria a troca ser recusada pode ter sido resolvida (ou criada) fora desta tela
+    this.carregarSaldo();
   }
 
   get notasSaida(): FutureDeliverySales[] {

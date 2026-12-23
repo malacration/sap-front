@@ -44,6 +44,16 @@ export class TrocaComponent implements OnInit, OnDestroy {
   @Input() 
   vendaFutura: VendaFutura = new VendaFutura();
 
+  // O saldo e lido de novo ao abrir a troca; sem ele a lista de produtos a remover fica vazia, e a tela diz por que.
+  @Input()
+  carregandoSaldo = false
+
+  @Input()
+  erroSaldo = false
+
+  @Output()
+  recarregarSaldo = new EventEmitter<void>();
+
   branchId : number
 
   @ViewChild('selectComponent', {static: true}) selectComponent: SelectComponent;

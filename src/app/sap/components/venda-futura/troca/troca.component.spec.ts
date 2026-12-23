@@ -642,6 +642,20 @@ describe('TrocaComponent - retirada pendente no contrato', () => {
     expect(aviso(3, 0)).toContain('A troca será recusada'); expect(aviso(0, 2)).toContain('A troca será recusada');
     expect(aviso(0, 0)).toBeUndefined(); expect(aviso(0, null)).toBeUndefined();
   });
+  it('enquanto lê o saldo avisa; se falhar, mostra o erro e deixa tentar de novo', () => {
+    TestBed.configureTestingModule({ declarations: [TrocaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [AlertService, VendaFuturaService, CondicaoPagamentoService, TrocaContratoService].map(provide => ({ provide, useValue: {} })) });
+    const abrir = (carregando: boolean, erro: boolean) => {
+      const f = TestBed.createComponent(TrocaComponent);
+      f.componentRef.setInput('carregandoSaldo', carregando); f.componentRef.setInput('erroSaldo', erro); f.detectChanges();
+      return { c: f.componentInstance, tela: f.nativeElement as HTMLElement };
+    };
+    expect(abrir(true, false).tela.textContent).toContain('Conferindo o saldo');
+    const { c, tela } = abrir(false, true); const recarregar = spyOn(c.recarregarSaldo, 'emit');
+    expect(tela.textContent).not.toContain('Conferindo o saldo');
+    tela.querySelector<HTMLButtonElement>('.erro-saldo button').click(); expect(recarregar).toHaveBeenCalledTimes(1);
+    expect(abrir(false, false).tela.querySelector('.erro-saldo')).toBeNull();
+  });
 });
 
 describe('TrocaComponent - item em mais de uma linha', () => {

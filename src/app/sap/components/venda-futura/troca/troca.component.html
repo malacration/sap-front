@@ -45,6 +45,12 @@
               [label]="'Produto a remover'"
               (selectedOut)="selecionado($event)">
             </app-select>
+            @if (carregandoSaldo) { <small class="d-block text-muted" role="status">Conferindo o saldo do contrato...</small> }
+            @if (erroSaldo) {
+              <div class="alert alert-danger mt-2 erro-saldo" role="alert">Não foi possível carregar o saldo.
+                <button type="button" class="btn btn-sm btn-light" (click)="recarregarSaldo.emit()">Tentar novamente</button>
+              </div>
+            }
           </div>
 
           <div class="form-group">

@@ -482,6 +482,9 @@
   <app-modal #troca [perguntarAoFecharBloqueado]="true" (fechamentoSolicitado)="trocaConteudo?.descartar()" [title]="'Troca de Produtos'" [fechamentoBloqueado]="!!(trocaConteudo?.temRascunho || trocaConteudo?.loadingSalvar)">
     <app-venda-futura-troca #trocaConteudo
       [vendaFutura]="selected"
+      [carregandoSaldo]="loadingSaldo"
+      [erroSaldo]="erroSaldo"
+      (recarregarSaldo)="carregarSaldo()"
       (closeModal)="closeModal($event)"
       (eventoTrocou)="recarregar()">
     </app-venda-futura-troca>
