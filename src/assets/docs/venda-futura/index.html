@@ -569,6 +569,10 @@
                 <li>O boleto de um adiantamento a devolver precisa estar <strong>cancelado no
                   banco</strong>: <em>“O boleto do adiantamento Nº … não está cancelado no banco …
                   Peça o cancelamento na cobrança e tente novamente.”</em></li>
+                <li>Se o adiantamento a devolver tiver um <strong>PIX ainda válido</strong>, a prévia mostra
+                  até quando ele vale: <em>“Adiantamento Nº …: PIX válido até … às …. Enquanto ele valer, o
+                  adiantamento não pode ser devolvido.”</em> Espere o PIX vencer e tente novamente. Um PIX de
+                  adiantamento que a troca não devolve não impede a troca.</li>
                 <li>Não é possível remover <strong>todos</strong> os produtos pela troca. Para desistir
                   do contrato inteiro, use <strong>Cancelar Contrato</strong>, que já devolve os
                   adiantamentos sem pagamento.</li>
@@ -817,6 +821,9 @@
                   foi conciliada; procure o financeiro.”</em></li>
                 <li><strong>Boleto ainda ativo no banco</strong> — cancele o boleto no banco antes de
                   cancelar o contrato.</li>
+                <li><strong>PIX ainda válido</strong> em adiantamento a devolver — <em>”Adiantamento Nº …: PIX
+                  válido até … às …. Enquanto ele valer, o adiantamento não pode ser devolvido.”</em> Espere o
+                  PIX vencer. Se a mensagem disser <em>”PIX sem data de validade”</em>, procure o financeiro.</li>
                 <li><strong>Adiantamento pago e não utilizado</strong> — <em>”O
                   adiantamento Nº … tem valor pago que nenhuma entrega usou; procure o
                   financeiro.”</em></li>
@@ -857,7 +864,7 @@
       </section>
 
       <section class="block"><h2>Outros recursos financeiros e histórico</h2>
-        <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar.</p>
+        <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar. A equalização também fica bloqueada enquanto um adiantamento que ela vai devolver tiver <strong>PIX ainda válido</strong>; a prévia mostra até quando ele vale.</p>
         <p>Em trocas, situações como inadimplência ou alteração de frete podem exigir um código de liberação fornecido pelo responsável autorizado. Confira o resultado financeiro e os avisos antes de confirmar.</p>
         <p id="historico">A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação. Podem ver: o administrador e, na filial do contrato, o administrador de vendas, os perfis de venda futura (financeiro e devolução) e o vendedor do contrato. Os demais veem um aviso no lugar da lista. O login de quem fez cada ação aparece só para o administrador.</p>
         <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Um contrato concluído que voltou a ter saldo mostra “com saldo disponível” no topo e aceita todas as ações: ele volta para Aberto na primeira que for confirmada.</p>
@@ -979,7 +986,8 @@
             <tr><td>Vincular Devolução — reclassificação já apropriada</td><td><em>”A reclassificação desta nota já teve o adiantamento apropriado; faça o acerto dessa devolução manualmente no SAP por enquanto”</em></td></tr>
             <tr><td>Cancelar contrato com entregas não conciliadas</td><td><em>”Existem entregas que não foram conciliadas.”</em></td></tr>
             <tr><td>Cancelar contrato com entrega sem apropriação</td><td><em>”Há entregas sem apropriação (R$ …, NF …); quite ou aproprie antes de encerrar.”</em></td></tr>
-            <tr><td>Cancelar contrato com adiantamento sem pagamento</td><td>O adiantamento é devolvido no próprio cancelamento, desde que o boleto já esteja cancelado no banco.</td></tr>
+            <tr><td>Cancelar contrato com adiantamento sem pagamento</td><td>O adiantamento é devolvido no próprio cancelamento, desde que o boleto já esteja cancelado no banco e não haja PIX ainda válido.</td></tr>
+            <tr><td>Cancelar, equalizar ou trocar com PIX ainda válido no adiantamento a devolver</td><td><em>”Adiantamento Nº …: PIX válido até … às …. Enquanto ele valer, o adiantamento não pode ser devolvido.”</em> Aparece na prévia; espere o PIX vencer.</td></tr>
             <tr><td>Cancelar contrato com adiantamento pago não utilizado</td><td><em>”O adiantamento Nº … tem valor pago que nenhuma entrega usou; procure o financeiro.”</em></td></tr>
           </tbody>
         </table>
@@ -1021,7 +1029,7 @@
         <details class="faq">
           <summary>Por que não consigo encerrar o contrato?</summary>
           <p>Provavelmente há pendências: entregas ou retiradas em andamento, entregas não
-            conciliadas ou sem apropriação, boleto ainda ativo no banco ou adiantamento pago não
+            conciliadas ou sem apropriação, boleto ainda ativo no banco, PIX ainda válido ou adiantamento pago não
             utilizado. Resolva-as e tente novamente (veja a seção
             <a href="#especiais">5</a>).</p>
         </details>
