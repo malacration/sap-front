@@ -1,3 +1,8 @@
+@if (vendaFutura?.temRetiradaPendente) {
+  <div class="alert alert-warning retirada-pendente" role="status">
+    Este contrato tem cotação, pedido ou retirada aguardando autorização em aberto. A troca será recusada enquanto isso não for resolvido.
+  </div>
+}
 <div class="row">
   <details class="alert alert-warning w-100">
     <summary>Como a troca afeta o pagamento</summary>

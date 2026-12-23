@@ -95,6 +95,9 @@ export class VendaFutura {
   /** As retiradas que esperam autorizacao nao foram lidas: o saldo pode ser menor, e quem mostra o saldo da retirada avisa. */
   get autorizacoesDesconhecidas(): boolean { return (this.saldo ?? []).some(it => it.aguardandoAutorizacao == null); }
 
+  /** Cotacao, pedido ou retirada esperando autorizacao em qualquer item. false nao garante que nao haja: quem decide e a previa da troca. */
+  get temRetiradaPendente(): boolean { return (this.saldo ?? []).some(it => it.reservado > 0 || it.aguardandoAutorizacao > 0); }
+
   /** Nome de um item escolhido na retirada ou na troca, pela linha do contrato de onde saiu. */
   descricaoDoItem(item: ItemRetirada): string {
     return this.AR_CF_LINHACollection?.find(it => it.LineId === item.LineId)?.descricaoNaLista ?? item.descricao;

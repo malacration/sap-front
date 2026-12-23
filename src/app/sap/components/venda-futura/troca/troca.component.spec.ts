@@ -1,4 +1,11 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
 import { of, Subject, throwError } from 'rxjs';
+import { AlertService } from '../../../../shared/service/alert.service';
+import { CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
+import { TrocaContratoService } from '../../../service/troca-contrato.service';
+import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
 import { VendaFutura } from '../../../model/venda/venda-futura';
@@ -611,5 +618,22 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.previaDesatualizada).toBeTrue();
     expect(component.previaMudouNaConfirmacao).toBeFalse();
     expect(component.loadingSalvar).toBeFalse();
+  });
+});
+
+describe('TrocaComponent - retirada pendente no contrato', () => {
+  it('avisa ao abrir, por qualquer item, que a troca será recusada; sem pendência conhecida, não', () => {
+    TestBed.configureTestingModule({ declarations: [TrocaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [AlertService, VendaFuturaService, CondicaoPagamentoService, TrocaContratoService].map(provide => ({ provide, useValue: {} })) });
+    const aviso = (reservado: number, aguardandoAutorizacao: number | null) => {
+      const item = (nome: string, extra = {}) => ({ item: nome, contratado: 10, entregue: 0, reservado: 0, aEntregar: 10, aguardandoAutorizacao: 0, ...extra });
+      const f = TestBed.createComponent(TrocaComponent);
+      f.componentInstance.vendaFutura = new VendaFutura();
+      f.componentInstance.vendaFutura.definirSaldo([item('A'), item('B', { reservado, aguardandoAutorizacao })]);
+      f.detectChanges();
+      return f.nativeElement.querySelector('.retirada-pendente')?.textContent;
+    };
+    expect(aviso(3, 0)).toContain('A troca será recusada'); expect(aviso(0, 2)).toContain('A troca será recusada');
+    expect(aviso(0, 0)).toBeUndefined(); expect(aviso(0, null)).toBeUndefined();
   });
 });
