@@ -1,12 +1,15 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
+import { ComissaoService } from '../../../../modulos/sap-shared/_services/comissao.service';
 import { of, Subject, throwError } from 'rxjs';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
@@ -655,6 +658,33 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
       expect(avisos.calls.mostRecent().args[0]).not.toContain('java'); expect(recarregou).toHaveBeenCalledTimes(1);
     });
   }
+
+  for (const [nome, resposta] of [['success', () => of([])], ['unknown result', () => throwError(() => ({ status: 504 }))]] as [string, () => any][]) {
+    it(`${nome}: nothing is left to submit again when the form is reopened`, () => {
+      retirar(); component.changeItensNovos([]); component.freteManualAtivo = true; component.freteManualPorUnidade = 5;
+      component.codigos = { FRETE_TROCA: 'X' }; component.carregarPrevia().subscribe();
+      troca.trocar.and.returnValue(resposta());
+      component.salvarPedido();
+      expect(component.temRascunho).toBeFalse(); expect(component.modo).toBeNull(); expect(component.previa).toBeNull();
+      expect([component.freteManualAtivo, component.freteManualPorUnidade, component.codigos, component.liberacoes.size]).toEqual([false, null, {}, 0]);
+      component.salvarPedido(); expect(troca.trocar).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('the list of new products is emptied too: it keeps its own copy', () => {
+    TestBed.configureTestingModule({ declarations: [TrocaComponent, ItensComponent, SelectComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [{ provide: AlertService, useValue: { info: () => Promise.resolve(), atencao: () => Promise.resolve() } }, { provide: VendaFuturaService, useValue: {} },
+        { provide: CondicaoPagamentoService, useValue: { getByTabelaParaContrato: () => of([{ GroupNum: '15', PymntGroup: '30 dias', ListNum: '3', U_desconto: 0, U_juros: 0 }]) } },
+        { provide: TrocaContratoService, useValue: troca }, { provide: ComissaoService, useValue: { getByIdTabela: () => of({ Code: '1', U_desconto: 12 }) } }] })
+      .overrideComponent(ItensComponent, { set: { template: '' } });
+    const f = TestBed.createComponent(TrocaComponent); const c = f.componentInstance;
+    c.vendaFutura = Object.assign(new VendaFutura(), { DocEntry: 658, U_condicaoPagamento: 15, AR_CF_LINHACollection: [] }); f.detectChanges();
+    const lista: ItensComponent = f.debugElement.query(By.directive(ItensComponent)).componentInstance;
+    lista.addItem(Object.assign(new Item(), { ItemCode: 'B', ItemDescription: 'B', PriceList: '3', UnitPrice: 53 })); f.detectChanges();
+    expect(c.itensNovos.length).toBe(1); expect(lista.itens.length).toBe(1);
+    c.carregarPrevia().subscribe(); c.salvarPedido(); f.detectChanges();
+    expect(troca.trocar).toHaveBeenCalledTimes(1); expect(c.itensNovos).toEqual([]); expect(lista.itens).toEqual([]);
+  });
 
   it('the exchange request does not raise the global alert over the one of the screen', () => {
     const http = { post: jasmine.createSpy('post').and.returnValue(of([])) };

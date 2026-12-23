@@ -11,6 +11,8 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
+import { textoDoServidor } from '../mensagem-erro';
+import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 
 @Component({
@@ -54,8 +56,16 @@ export class RetiradaComponent implements OnInit {
     try { if (this.temRascunho) confirmado = (await this.alertService.confirm('Descartar os dados desta retirada?')).isConfirmed; }
     finally { this.descartando = false; }
     if (!confirmado || this.loadingSalvar) return;
-    this.itensRetirados = []; this.clearForm(); this.fecharSemSalvar.emit();
+    this.esquecerRetirada(); this.fecharSemSalvar.emit();
   }
+
+  /**
+   * Identifica o envio destes dados: repetir os mesmos reusa a chave, e o servidor devolve a cotacao ja criada em vez de
+   * criar outra. Mudou algo, a chave e nova.
+   */
+  private envio: { chave: string; assinatura: string } | null = null;
+  /** A ultima tentativa pode ter criado a cotacao. Os itens ficam, com a chave, ate criar ou descartar. */
+  resultadoIncerto = false;
 
   loadingSalvar = false
   confirmando = false
@@ -171,19 +181,64 @@ export class RetiradaComponent implements OnInit {
       this.alertService.info('Os dados mudaram durante a confirmação. Revise e confirme novamente.'); return;
     }
     this.loadingSalvar = true
-    let pedidoRetireada = this.vendaFutura.getPedidoRetirada(
-      this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName)
-    this.service.retirar(pedidoRetireada).subscribe({
-      next : documento => {
-        this.alertService.info("Retirada registrada com sucesso.").then(it => {
-          this.retirados.emit(this.itensRetirados)
-          this.eventoRetirou.emit()
-          this.clearForm()
-        })
+    const itens = this.itensRetirados
+    const pedidoRetirada = this.vendaFutura.getPedidoRetirada(itens, this.dtEntrega, this.enderecoEntrega?.AddressName)
+    if (this.envio?.assinatura !== assinatura) this.envio = { chave: DevolucaoEntregaComponent.novaChave(), assinatura };
+    pedidoRetirada.chave = this.envio.chave
+    this.service.retirar(pedidoRetirada).subscribe({
+      next : () => {
+        this.loadingSalvar = false
+        // ja aqui: a tela continua viva com o modal fechado, e o que ficasse seria reenviado ao reabrir
+        this.esquecerRetirada()
+        this.alertService.info("Retirada registrada com sucesso.").then(() => this.fecharERecarregar(itens))
       },
-      error : () => {this.loadingSalvar = false},
-      complete : () => {this.loadingSalvar = false}
+      error : e => {
+        this.loadingSalvar = false
+        this.tratarErro(e, itens)
+      },
     })
+  }
+
+  private tratarErro(e: any, itens: Array<ItemRetirada>): void {
+    if (RetiradaComponent.resultadoDesconhecido(e)) {
+      this.resultadoIncerto = true;
+      this.alertService.atencao('Resultado desconhecido: confira as cotações do contrato antes de repetir.', 'Resultado não confirmado')
+        .then(() => this.fecharERecarregar(itens));
+      return;
+    }
+    const texto = textoDoServidor(e);
+    if (e.status >= 500) {
+      this.alertService.error(texto, e.error?.traceId ? `Erro - ${e.error.traceId}` : undefined);
+      return;
+    }
+    this.alertService.atencao(texto ?? (e.status === 401 ? 'Sua sessão expirou. Entre de novo para criar a retirada.'
+      : e.status === 403 ? 'Você não tem permissão para criar retirada neste contrato.' : 'A retirada foi recusada.'),
+      // depois de um resultado incerto, a recusa desta tentativa nada diz sobre a anterior
+      this.resultadoIncerto ? undefined : 'Retirada não criada');
+  }
+
+  /**
+   * Sem resposta do servidor (queda, limite do proxy) a cotacao pode ter sido criada. Um 500 com texto e mostrado como erro:
+   * e assim que chega a recusa do proprio SAP.
+   */
+  static resultadoDesconhecido(e: any): boolean {
+    const codigo = e?.error?.codigo;
+    if (codigo === 'NADA_GRAVADO') return false;
+    const status = e?.status;
+    return codigo === 'RESULTADO_INCERTO' || codigo === 'RESULTADO_DESCONHECIDO' || !status || status === 502 || status === 504 ||
+      (status >= 500 && !e?.error?.mensagem);
+  }
+
+  private fecharERecarregar(itens: Array<ItemRetirada>): void {
+    this.retirados.emit(itens)
+    this.eventoRetirou.emit()
+  }
+
+  private esquecerRetirada(): void {
+    this.itensRetirados = [];
+    this.envio = null;
+    this.resultadoIncerto = false;
+    this.clearForm();
   }
 
   clearForm(){

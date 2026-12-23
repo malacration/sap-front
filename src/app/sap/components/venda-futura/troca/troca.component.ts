@@ -13,7 +13,7 @@ import { CondicaoPagamento, CondicaoPagamentoService } from '../../../service/co
 import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
-import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { mensagemErroVendaFutura, textoDoServidor } from '../mensagem-erro';
 import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
 
 export type ModoTroca = 'TROCA' | 'REMOCAO' | 'INCLUSAO'
@@ -450,9 +450,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
     this.trocaService.trocar(pedido).subscribe({
       next: () => {
         this.loadingSalvar = false
-        this.liberacoes.clear()
+        this.esquecerTroca()
         this.alertService.info(`${sucesso} Os adiantamentos foram ajustados conforme a prévia.`).then(() =>{
-          this.clearForm()
           this.closeModal.emit()
           this.eventoTrocou.emit()
         })
@@ -462,10 +461,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
         //sem resposta do back (queda, timeout do proxy): a troca pode ter sido gravada. Refazer a previa com os
         //mesmos itens deixaria confirmar a troca de novo sobre o contrato ja trocado; fecha e recarrega o contrato.
         if(TrocaComponent.resultadoDesconhecido(e)){
-          this.liberacoes.clear()
+          this.esquecerTroca()
           this.alertService.atencao('Não foi possível confirmar se a troca foi gravada. O contrato foi recarregado: ' +
             'confira os itens e os adiantamentos antes de fazer outra troca.', 'Resultado não confirmado').then(() => {
-            this.clearForm()
             this.closeModal.emit()
             this.eventoTrocou.emit()
           })
@@ -492,8 +490,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
   /** O texto do servidor inteiro, sem o filtro de texto tecnico: na recusa do SAP ele e o motivo que o vendedor precisa. */
   private motivoRecusa(e: any): string {
-    const texto = e?.error?.mensagem || e?.error?.message
-    if (typeof texto === 'string' && texto.trim()) return texto
+    const texto = textoDoServidor(e)
+    if (texto) return texto
     if (e?.status === 401) return 'Sua sessão expirou. Entre de novo para fazer a troca.'
     if (e?.status === 403) return 'Você não tem permissão para trocar produtos deste contrato.'
     return 'A troca foi recusada e nada foi gravado. Confira a nova prévia.'
@@ -523,7 +521,22 @@ export class TrocaComponent implements OnInit, OnDestroy {
     try { if (this.temRascunho) confirmado = (await this.alertService.confirm('Descartar os dados desta troca?')).isConfirmed; }
     finally { this.descartando = false; }
     if (!confirmado || this.loadingSalvar) return;
-    this.itensRetirados = []; this.itensNovos = []; this.clearForm(); this.closeModal.emit();
+    this.limparItens(); this.closeModal.emit();
+  }
+
+  /** A tela continua viva com o modal fechado: o que ficasse aqui reapareceria, pronto para reenviar, ao reabrir. */
+  private esquecerTroca(): void {
+    this.liberacoes.clear()
+    this.codigos = {}
+    this.freteManualAtivo = false
+    this.freteManualPorUnidade = null
+    this.limparItens()
+  }
+
+  private limparItens(): void {
+    this.itensRetirados = []
+    this.clearForm()
+    this.changeItensNovos([])
   }
 
   clearForm(){

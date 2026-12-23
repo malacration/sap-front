@@ -103,6 +103,7 @@
         [permiteLiberacao]="true"
         [geralLoading]="loadingSalvar"
         [title]="'Produtos a incluir (opcional)'"
+        [initialItems]="itensNovos"
         (changeItens)="changeItensNovos($event)"
         [branchId]="branchId">
       </card-itens>

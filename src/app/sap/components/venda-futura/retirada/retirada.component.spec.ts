@@ -1,7 +1,8 @@
 import { RetiradaComponent } from './retirada.component';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
+import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { AlertService } from '../../../../shared/service/alert.service';
@@ -17,7 +18,8 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     return v;
   }
   function criar() {
-    const alert = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy().and.resolveTo({}) };
+    const alert = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy().and.resolveTo({}),
+      atencao: jasmine.createSpy().and.resolveTo({}), error: jasmine.createSpy().and.resolveTo({}) };
     const service = { retirar: jasmine.createSpy().and.returnValue(of({})) };
     const c = new RetiradaComponent(alert as any, {} as any, service as any);
     c.vendaFutura = contrato([10], 3);
@@ -31,7 +33,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     c.quantity = 3; c.validateEhAdiciona(); expect(c.itensRetirados.length).toBe(1);
   });
   it('item em duas linhas: a segunda só aceita o que sobra do item, até o contratado nela', async () => {
-    const { c, alert } = criar(); c.vendaFutura = contrato([10, 4], 8);
+    const { c, alert, service } = criar(); c.vendaFutura = contrato([10, 4], 8);
     const [l1, l2] = c.vendaFutura.AR_CF_LINHACollection;
     expect([l1, l2].map(l => c.disponivel(l))).toEqual([8, 4]);
     c.selectedItem = l1; c.quantity = 6; c.validateEhAdiciona();
@@ -42,7 +44,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     const texto = alert.confirm.calls.mostRecent().args[0].replace(/\s/g, ' ');
     expect(texto.match(/saldo restante: 0/g).length).toBe(2);
     expect(texto).toContain('Produto (linha 1, R$ 65,00): 6'); expect(texto).toContain('Produto (linha 2, R$ 66,00): 2');
-    expect(c.itensRetirados.map(i => i.descricao)).toEqual(['Produto', 'Produto']);
+    expect(service.retirar.calls.mostRecent().args[0].itensRetirada.map((i: any) => i.descricao)).toEqual(['Produto', 'Produto']);
   });
   it('a recusa diz se quem limita é a linha ou o item', () => {
     const { c } = criar();
@@ -112,6 +114,49 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     await c.salvarPedido();
     expect(c.itensRetirados.length).toBe(1); expect(c.loadingSalvar).toBeFalse();
     expect(alert.info).not.toHaveBeenCalled(); expect(retirou).not.toHaveBeenCalled();
+    expect(alert.atencao).toHaveBeenCalledOnceWith('Disponível: 1', 'Retirada não criada'); expect(c.resultadoIncerto).toBeFalse();
+  });
+  const chaves = (service: any) => service.retirar.calls.allArgs().map(([p]: any) => p.chave);
+  it('depois de criada nada fica para reenviar, e a próxima retirada leva outra chave', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    const retirou = spyOn(c.eventoRetirou, 'emit'); let fechar: (v: any) => void;
+    alert.info.and.returnValue(new Promise(r => fechar = r));
+    await c.salvarPedido();
+    expect(c.temRascunho).toBeFalse(); expect(c.loadingSalvar).toBeFalse();
+    await c.salvarPedido(); expect(service.retirar).toHaveBeenCalledTimes(1);
+    fechar!({}); await Promise.resolve(); expect(retirou).toHaveBeenCalledTimes(1);
+    c.selectedItem = c.vendaFutura.AR_CF_LINHACollection[0]; c.quantity = 2; c.validateEhAdiciona(); await c.salvarPedido();
+    const [a, b] = chaves(service); expect(a).toBeTruthy(); expect(b).toBeTruthy(); expect(a).not.toBe(b);
+  });
+  for (const erro of [{ status: 504, error: null }, { status: 0, error: {} }, { status: 502, error: '<html>' }, { status: 500, error: { message: 'Internal Server Error' } }, { status: 409, error: { codigo: 'RESULTADO_INCERTO' } }]) {
+    it(`resultado desconhecido ${JSON.stringify(erro)}: avisa, recarrega e repete os mesmos dados com a mesma chave`, async () => {
+      const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+      service.retirar.and.returnValue(throwError(() => erro));
+      const [fechou, recarregou] = [spyOn(c.retirados, 'emit'), spyOn(c.eventoRetirou, 'emit')];
+      await c.salvarPedido(); await Promise.resolve();
+      expect(alert.atencao.calls.mostRecent().args[0]).toBe('Resultado desconhecido: confira as cotações do contrato antes de repetir.');
+      expect(alert.error).not.toHaveBeenCalled(); expect(fechou).toHaveBeenCalledTimes(1); expect(recarregou).toHaveBeenCalledTimes(1);
+      expect(c.resultadoIncerto).toBeTrue();
+      await c.salvarPedido(); c.itensRetirados[0].quantidade = 1; await c.salvarPedido();
+      const [a, b, outra] = chaves(service); expect(b).toBe(a); expect(outra).not.toBe(a);
+      await c.descartar(); expect(c.resultadoIncerto).toBeFalse(); expect(c.itensRetirados).toEqual([]);
+    });
+  }
+  it('500 com texto é a recusa do SAP: mostra o motivo e mantém os itens', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    service.retirar.and.returnValue(throwError(() => ({ status: 500, error: { mensagem: 'Período fechado', traceId: 'abc' } })));
+    await c.salvarPedido();
+    expect(alert.error).toHaveBeenCalledOnceWith('Período fechado', 'Erro - abc'); expect(c.resultadoIncerto).toBeFalse(); expect(c.itensRetirados.length).toBe(1);
+  });
+  it('não envia duas vezes enquanto a primeira não responde', async () => {
+    const { c, service } = criar(); c.quantity = 2; c.validateEhAdiciona(); service.retirar.and.returnValue(NEVER);
+    await c.salvarPedido(); await c.salvarPedido();
+    expect(service.retirar).toHaveBeenCalledTimes(1); expect(c.loadingSalvar).toBeTrue();
+  });
+  it('o envio não abre o alerta global por cima do da tela', () => {
+    const http = { post: jasmine.createSpy('post').and.returnValue(of({})) };
+    new VendaFuturaService({ getHost: () => '' } as any, http as any).retirar({} as any);
+    expect(http.post.calls.mostRecent().args[2].context.get(SILENT_ERRORS)).toBeTrue();
   });
   it('a confirmação também avisa quando as autorizações não foram lidas', async () => {
     for (const [aguardando, avisa] of [[null, true], [0, false]] as const) {

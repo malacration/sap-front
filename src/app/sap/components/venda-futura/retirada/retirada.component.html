@@ -78,6 +78,12 @@
     </div>
 
     <hr>
+      @if (resultadoIncerto) {
+        <div class="alert alert-warning resultado-incerto" role="status">
+          Não foi possível confirmar se esta retirada foi criada. Confira as cotações do contrato: se ela já estiver lá,
+          feche e descarte estes dados.
+        </div>
+      }
       @if (itensRetirados?.length > 0) {
         <div class="row">
           <div class="col">

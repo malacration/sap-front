@@ -164,7 +164,7 @@ export class VendaFuturaService{
     }
 
     retirar(body : PedidoRetirada) : Observable<any>{
-      return this.http.post<any>(this.url+"/pedido-retirada",body)
+      return this.http.post<any>(this.url+"/pedido-retirada",body, this.silencioso())
     }
 
     iniciarEmissao(docEntry: number, pedido: { chave: string; valorConferido: number }): Observable<OperacaoContrato | null> {

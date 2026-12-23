@@ -8,6 +8,8 @@ export class PedidoRetirada{
     //Endereco de entrega escolhido. O back recusa a retirada se ele cair em regiao de frete
     //diferente da do contrato - o valor foi negociado para aquele destino.
     shipToCode : string
+    //Chave do envio: repetida, o back devolve a cotacao ja criada em vez de criar outra.
+    chave : string
 
 
     constructor(
