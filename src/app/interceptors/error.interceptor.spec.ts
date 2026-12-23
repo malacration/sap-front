@@ -20,6 +20,7 @@ describe('ErrorInterceptor.getMsgError', () => {
   it('erro JSON vindo como blob mostra so a mensagem', async () => {
     const msg = await interceptor.getMsgError(erroBlob('{"mensagem":"O lote aceita no maximo 200 notas"}'));
     expect(msg).toBe('O lote aceita no maximo 200 notas');
+    expect(await interceptor.getMsgError(erroBlob('{"message":"Contrato ocupado"}'))).toBe('Contrato ocupado');
   });
 
   it('blob que nao e JSON mostra o texto como veio', async () => {

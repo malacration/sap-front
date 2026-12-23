@@ -463,14 +463,15 @@ export class TrocaComponent implements OnInit, OnDestroy {
         //mesmos itens deixaria confirmar a troca de novo sobre o contrato ja trocado; fecha e recarrega o contrato.
         if(TrocaComponent.resultadoDesconhecido(e)){
           this.liberacoes.clear()
-          this.alertService.error('Não foi possível confirmar se a troca foi gravada. O contrato foi recarregado: ' +
-            'confira os itens e os adiantamentos antes de fazer outra troca.').then(() => {
+          this.alertService.atencao('Não foi possível confirmar se a troca foi gravada. O contrato foi recarregado: ' +
+            'confira os itens e os adiantamentos antes de fazer outra troca.', 'Resultado não confirmado').then(() => {
             this.clearForm()
             this.closeModal.emit()
             this.eventoTrocou.emit()
           })
           return
         }
+        this.alertService.atencao(this.motivoRecusa(e), 'Troca não gravada')
         //valores mudaram entre a previa e a gravacao: o back devolve a previa recalculada dentro da trava,
         //que vira a previa da tela; o vendedor confere e confirma de novo (o botao volta com ela)
         const nova = e?.error?.codigo == 'PREVIA_DIVERGENTE' ? e.error.previa as PreviaTroca | undefined : undefined
@@ -489,6 +490,15 @@ export class TrocaComponent implements OnInit, OnDestroy {
     })
   }
 
+  /** O texto do servidor inteiro, sem o filtro de texto tecnico: na recusa do SAP ele e o motivo que o vendedor precisa. */
+  private motivoRecusa(e: any): string {
+    const texto = e?.error?.mensagem || e?.error?.message
+    if (typeof texto === 'string' && texto.trim()) return texto
+    if (e?.status === 401) return 'Sua sessão expirou. Entre de novo para fazer a troca.'
+    if (e?.status === 403) return 'Você não tem permissão para trocar produtos deste contrato.'
+    return 'A troca foi recusada e nada foi gravado. Confira a nova prévia.'
+  }
+
   /**
    * Treat server errors as uncertain unless the code, or a 503 with a message, reports that nothing was written.
    * Only `mensagem` counts here: `message` is also in the framework's default error body, which proves nothing.
@@ -497,7 +507,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
     const status = e?.status
     const codigo = e?.error?.codigo
     if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return false
-    return codigo === 'RESULTADO_INCERTO' || !status || status === 500 || status === 502 || status === 504 ||
+    return codigo === 'RESULTADO_INCERTO' || codigo === 'RESULTADO_DESCONHECIDO' || !status || status === 500 || status === 502 || status === 504 ||
       (status === 503 && !(typeof e?.error?.mensagem === 'string' && e.error.mensagem.trim()))
   }
 

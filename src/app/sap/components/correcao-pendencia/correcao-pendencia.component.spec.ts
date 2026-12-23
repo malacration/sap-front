@@ -128,6 +128,24 @@ describe('CorrecaoPendenciaComponent', () => {
     expect(component.resultados['A'].mensagem).toContain('pode ter sido gravada'); expect(component.resultados['A'].incerto).toBeTrue();
   });
 
+  it('só o 4xx do envio é recusa; 5xx com mensagem ou erro ao acompanhar é incerto', async () => {
+    await component.verificar();
+    const aplicar = async () => { await component.aplicar(component.previa.itens[0]); return component.resultados['A']; };
+    for (const error of [{ mensagem: 'Contrato ocupado' }, { message: 'Contrato ocupado' }]) {
+      service.aplicar.and.returnValue(throwError(() => ({ status: 409, error })));
+      expect(await aplicar()).toEqual(jasmine.objectContaining({ incerto: false, mensagem: 'Contrato ocupado' }));
+    }
+    for (const status of [500, 502, 503]) {
+      service.aplicar.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Falhou (java.net.X)' } })));
+      const r = await aplicar();
+      expect(r.incerto).toBeTrue(); expect(r.mensagem).toContain('pode ter sido gravada');
+    }
+    service.aplicar.and.returnValue(of(operacao('EXECUTANDO')));
+    service.aguardar.and.returnValue(throwError(() => ({ status: 404, error: { mensagem: 'Operação não encontrada' } })));
+    const r = await aplicar();
+    expect(r.incerto).toBeTrue(); expect(r.mensagem).toContain('pode ter sido gravada');
+  });
+
   it('linha que depende de outra mostra o que aplicar antes e não tem botão', async () => {
     service.previa.and.returnValue(previa([item('A'), { ...item('B', 'AGUARDANDO'), aguarda: ['C3-61846', 'C2-65175'] }]));
     await TestBed.configureTestingModule({

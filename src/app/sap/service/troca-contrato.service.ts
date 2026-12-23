@@ -25,8 +25,10 @@ export class TrocaContratoService {
       { context: new HttpContext().set(SILENT_ERRORS, true) })
   }
 
+  /** Silenciosa: o alerta global abriria por cima do da tela, em vermelho mesmo quando o resultado e incerto. */
   trocar(pedido: PedidoTroca): Observable<any> {
-    return this.http.post<any>(this.url + '/troca', pedido)
+    return this.http.post<any>(this.url + '/troca', pedido,
+      { context: new HttpContext().set(SILENT_ERRORS, true) })
   }
 
   solicitarLiberacao(docEntry: number, regra: RegraLiberacao, detalhe: string | null): Observable<void> {

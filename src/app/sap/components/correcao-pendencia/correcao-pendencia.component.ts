@@ -123,13 +123,17 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   }
 
   private async executar(id: string): Promise<ResultadoCorrecao> {
+    let enviada = false;
     try {
       let operacao = await firstValueFrom(this.service.aplicar(id).pipe(takeUntil(this.destruido)));
+      enviada = true;
       if (operacao.situacao !== 'CONCLUIDO' && operacao.situacao !== 'ERRO')
         operacao = await firstValueFrom(this.service.aguardar(id).pipe(takeUntil(this.destruido)));
       return this.resultado(operacao);
     } catch (e) {
-      const recusa = this.mensagemErro(e, '');
+      // só um 4xx no envio é recusa: 5xx também traz `mensagem`, e depois do envio nenhum erro diz o que foi gravado
+      const status = (e as any)?.status;
+      const recusa = !enviada && status >= 400 && status < 500 ? this.mensagemErro(e, 'A correção não foi aplicada.') : '';
       return { ok: false, incerto: !recusa, documentos: [], avisos: [], mensagem: recusa ||
         'A resposta não chegou, mas a correção pode ter sido gravada. Confira a situação na lista antes de aplicar de novo.' };
     }

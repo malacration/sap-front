@@ -6,6 +6,7 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
+import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
@@ -141,6 +142,7 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
   let component: TrocaComponent;
   let troca: any;
   let alertas: string[];
+  let avisos: jasmine.Spy;
 
   function retirar(qtd = 1) {
     component.itensRetirados = [{ itemCode: 'A', quantidade: qtd, descricao: 'A', lineId: 0, precoNegociado: 53 } as any];
@@ -156,7 +158,8 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
         of({ nonce: 'n-' + regra, regra, contrato: 658, expiraEm: '' })),
       cancelarLiberacao: jasmine.createSpy('cancelar').and.returnValue(of(undefined)),
     };
-    component = new TrocaComponent({ info: (m: string) => { alertas.push(m); return Promise.resolve(); } } as any,
+    avisos = jasmine.createSpy('atencao').and.resolveTo({});
+    component = new TrocaComponent({ info: (m: string) => { alertas.push(m); return Promise.resolve(); }, atencao: avisos } as any,
       {} as any, {} as any, troca);
     component.vendaFutura = Object.assign(new VendaFutura(), { DocEntry: 658, U_condicaoPagamento: 15 });
   });
@@ -625,6 +628,38 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.previaDesatualizada).toBeTrue();
     expect(component.previaMudouNaConfirmacao).toBeFalse();
     expect(component.loadingSalvar).toBeFalse();
+    expect(avisos).toHaveBeenCalledOnceWith('O SAP recusou: período fechado.', 'Troca não gravada');
+  });
+
+  it('shows the refusal whichever key it comes in, or a text of its own', () => {
+    retirar();
+    for (const [erro, texto] of [[{ status: 400, error: { message: 'Item inválido.' } }, 'Item inválido.'],
+      [{ status: 503, error: { mensagem: 'Liberação indisponível.' } }, 'Liberação indisponível.'],
+      [{ status: 403, error: {} }, 'Você não tem permissão'], [{ status: 401, error: null }, 'Sua sessão expirou'],
+      [{ status: 409, error: null }, 'nada foi gravado']] as [any, string][]) {
+      component.carregarPrevia().subscribe();
+      troca.trocar.and.returnValue(throwError(() => erro));
+      component.salvarPedido();
+      expect(avisos.calls.mostRecent().args[0]).toContain(texto);
+    }
+  });
+
+  for (const erro of [{ status: 504, error: { codigo: 'RESULTADO_INCERTO', mensagem: 'x' } }, { status: 409, error: { codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'java.net.X' } },
+    { status: 500, error: { mensagem: 'java.net.X' } }, { status: 0 }]) {
+    it(`unknown result ${JSON.stringify(erro)}: one warning to check, then closes and reloads the contract`, async () => {
+      retirar(); component.carregarPrevia().subscribe();
+      const recarregou = spyOn(component.eventoTrocou, 'emit');
+      troca.trocar.and.returnValue(throwError(() => erro));
+      component.salvarPedido(); await Promise.resolve(); await Promise.resolve();
+      expect(avisos).toHaveBeenCalledTimes(1); expect(avisos.calls.mostRecent().args[0]).toContain('confira os itens');
+      expect(avisos.calls.mostRecent().args[0]).not.toContain('java'); expect(recarregou).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('the exchange request does not raise the global alert over the one of the screen', () => {
+    const http = { post: jasmine.createSpy('post').and.returnValue(of([])) };
+    new TrocaContratoService({ getHost: () => '' } as any, http as any).trocar({} as any);
+    expect(http.post.calls.mostRecent().args[2].context.get(SILENT_ERRORS)).toBeTrue();
   });
 });
 

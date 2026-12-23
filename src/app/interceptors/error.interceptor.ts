@@ -70,8 +70,9 @@ export class ErrorInterceptor implements HttpInterceptor {
       return error.error.text().then(texto => {
         try {
           const corpo = JSON.parse(texto)
-          if (corpo && typeof corpo.mensagem === 'string')
-            return corpo.mensagem
+          const mensagem = corpo?.mensagem ?? corpo?.message
+          if (typeof mensagem === 'string')
+            return mensagem
         } catch {
           // nao era JSON: mostra o texto como veio
         }
