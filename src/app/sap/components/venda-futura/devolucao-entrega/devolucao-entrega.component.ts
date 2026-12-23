@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { EMPTY, Observable, Subscription } from 'rxjs';
+import { switchMap, tap } from 'rxjs/operators';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
-import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
-import { chaveGuardada, entradaVenceu, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
+import { BloqueioDevolucao, DevolucaoAConcluir, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
+import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
@@ -32,9 +33,12 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   pendente: PedidoDevolucaoV2 | null = null;
   /** A última tentativa da operação pendente terminou em erro: oferece descartar. */
   erroPendente = false;
-  /** Quando foi enviada a confirmacao que venceu sem resultado: o servidor esqueceu a chave, e repetir emitiria outra. */
-  vencida: number | null = null;
-  private pendenteEm: number | undefined;
+  /** Quando a confirmação pendente foi enviada. */
+  pendenteEm: number | undefined;
+  /** Devolução desta nota gravada no SAP e não terminada: concluir toma o lugar do formulário. */
+  aConcluir: DevolucaoAConcluir | null = null;
+  /** Ao abrir, o SAP não tinha devolução por concluir: a confirmação guardada pode ser descartada. */
+  nadaNoSap = false;
   private chave = '';
   private revisao = 0;
 
@@ -83,29 +87,26 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     this.cancelarLeituras();
     this.contrato = contrato; this.nota = nota; this.notaFiscal = notaFiscal; this.itens = null; this.previa = null;
     this.quantidades = {}; this.lotesSelecionados = {}; this.lotesDisponiveis = {};
-    this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.vencida = null; this.revisao++;
+    this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.aConcluir = null; this.revisao++;
     try {
       const gravado = localStorage.getItem(this.chaveArmazenamento());
       const salva: (PedidoDevolucaoV2 & { em?: number; incerto?: true }) | null = gravado ? JSON.parse(gravado) : null;
       this.pendenteEm = salva?.em;
       if (salva) { delete salva.em; delete salva.incerto; } // sao so do navegador, nao vao no pedido
-      if (venceu(this.pendenteEm)) this.vencida = this.pendenteEm;
-      this.pendente = this.vencida ? null : salva;
+      // sem a chave (a limpeza antiga deixava so a data) nao ha o que retomar; quem diz se algo parou e o SAP
+      this.pendente = salva?.chave ? salva : null;
     } catch {
       this.pendente = null;
       this.erroPrevia = 'Não foi possível consultar a confirmação salva neste navegador.';
     }
     this.chave = this.pendente?.chave ?? DevolucaoEntregaComponent.novaChave();
     this.modal.openModal();
-    if (!this.erroPrevia) this.carregar();
+    if (!this.erroPrevia) this.conferir();
   }
 
   /** Ha confirmacao guardada neste navegador para a nota: a operacao ainda precisa ser retomada. */
   temPendente(contrato: number, nota: number): boolean {
-    try {
-      const entrada = this.chaveArmazenamento(contrato, nota);
-      return !!localStorage.getItem(entrada) && !entradaVenceu(entrada);
-    } catch { return false; }
+    try { return !!localStorage.getItem(this.chaveArmazenamento(contrato, nota)); } catch { return false; }
   }
 
   /** O servidor nao conseguiu ler o que ja voltou: bloqueia, mas consultar de novo pode resolver. */
@@ -115,10 +116,36 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     return !!this.itens && !this.itens.bloqueios.length && !this.itens.linhas.some(l => l.disponivel > 0);
   }
 
-  carregar(): void {
+  /** Antes dos itens: uma devolução parada no meio, de qualquer usuário, tem de terminar primeiro. */
+  conferir(): void {
+    this.aConcluir = null; this.nadaNoSap = false; this.itens = null; this.previa = null;
+    this.ler(this.service.pendente(this.contrato, this.nota).pipe(
+      tap(devolucao => {
+        this.aConcluir = devolucao; this.nadaNoSap = !devolucao;
+        if (!devolucao && !this.pendente) this.esquecerChave();
+      }),
+      switchMap(devolucao => devolucao ? EMPTY : this.service.itens(this.contrato, this.nota)),
+    ));
+  }
+
+  /** Uma falha pode ter vindo depois de gravar, e a prévia pode acusar a devolução de outra pessoa: se o SAP a tem, a tela passa a concluí-la. */
+  private procurarPendente(): void {
+    this.leituraItens?.unsubscribe();
+    this.leituraItens = this.service.pendente(this.contrato, this.nota).subscribe({
+      next: devolucao => {
+        if (!devolucao) return;
+        this.aConcluir = devolucao; this.itens = null; this.previa = null; this.ref.markForCheck();
+      },
+      error: () => { /* a tela já mostra o motivo, e abrir de novo confere outra vez */ },
+    });
+  }
+
+  carregar(): void { this.ler(this.service.itens(this.contrato, this.nota)); }
+
+  private ler(leitura: Observable<ItensDevolucao>): void {
     this.cancelarLeituras();
     this.carregando = true; this.erroPrevia = null; this.erroItens = false;
-    this.leituraItens = this.service.itens(this.contrato, this.nota).subscribe({
+    this.leituraItens = leitura.subscribe({
       next: itens => {
         this.itens = itens;
         this.lotesDisponiveis = Object.fromEntries(itens.linhas.map(l => [l.linha, l.lotes.map(b => Object.assign(new BatchStock(), {
@@ -126,6 +153,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         }))]));
         this.carregando = false; this.ref.markForCheck();
       },
+      complete: () => { this.carregando = false; this.ref.markForCheck(); },
       error: err => { this.erroPrevia = DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível carregar os itens da nota.'); this.erroItens = true; this.carregando = false; this.ref.markForCheck(); },
     });
   }
@@ -165,7 +193,10 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     this.cancelarPrevia();
     this.calculando = true;
     this.leituraPrevia = this.service.previaSelecao(this.contrato, this.nota, pedido).subscribe({
-      next: previa => { this.previa = previa; this.calculando = false; this.ref.markForCheck(); },
+      next: previa => {
+        this.previa = previa; this.calculando = false; this.ref.markForCheck();
+        if (previa.bloqueios.some(b => b.codigo === 'DEVOLUCAO_PENDENTE' || b.codigo === 'RECUPERACAO_PENDENTE')) this.procurarPendente();
+      },
       error: err => { this.calculando = false; this.previaDemorou = emAndamento(err); if (!this.previaDemorou && !semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
     });
   }
@@ -184,15 +215,16 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
       .then(res => {
         if (!this.confirmou(res) || revisao !== this.revisao || !this.podeConfirmar) return;
         this.pendenteEm = Date.now();
-        try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify({ ...pedido, em: this.pendenteEm, incerto: true })); }
+        try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify({ ...pedido, em: this.pendenteEm })); }
         catch { this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.'); return; }
-        this.pendente = pedido; this.vencida = null;
+        this.pendente = pedido;
         this.enviarPendente();
       });
   }
-  /** Only a server-confirmed pre-write refusal allows discarding the retry key. */
+  /** Only a server-confirmed pre-write refusal, or SAP having nothing to finish when the screen opened, allows discarding the retry key. */
+  get podeDescartar(): boolean { return !!this.pendente && !this.executando && (this.erroPendente || this.nadaNoSap); }
   descartarConfirmacao(): void {
-    if (!this.pendente || this.executando || !this.erroPendente) return;
+    if (!this.podeDescartar) return;
     this.perguntar('Descartar a confirmação pendente e começar de novo? Se a devolução tiver sido gravada, ' +
       'ela aparece nas devoluções desta nota.').then(res => {
         if (!this.confirmou(res) || this.executando) return;
@@ -202,12 +234,8 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
   enviarPendente(): void {
     if (!this.pendente || this.executando) return;
-    if (venceu(this.pendenteEm)) {
-      // aba aberta alem do prazo: a entrada fica, para o aviso do contrato
-      this.vencida = this.pendenteEm; this.recomecar();
-      return;
-    }
-    this.erroPendente = false;
+    this.leituraItens?.unsubscribe();
+    this.erroPendente = false; this.nadaNoSap = false;
     this.executando = true;
     this.service.devolverV2(this.contrato, this.nota, this.pendente).subscribe({
       next: op => this.acompanhar(op),
@@ -216,6 +244,22 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
         else this.erroPendente = err?.error?.codigo === 'NADA_GRAVADO';
         if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
+        if (this.pendente && !this.erroPendente && !semSessao(err)) this.procurarPendente();
+        this.ref.markForCheck();
+      },
+    });
+  }
+  /** Termina no SAP a devolução já gravada, sem emitir outra. */
+  concluir(): void {
+    if (!this.aConcluir || this.executando) return;
+    this.executando = true;
+    this.service.concluir(this.contrato, this.nota).subscribe({
+      next: op => this.acompanhar(op),
+      error: err => {
+        this.executando = false;
+        if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível concluir a devolução. Tente novamente.'));
+        // ja nao ha o que concluir, ou o contrato esta ocupado: o SAP diz qual
+        if (err?.status === 409) this.conferir();
         this.ref.markForCheck();
       },
     });
@@ -224,7 +268,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     const terminar = (final: OperacaoContrato) => {
       this.executando = false;
       if (final.situacao === 'CONCLUIDO') {
-        localStorage.removeItem(this.chaveArmazenamento()); this.pendente = null;
+        this.esquecerChave(); this.pendente = null;
         this.resultado = final; this.concluida.emit(final);
       } else if (final.codigo === 'PREVIA_DIVERGENTE') {
         // a operação conferiu a prévia dentro da trava e não gravou nada: recomeça com nova confirmação
@@ -233,20 +277,30 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
       } else {
         this.erroPendente = final.codigo === 'NADA_GRAVADO';
         if (resultadoDesconhecido(final))
-          this.alertService.atencao('Não foi possível confirmar se a devolução foi gravada. Use “Retomar confirmação”: ela confere no SAP o que já foi feito antes de continuar.',
+          this.alertService.atencao('Não foi possível confirmar se a devolução foi gravada. Use “Concluir devolução” ou “Retomar confirmação”, a que aparecer na tela: as duas conferem no SAP o que já foi feito antes de continuar.',
             'Resultado não confirmado');
         else if (final.codigo === 'RESULTADO_INCERTO' && final.mensagem) this.alertService.atencao(final.mensagem);
         else this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
+        if (this.aConcluir && this.erroPendente) this.conferir();
+        else if (!this.aConcluir && !this.erroPendente) this.procurarPendente();
       }
       this.ref.markForCheck();
     };
     if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return terminar(op);
     this.service.aguardar(this.contrato, op).subscribe({ next: terminar, error: err => {
-      this.executando = false; if (!semSessao(err)) this.alertService.error('A operação ainda não foi confirmada. Repita com a mesma confirmação.'); this.ref.markForCheck();
+      this.executando = false;
+      if (!semSessao(err)) {
+        this.alertService.error('A operação ainda não foi confirmada. Use “Concluir devolução” ou “Retomar confirmação”, a que aparecer na tela.');
+        if (!this.aConcluir) this.procurarPendente();
+      }
+      this.ref.markForCheck();
     } });
   }
-  private descartarPendente(): void {
+  private esquecerChave(): void {
     try { localStorage.removeItem(this.chaveArmazenamento()); } catch { /* sem armazenamento: nada a limpar */ }
+  }
+  private descartarPendente(): void {
+    this.esquecerChave();
     this.recomecar();
   }
   private recomecar(): void {

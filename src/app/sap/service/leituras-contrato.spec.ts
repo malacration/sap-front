@@ -33,6 +33,7 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
     ['candidatos ao vínculo', () => TestBed.inject(AdiantamentoContratoService).previaVinculo(7, [1, 2]), `${VF}/7/adiantamentos/candidatos?substituir=1,2`, {}],
     ['prévia da equalização', () => TestBed.inject(AdiantamentoContratoService).previaEqualizacao(7), `${VF}/7/adiantamentos/equalizacao/previa`, {}],
     ['itens da devolução', () => TestBed.inject(DevolucaoEntregaService).itens(7, 9), `${VF}/7/entregas/9/devolucao/itens`, {}],
+    ['devolução por concluir', () => TestBed.inject(DevolucaoEntregaService).pendente(7, 9), `${VF}/7/entregas/9/devolucao/pendente`, { docEntry: 5, docNum: '6' }],
     ['prévia da devolução', () => TestBed.inject(DevolucaoEntregaService).previaSelecao(7, 9, { chave: 'k', linhas: [] }), `${VF}/7/entregas/9/devolucao/previa`, {}],
     ['prévia da troca', () => TestBed.inject(TrocaContratoService).previa({ docEntry: 7 } as any), `${VF}/troca/previa`, {}],
     ['histórico', () => TestBed.inject(HistoricoContratoService).listar(7), `${VF}/7/historico`, []],
@@ -68,9 +69,10 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
   it('gravar nunca é repetido, nem com EM_ANDAMENTO', fakeAsync(() => {
     const ad = TestBed.inject(AdiantamentoContratoService); const pedido: any = {}; const erro = jasmine.createSpy('erro');
     const gravacoes: [Observable<any>, string][] = [[TestBed.inject(TrocaContratoService).trocar(pedido), `${VF}/troca`], [TestBed.inject(DevolucaoEntregaService).devolverV2(7, 9, pedido), `${VF}/7/entregas/9/devolucoes`],
+      [TestBed.inject(DevolucaoEntregaService).concluir(7, 9), `${VF}/7/entregas/9/devolucao/concluir`],
       [ad.vincular(7, pedido), `${VF}/7/adiantamentos/vincular`], [ad.equalizar(7), `${VF}/7/adiantamentos/equalizar`], [ad.devolver(7, 3), `${VF}/7/adiantamento/3/devolver`]];
     gravacoes.forEach(([envio, url]) => { envio.subscribe({ error: erro }); http.expectOne(url).flush(LENTO, { status: 409, statusText: 'Conflict' }); });
-    tick(20000); expect(erro).toHaveBeenCalledTimes(5);
+    tick(20000); expect(erro).toHaveBeenCalledTimes(gravacoes.length);
   }));
 
   leituras.forEach(([nome, ler, url, resposta]) => {

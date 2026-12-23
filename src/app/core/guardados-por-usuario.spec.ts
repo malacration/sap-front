@@ -21,8 +21,10 @@ describe('guardados por usuario', () => {
   it('ao abrir saem as vencidas de qualquer usuario e as sem dono; o resto fica, com ou sem sessao', () => {
     const agora = Date.now(); spyOn(Date, 'now').and.returnValue(agora); const dia = 24 * 3600 * 1000;
     const com = (usuario: string, nome: string, em: number) => { const k = chaveGuardada(usuario, nome); localStorage.setItem(k, JSON.stringify({ chave: 'k', em })); return k; };
-    const ficam = [com('1', 'retirada:5', agora), com('2', 'devolucao-entrega:1:2', agora - dia + 1)];
-    for (const nome of ['retirada:6', 'devolucao-entrega:1:3', 'emissao-adiantamentos:6']) { com('1', nome, agora - dia); com('2', nome, agora - 2 * dia); }
+    const ficam = [com('1', 'retirada:5', agora), com('2', 'emissao-adiantamentos:2', agora - dia + 1),
+      // gravada, a devolucao fica marcada no SAP: a chave nao vence
+      com('1', 'devolucao-entrega:1:3', agora - 40 * dia)];
+    for (const nome of ['retirada:6', 'emissao-adiantamentos:6']) { com('1', nome, agora - dia); com('2', nome, agora - 2 * dia); }
     for (const k of ['retirada:5', 'devolucao-entrega:1:2', 'emissao-adiantamentos:5']) localStorage.setItem(k, JSON.stringify({ em: agora }));
     const ilegivel = chaveGuardada('1', 'emissao-adiantamentos:7'); localStorage.setItem(ilegivel, ''); localStorage.setItem('auth_config_cache', '{"em":1}');
     apagarGuardadosVencidos();

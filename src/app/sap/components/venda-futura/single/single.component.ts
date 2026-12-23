@@ -252,7 +252,6 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     const id = this.selected.DocEntry;
     this.vencidos = [
       { nome: `retirada:${id}:`, envio: 'A retirada enviada', fazer: 'Verifique as cotações deste contrato antes de criar de novo.' },
-      { nome: `devolucao-entrega:${id}:`, envio: 'A devolução de entrega enviada', fazer: 'Verifique as devoluções deste contrato antes de emitir de novo.' },
       { nome: this.nomeEmissao(id), envio: 'A geração de adiantamentos enviada', fazer: 'Verifique os adiantamentos deste contrato antes de gerar de novo.' },
     ].flatMap(({ nome, envio, fazer }) => this.entradasVencidas(nome).slice(0, 1).map(it => {
       const quando = new Date(it.valor.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -952,7 +951,6 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   action(event: ActionReturn): void {
     if (this.contratoEncerrado) return;
     if (event.type === 'emitirDevolucao') {
-      this.lerVencidos();
       this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry, event.data.SequenceSerial ?? event.data.DocNum);
     }
     if (event.type === 'baixarSpread') {

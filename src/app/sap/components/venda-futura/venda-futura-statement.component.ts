@@ -67,7 +67,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     new Column('Valor do contrato', 'U_valorProdutosCurrency').withNoWrap(),
     // new Column('Frete', 'frete'),
     // new Column('Valor Total', 'totalCurrency'),
-    new Column('Valor Entregue', 'valorEntregue'),
+    new Column('Valor Entregue', 'valorEntregue').withNoWrap(),
     new Column('Criado em', 'dataCriacao'),
     new Column('Status', 'statusLabel'),
   ];

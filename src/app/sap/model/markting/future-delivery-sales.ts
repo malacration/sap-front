@@ -207,9 +207,9 @@ export class DocumentLines {
     const acoes: Action[] = []
     if (this.acoesBloqueadas) return acoes;
     // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
-    // nota toda devolvida so abre de novo para terminar uma devolucao gravada pela metade
-    if(this.isVenda() && DocumentLines.podeEmitirDevolucao && (!this.notaDevolvida || this.devolucaoPendente))
-      acoes.push(new Action(this.notaDevolvida ? "Retomar devolução" : "Emitir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
+    // nota toda devolvida so abre para terminar uma devolucao gravada pela metade; se ha uma, so a tela dela pergunta ao SAP
+    if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
+      acoes.push(new Action(!this.notaDevolvida ? "Emitir devolução" : this.devolucaoPendente ? "Retomar devolução" : "Conferir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
     return acoes
   }
 }

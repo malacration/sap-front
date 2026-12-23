@@ -5,20 +5,31 @@
       <div class="alert alert-danger d-flex align-items-center justify-content-between erro-itens">
         <span>{{ erroPrevia }}</span>
         @if (erroItens) {
-          <button type="button" class="btn btn-sm btn-light ml-2 tentar-novamente" [disabled]="carregando" (click)="carregar()">Tentar novamente</button>
+          <button type="button" class="btn btn-sm btn-light ml-2 tentar-novamente" [disabled]="carregando" (click)="conferir()">Tentar novamente</button>
         }
       </div>
     }
-    @if (vencida) {
-      <div class="alert alert-warning devolucao-vencida" role="alert">
-        A devolução enviada em {{ vencida | date:'dd/MM/yyyy HH:mm' }} ficou sem confirmação e já não pode ser retomada.
-        Verifique as devoluções desta nota antes de emitir de novo.
+    @if (aConcluir && !resultado) {
+      <p>Nota fiscal: <b>{{ notaFiscal ?? nota }}</b></p>
+      <div class="alert alert-warning devolucao-a-concluir" role="alert">
+        A devolução nº <b>{{ aConcluir.docNum ?? aConcluir.docEntry }}</b> desta nota já está gravada no SAP, mas ainda não terminou.
+        Conclua essa devolução; outra não será emitida.
       </div>
+      <button class="btn btn-warning mr-2 concluir-devolucao" [disabled]="executando" (click)="concluir()">
+        @if (executando) { <i class="fas fa-sync-alt fa-spin"></i> Concluindo... } @else { Concluir devolução }
+      </button>
     }
-    @if (pendente) {
-      <div class="alert alert-warning">Há uma confirmação pendente para esta nota. Retome a mesma operação para verificar o resultado.</div>
+    @if (pendente && !aConcluir && !carregando) {
+      <div class="alert alert-warning">
+        Há uma confirmação pendente para esta nota{{ pendenteEm ? ', enviada em ' + (pendenteEm | date:'dd/MM/yyyy HH:mm') : '' }}.
+        @if (nadaNoSap) {
+          O SAP não tem devolução desta nota por concluir: ou ela já terminou, ou não foi gravada. Retome para conferir ou descarte para começar de novo.
+        } @else {
+          Retome a mesma operação para verificar o resultado.
+        }
+      </div>
       <button class="btn btn-warning" [disabled]="executando" (click)="enviarPendente()">Retomar confirmação</button>
-      @if (erroPendente && !executando) {
+      @if (podeDescartar) {
         <button class="btn btn-outline-secondary ml-2 descartar-pendente" (click)="descartarConfirmacao()">Descartar e recomeçar</button>
       }
     }
@@ -122,18 +133,18 @@
         }
       }
       <button class="btn btn-danger mr-2" [disabled]="!podeConfirmar" (click)="confirmar()">Emitir devolução</button>
-      @if (resultado) {
-        <div class="alert alert-success mt-3 mb-1">Devolução emitida.
-          @if (resultado.documentos.length) {
-            <ul class="mb-0">
-              @for (doc of resultado.documentos; track doc.tipo + doc.docEntry) {
-                <li>{{ rotuloDocumento(doc.tipo) }} nº {{ doc.docNum ?? doc.docEntry }}</li>
-              }
-            </ul>
-          }
-        </div>
-        @for (aviso of resultado.avisos ?? []; track $index) { <div class="alert alert-warning py-1">{{ aviso }}</div> }
-      }
+    }
+    @if (resultado) {
+      <div class="alert alert-success mt-3 mb-1">Devolução {{ aConcluir ? 'concluída' : 'emitida' }}.
+        @if (resultado.documentos.length) {
+          <ul class="mb-0">
+            @for (doc of resultado.documentos; track doc.tipo + doc.docEntry) {
+              <li>{{ rotuloDocumento(doc.tipo) }} nº {{ doc.docNum ?? doc.docEntry }}</li>
+            }
+          </ul>
+        }
+      </div>
+      @for (aviso of resultado.avisos ?? []; track $index) { <div class="alert alert-warning py-1">{{ aviso }}</div> }
     }
     <button class="btn btn-secondary" [disabled]="executando" (click)="fechar()">Fechar</button>
   </div>

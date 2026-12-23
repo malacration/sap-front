@@ -77,11 +77,12 @@ describe('DocumentLines - devolvido por nota, do servidor', () => {
   beforeEach(() => DocumentLines.podeEmitirDevolucao = true);
   afterEach(() => DocumentLines.podeEmitirDevolucao = false);
 
-  it('nota toda devolvida sem documento base: diz isso, mostra o devolvido e não oferece a devolução', () => {
+  it('nota toda devolvida sem documento base: diz isso, mostra o devolvido e só oferece conferir se a devolução terminou', () => {
     const l = nota('PAC1', '200.0', { itens: [item('PAC1', 200, 200)], completo: true });
     DocumentLines.anotarDevolucoes([l]);
     expect(l.tipoDocumentoHtml).toContain('Nota já devolvida'); expect(l.quantidadeHtml).toContain('Devolvido: 200 / Saldo: 0');
-    expect(acoes(l)).toEqual([]);
+    expect(acoes(l)).toEqual(['Conferir devolução']);
+    DocumentLines.podeEmitirDevolucao = false; expect(acoes(l)).toEqual([]); DocumentLines.podeEmitirDevolucao = true;
     l.devolucaoPendente = true; expect(acoes(l)).toEqual(['Retomar devolução']);
   });
   it('parte devolvida ou leitura sem resposta mantém a ação', () => {

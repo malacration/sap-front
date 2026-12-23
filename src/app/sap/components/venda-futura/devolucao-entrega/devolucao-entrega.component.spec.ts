@@ -27,7 +27,7 @@ describe('DevolucaoEntregaComponent', () => {
   let enviado: any;
   function criar(overrides: any = {}) {
     const service = {
-      itens: () => of(itens), previaSelecao: () => of(previa),
+      pendente: () => of(null), itens: () => of(itens), previaSelecao: () => of(previa),
       devolverV2: (_c: number, _n: number, p: any) => { enviado = p; return of({ id: 'op', situacao: 'CONCLUIDO', documentos: [] }); },
       ...overrides,
     };
@@ -75,20 +75,63 @@ describe('DevolucaoEntregaComponent', () => {
     c.alterar(); expect(c.podeConfirmar).toBeFalse();
   });
 
-  it('a confirmation older than the server remembers is not resumed: warns and starts over with another key', async () => {
-    const dia = 24 * 3600 * 1000; const agora = Date.now(); let leituras = 0; const itensLidos = { itens: () => { leituras++; return of(itens); } };
-    for (const salva of [{ chave: 'velha', linhas: [], em: agora - dia, incerto: true }, { em: agora - dia, incerto: true }]) {
-      localStorage.setItem(storageKey, JSON.stringify(salva));
-      const c = criar(itensLidos); expect(c.temPendente(658, 270040)).toBeFalse();
-      c.abrir(658, 270040); expect(c.pendente).toBeNull(); expect(c.vencida).toBe(agora - dia); expect(localStorage.getItem(storageKey)).not.toBeNull();
-      c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
-      expect(enviado.chave).not.toBe('velha'); expect(c.vencida).toBeNull(); enviado = null;
-    }
-    // aba aberta: valia ao abrir a nota, venceu antes de retomar
-    localStorage.setItem(storageKey, JSON.stringify({ chave: 'velha', linhas: [], em: agora, incerto: true })); leituras = 0;
-    const c = criar(itensLidos); c.abrir(658, 270040); expect(c.pendente).toEqual({ chave: 'velha', linhas: [] });
-    spyOn(Date, 'now').and.returnValue(agora + dia); c.enviarPendente();
-    expect(enviado).toBeNull(); expect(c.pendente).toBeNull(); expect(c.vencida).toBe(agora); expect(leituras).toBe(2); expect(localStorage.getItem(storageKey)).not.toBeNull();
+  it('an old kept confirmation does not expire: with nothing to finish in SAP it can be resumed or discarded', async () => {
+    const em = Date.now() - 40 * 24 * 3600 * 1000; const salva = JSON.stringify({ chave: 'velha', linhas: [], em, incerto: true });
+    localStorage.setItem(storageKey, salva);
+    const c = criar(); expect(c.temPendente(658, 270040)).toBeTrue();
+    c.abrir(658, 270040); expect(c.pendente).toEqual({ chave: 'velha', linhas: [] }); expect(c.pendenteEm).toBe(em); expect(c.podeDescartar).toBeTrue();
+    c.enviarPendente(); expect(enviado.chave).toBe('velha'); expect(localStorage.getItem(storageKey)).toBeNull();
+
+    localStorage.setItem(storageKey, salva); enviado = null;
+    const d = criar(); d.abrir(658, 270040); d.descartarConfirmacao(); await Promise.resolve();
+    expect(d.pendente).toBeNull(); expect(enviado).toBeNull(); expect(localStorage.getItem(storageKey)).toBeNull();
+    // o que a limpeza antiga deixou, so a data: nao ha o que retomar
+    localStorage.setItem(storageKey, JSON.stringify({ em, incerto: true }));
+    d.abrir(658, 270040); expect(d.pendente).toBeNull(); expect(localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  describe('devolução gravada que parou no meio', () => {
+    const parada = { docEntry: 351225, docNum: '4410' }; const concluida = { id: 'op', situacao: 'CONCLUIDO', documentos: [] };
+    it('toma o lugar do formulário; ao terminar, a chave guardada sai', () => {
+      localStorage.setItem(storageKey, JSON.stringify({ chave: 'k', linhas: [], em: 1 }));
+      const itensLidos = jasmine.createSpy('itens'); const concluir = jasmine.createSpy('concluir').and.returnValue(of(concluida));
+      const c = criar({ pendente: () => of(parada), itens: itensLidos, concluir }); const fim = jasmine.createSpy('fim'); c.concluida.subscribe(fim);
+      c.abrir(658, 270040); expect(c.aConcluir).toEqual(parada); expect(c.itens).toBeNull(); expect(c.carregando).toBeFalse(); expect(itensLidos).not.toHaveBeenCalled();
+      c.concluir(); expect(concluir).toHaveBeenCalledOnceWith(658, 270040); expect(enviado).toBeNull();
+      expect(c.resultado?.situacao).toBe('CONCLUIDO'); expect(fim).toHaveBeenCalledTimes(1); expect(localStorage.getItem(storageKey)).toBeNull();
+    });
+    it('acompanha a operação até o fim e, se ela falhar, continua oferecendo concluir', () => {
+      const c = criar({ pendente: () => of(parada), concluir: () => of({ id: 'op', situacao: 'PENDENTE' }), aguardar: () => of({ id: 'op', situacao: 'ERRO', codigo: 'GRAVADO_PARCIAL', mensagem: 'Período fechado.' }) });
+      const erro = spyOn((c as any).alertService, 'error'); c.abrir(658, 270040); c.concluir();
+      expect(erro).toHaveBeenCalledOnceWith('Período fechado.'); expect([c.executando, c.resultado, c.aConcluir]).toEqual([false, null, parada] as any);
+    });
+    it('409 ao concluir relê o SAP: se já terminou, volta o formulário', () => {
+      const pendente = jasmine.createSpy('pendente').and.returnValues(of(parada), of(null));
+      const c = criar({ pendente, concluir: () => throwError(() => ({ status: 409, error: { message: 'Esta nota não tem devolução do portal pendente; atualize a tela.' } })) });
+      const erro = spyOn((c as any).alertService, 'error'); c.abrir(658, 270040); c.concluir();
+      expect(erro.calls.mostRecent().args[0] as any).toContain('não tem devolução do portal pendente'); expect(c.aConcluir).toBeNull(); expect(c.itens).toEqual(itens as any);
+    });
+    it('falha depois de gravar leva a concluir; recusa sem gravar, não', async () => {
+      for (const [codigo, leva] of [['GRAVADO_PARCIAL', true], ['NADA_GRAVADO', false]] as const) {
+        const pendente = jasmine.createSpy('pendente').and.returnValues(of(null), of(parada));
+        const c = criar({ pendente, devolverV2: () => of({ id: 'op', situacao: 'ERRO', codigo, mensagem: 'x', documentos: [] }) });
+        c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+        expect(!!c.aConcluir).withContext(codigo).toBe(leva); expect(localStorage.getItem(storageKey)).not.toBeNull(); localStorage.removeItem(storageKey);
+      }
+    });
+    it('a prévia barrada por outra devolução do portal leva a concluir; a feita no SAP fica só com o motivo', () => {
+      for (const codigo of ['DEVOLUCAO_PENDENTE', 'RECUPERACAO_PENDENTE']) for (const achada of [parada, null]) {
+        const c = criar({ pendente: jasmine.createSpy().and.returnValues(of(null), of(achada)), previaSelecao: () => of({ ...previa, bloqueios: [{ codigo, mensagem: 'x' }] }) });
+        c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia();
+        expect(c.aConcluir).toEqual(achada); expect(!!c.previa).toBe(!achada); expect(c.podeConfirmar).toBeFalse();
+      }
+    });
+    it('sem conseguir conferir o SAP não mostra o formulário, e tentar novamente confere outra vez', () => {
+      const pendente = jasmine.createSpy('pendente').and.returnValues(throwError(() => ({ status: 409, error: { message: 'Esta nota tem mais de uma devolução do portal pendente (Nº 1, Nº 2); procure o financeiro.' } })), of(null));
+      const c = criar({ pendente }); c.abrir(658, 270040);
+      expect(c.erroPrevia).toContain('mais de uma devolução'); expect(c.erroItens).toBeTrue(); expect(c.itens).toBeNull(); expect(c.podeDescartar).toBeFalse();
+      c.conferir(); expect(c.erroPrevia).toBeNull(); expect(c.itens).toEqual(itens as any);
+    });
   });
 
   it('a pending return of another user is not seen nor resumed', () => {
@@ -281,7 +324,7 @@ describe('DevolucaoEntregaComponent', () => {
     const naoVerificado = { codigo: 'DEVOLVIDO_NAO_VERIFICADO', mensagem: 'Não foi possível conferir quanto desta nota já foi devolvido.' };
     function tela(service: any) {
       TestBed.configureTestingModule({ declarations: [DevolucaoEntregaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
-        { provide: DevolucaoEntregaService, useValue: service }, { provide: AlertService, useValue: {} }, { provide: AuthService, useValue: { hasRole: () => true } }] });
+        { provide: DevolucaoEntregaService, useValue: { pendente: () => of(null), ...service } }, { provide: AlertService, useValue: {} }, { provide: AuthService, useValue: { hasRole: () => true } }] });
       const f = TestBed.createComponent(DevolucaoEntregaComponent); const c = f.componentInstance;
       c.modal = { openModal: () => {}, closeModal: () => {} } as any; f.detectChanges();
       c.abrir(658, 270040); f.detectChanges();
@@ -318,6 +361,13 @@ describe('DevolucaoEntregaComponent', () => {
         expect(direita(itensTabela.querySelector('input[type=number]'))).toBeLessThanOrEqual(390);
         expect(direita(lotes)).toBeLessThanOrEqual(390); expect(lotes.scrollWidth).toBeGreaterThan(lotes.clientWidth);
       } finally { janela.remove(); }
+    });
+    it('devolução parada: mostra o número da nota de crédito e Concluir devolução, sem quantidades nem Retomar', () => {
+      localStorage.setItem(storageKey, JSON.stringify({ chave: 'k', linhas: [] }));
+      const { f, el } = tela({ pendente: () => of({ docEntry: 351225, docNum: '4410' }), concluir: () => of({ id: 'op', situacao: 'CONCLUIDO', documentos: [{ tipo: 'VFDV', docEntry: 9, docNum: 9 }] }) });
+      expect(el.querySelector('.devolucao-a-concluir').textContent).toContain('4410'); expect(el.querySelector('input')).toBeNull(); expect(el.textContent).not.toContain('Retomar confirmação');
+      el.querySelector<HTMLButtonElement>('.concluir-devolucao').click(); f.detectChanges();
+      expect(el.querySelector('.concluir-devolucao')).toBeNull(); expect(el.querySelector('.alert-success').textContent).toContain('Devolução concluída.');
     });
     it('sem nada disponível, diz que a nota já foi devolvida e não oferece lotes', () => {
       const linha = { ...itens.linhas[0], devolvido: 100, disponivel: 0, gerenciadoPorLote: true, lotes: [{ lote: 'L1', entregue: 100, devolvido: 0, disponivel: 100 }] };

@@ -48,6 +48,9 @@ export interface PreviaApropriacaoDevolucao {
   dataLancamentoCancelamento: string;
 }
 
+/** Devolução que o portal gravou no SAP e não terminou, de qualquer usuário ou navegador. */
+export interface DevolucaoAConcluir { docEntry: number; docNum: string | null; }
+
 /** Devolução de nota de entrega de venda futura pelo portal (DevolucaoEntregaVendaFuturaController). */
 @Injectable({ providedIn: 'root' })
 export class DevolucaoEntregaService {
@@ -69,6 +72,16 @@ export class DevolucaoEntregaService {
 
   devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<OperacaoContrato> {
     return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido, this.erroNaTela());
+  }
+
+  /** Nulo (204) = nenhuma por concluir. Vem também enquanto a primeira execução ainda trabalha. */
+  pendente(contrato: number, nota: number): Observable<DevolucaoAConcluir | null> {
+    return aguardarPrevia(this.http.get<DevolucaoAConcluir | null>(`${this.url}/${contrato}/entregas/${nota}/devolucao/pendente`, this.erroNaTela()));
+  }
+
+  /** Termina a que já foi gravada; nunca emite outra. */
+  concluir(contrato: number, nota: number): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucao/concluir`, null, this.erroNaTela());
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {

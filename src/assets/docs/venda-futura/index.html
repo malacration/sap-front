@@ -298,7 +298,7 @@
               <thead><tr><th>Coluna</th><th>O que mostra</th></tr></thead>
               <tbody>
                 <tr><td><strong>ID</strong></td><td>Número do documento, com o atalho para abri-lo.</td></tr>
-                <tr><td><strong>Tipo de Nota</strong></td><td>Cotação, Pedido de Venda, Nota Fiscal de Saída ou Devolução. A devolução aparece com o selo <strong>Devolução</strong> e, quando foi gerada a partir de uma nota, com o texto <em>“Devolução da NF …”</em>. A nota de saída que voltou inteira mostra <em>“Nota já devolvida”</em> e não oferece mais <strong>Emitir devolução</strong>.</td></tr>
+                <tr><td><strong>Tipo de Nota</strong></td><td>Cotação, Pedido de Venda, Nota Fiscal de Saída ou Devolução. A devolução aparece com o selo <strong>Devolução</strong> e, quando foi gerada a partir de uma nota, com o texto <em>“Devolução da NF …”</em>. A nota de saída que voltou inteira mostra <em>“Nota já devolvida”</em> e, no lugar de <strong>Emitir devolução</strong>, oferece <strong>Conferir devolução</strong>, que diz se a devolução terminou.</td></tr>
                 <tr><td><strong>Preço</strong></td><td>Preço negociado da unidade, em reais.</td></tr>
                 <tr><td><strong>Entregue</strong></td><td>Quantidade da linha, no formato brasileiro (ex.: 10 ou 2,5). Aparece <strong>negativa</strong> na devolução. Na nota de saída que já teve devolução, aparece também <em>“Devolvido: 3 / Saldo: 7”</em>.</td></tr>
                 <tr><td><strong>Total</strong></td><td>Valor <strong>líquido</strong> da linha, já descontado o ICMS desonerado — normalmente o preço negociado multiplicado pela quantidade.</td></tr>
@@ -624,9 +624,23 @@
                 devolução da nota ainda não teve o estorno; os parâmetros fiscais ainda não foram
                 validados; ou faltam dados da nota para calcular o valor. O valor final é sempre o da
                 nota de crédito gerada no SAP.</p>
-              <p>Quando o sistema comprovar que nada foi gravado, é possível descartar a confirmação e recomeçar. Se o resultado for incerto ou parcial, use <strong>Retomar confirmação</strong> e mantenha a mesma operação.</p>
               <p>Se a prévia mudar entre o cálculo e a confirmação (outra pessoa devolveu ao mesmo
                 tempo, por exemplo), nada é gravado: o sistema avisa e pede uma nova confirmação.</p>
+            </div>
+            <div class="callout callout--info">
+              <div class="callout__title">Se a devolução parar no meio</div>
+              <p>Abra a devolução da mesma nota: o sistema confere no SAP o que falta.</p>
+              <ul>
+                <li><strong>Concluir devolução</strong> aparece quando a nota de crédito já foi gravada e
+                  faltam os acertos. O botão termina essa devolução e <strong>nunca emite outra</strong>.
+                  Qualquer pessoa com o perfil de devolução na filial da nota, ou o administrador, pode
+                  concluir, em qualquer computador e a qualquer tempo.</li>
+                <li><strong>Retomar confirmação</strong> aparece quando este navegador guardou um envio sem
+                  resposta e o SAP não tem devolução por concluir: ou ela já terminou, ou não foi gravada.
+                  Retome para conferir, ou use <strong>Descartar e recomeçar</strong>.</li>
+              </ul>
+              <p>Se a nota já voltou inteira, o botão na aba Entregas é <strong>Conferir devolução</strong>
+                (ou <strong>Retomar devolução</strong>).</p>
             </div>
             <div class="callout callout--info">
               <div class="callout__title">Já lançou a devolução avulsa no SAP? Use “Vincular Devolução”</div>
@@ -957,6 +971,7 @@
             <tr><td>Trocar com retirada em andamento</td><td><em>”Existe cotação ou autorização de retirada pendente para este contrato; resolva antes da troca.”</em></td></tr>
             <tr><td>Troca reduz mais do que os adiantamentos em aberto cobrem</td><td><em>”Valor insuficiente nos adiantamentos em aberto e sem pagamento para abater R$ … (disponível R$ …).”</em> Adiantamento pago, mesmo em parte, não é devolvido pela troca.</td></tr>
             <tr><td>Emitir devolução de entrega</td><td>Sucesso: <em>”Devolução emitida.”</em><br>Em homologação: <em>”Os parâmetros fiscais da devolução ainda não foram validados pela equipe fiscal.”</em> (faça a devolução no SAP B1)<br>Frete no cabeçalho: <em>”A nota tem R$ … de frete fora das linhas, que a devolução pelo portal ainda não leva (em homologação). Faça a devolução no SAP.”</em></td></tr>
+            <tr><td>Devolução que parou no meio</td><td><em>”A devolução nº … desta nota já está gravada no SAP, mas ainda não terminou. Conclua essa devolução; outra não será emitida.”</em> Use <strong>Concluir devolução</strong>.</td></tr>
             <tr><td>Vincular Devolução — sucesso</td><td><em>”Devolução vinculada e conciliada com sucesso.”</em></td></tr>
             <tr><td>Vincular Devolução — total diverge</td><td><em>”O total da devolução (…) não bate com a nota de saída informada (…)”</em></td></tr>
             <tr><td>Vincular Devolução — nota já conciliada com devolução</td><td><em>”A nota de saída já está conciliada com uma devolução (provável cancelamento em duplicidade)”</em></td></tr>

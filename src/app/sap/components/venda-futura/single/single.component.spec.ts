@@ -938,7 +938,7 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
 });
 
 describe('VendaFuturaSingleComponent - falhas por aba', () => {
-  it('nota toda devolvida só mantém a ação quando há devolução a retomar neste navegador', () => {
+  it('nota toda devolvida: retoma a devolução guardada neste navegador, ou confere no SAP se outra parou no meio', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     const nota = (DocEntry: number, devolvido: any) => ({ DocEntry, DocObjectCode: 'oInvoices', devolvido, DocumentLines: [{ ItemCode: 'A', Quantity: '10' }] });
     const completo = { itens: [{ item: 'A', faturado: 10, devolvido: 10, disponivel: 0 }], completo: true };
@@ -948,7 +948,7 @@ describe('VendaFuturaSingleComponent - falhas por aba', () => {
     DocumentLines.podeEmitirDevolucao = true;
     try {
       c.carregarEntregas();
-      expect(c.entregas.map((l: DocumentLines) => l.getActions().map(a => a.label))).toEqual([[], ['Retomar devolução'], ['Emitir devolução']]);
+      expect(c.entregas.map((l: DocumentLines) => l.getActions().map(a => a.label))).toEqual([['Conferir devolução'], ['Retomar devolução'], ['Emitir devolução']]);
       expect(c.devolucaoEntrega.temPendente.calls.allArgs()).toEqual([[100, 58665], [100, 59002]]);
     } finally { DocumentLines.podeEmitirDevolucao = false; }
   });
@@ -1324,10 +1324,10 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
       const { f, c } = abrir(); (c as any).vendaFuturaService = { getSaldo: () => new Subject() }; c.openModalRetirada(); f.changeDetectorRef.markForCheck(); f.detectChanges();
       const avisos = () => Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.envio-vencido')); const aviso = () => avisos()[0];
       expect(avisos().map(it => /Verifique [^.]*/.exec(it.textContent)[0])).toEqual(['Verifique as cotações deste contrato antes de criar de novo',
-        'Verifique as devoluções deste contrato antes de emitir de novo', 'Verifique os adiantamentos deste contrato antes de gerar de novo']);
+        'Verifique os adiantamentos deste contrato antes de gerar de novo']);
       expect(localStorage.getItem(vencida)).not.toBeNull();
       aviso().querySelector('button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
-      expect(avisos().length).toBe(2); expect([vencida, devolucao, emissao, valida, outra].map(k => !!localStorage.getItem(k))).toEqual([false, true, true, true, true]);
+      expect(avisos().length).toBe(1); expect([vencida, devolucao, emissao, valida, outra].map(k => !!localStorage.getItem(k))).toEqual([false, true, true, true, true]);
     } finally { [vencida, devolucao, emissao, valida, outra].forEach(it => localStorage.removeItem(it)); }
   });
   it('a limpeza ao abrir o sistema deixa o aviso para quem enviou: vendedor e colaborador de mesmo número não se misturam', () => {
