@@ -26,6 +26,16 @@ export class RetiradaComponent implements OnInit {
   @Input() 
   vendaFutura: VendaFutura = new VendaFutura();
 
+  // O saldo e lido de novo ao abrir a retirada; sem ele a lista de itens fica vazia, e a tela diz por que.
+  @Input()
+  carregandoSaldo = false
+
+  @Input()
+  erroSaldo = false
+
+  @Output()
+  recarregarSaldo = new EventEmitter<void>();
+
   @ViewChild('selectComponent', {static: true}) selectComponent: SelectComponent;
 
   @Output()

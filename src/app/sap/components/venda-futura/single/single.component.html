@@ -474,6 +474,9 @@
     <app-venda-futura-retirada #retiradaConteudo
       (fecharSemSalvar)="closeModal($event)"
       [vendaFutura]="selected"
+      [carregandoSaldo]="loadingSaldo"
+      [erroSaldo]="erroSaldo"
+      (recarregarSaldo)="carregarSaldo()"
       (retirados)="closeModal($event)"
       (eventoRetirou)="recarregar()">
     </app-venda-futura-retirada>

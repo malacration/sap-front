@@ -82,6 +82,20 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(tela(contrato([10], 8, 0, null)).textContent).toContain('Saldo disponível: 8');
     for (const selecionar of [true, false]) expect(tela(contrato([10], 8, 0, null), selecionar).textContent).toContain('aguardam autorização: o saldo pode ser menor');
   });
+  it('enquanto lê o saldo avisa; se falhar, mostra o erro e deixa tentar de novo', () => {
+    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
+      providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
+    const abrir = (carregando: boolean, erro: boolean) => {
+      const f = TestBed.createComponent(RetiradaComponent);
+      f.componentRef.setInput('carregandoSaldo', carregando); f.componentRef.setInput('erroSaldo', erro); f.detectChanges();
+      return { c: f.componentInstance, tela: f.nativeElement as HTMLElement };
+    };
+    expect(abrir(true, false).tela.textContent).toContain('Conferindo o saldo');
+    const { c, tela } = abrir(false, true); const recarregar = spyOn(c.recarregarSaldo, 'emit');
+    expect(tela.textContent).not.toContain('Conferindo o saldo');
+    tela.querySelector<HTMLButtonElement>('.erro-saldo button').click(); expect(recarregar).toHaveBeenCalledTimes(1);
+    expect(abrir(false, false).tela.querySelector('.erro-saldo')).toBeNull();
+  });
   it('não envia a confirmação se os itens mudarem durante o diálogo', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
     let aceitar: (value: any) => void;

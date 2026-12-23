@@ -786,7 +786,7 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
   });
 });
 
-describe('VendaFuturaSingleComponent - abrir a troca', () => {
+describe('VendaFuturaSingleComponent - abrir a troca e a retirada', () => {
   it('abre direto em contrato antigo sem condição de pagamento, sem atualizar o contrato', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1, U_status: 'aberto', U_condicaoPagamento: null };
@@ -796,18 +796,21 @@ describe('VendaFuturaSingleComponent - abrir a troca', () => {
     expect(c.trocaModal.openModal).toHaveBeenCalledTimes(1);
     expect(c.alertService.confirm).not.toHaveBeenCalled();
   });
-  it('lê o saldo de novo: pendência já resolvida em outro lugar deixa de aparecer', () => {
-    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
-    const saldo = (reservado: number) => [{ item: 'A', contratado: 10, entregue: 0, reservado, aEntregar: 10, aguardandoAutorizacao: 0 }];
-    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); c.selected.definirSaldo(saldo(10));
-    c.trocaModal = { openModal: jasmine.createSpy() }; c.atualizarBloqueioDasLinhas = () => undefined;
-    const resposta = new Subject<any>(); c.vendaFuturaService = { getSaldo: jasmine.createSpy().and.returnValue(resposta) };
-    expect(c.selected.temRetiradaPendente).toBeTrue();
-    c.openModalTroca();
-    expect(c.vendaFuturaService.getSaldo).toHaveBeenCalledOnceWith(1); expect(c.loadingSaldo).toBeTrue();
-    resposta.next(saldo(0)); resposta.complete();
-    expect(c.selected.temRetiradaPendente).toBeFalse(); expect(c.loadingSaldo).toBeFalse();
-  });
+  for (const [abrir, modal] of [['openModalTroca', 'trocaModal'], ['openModalRetirada', 'retiradaModal']]) {
+    it(`${abrir} lê o saldo de novo: pendência já resolvida em outro lugar deixa de aparecer`, () => {
+      const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+      const saldo = (reservado: number) => [{ item: 'A', contratado: 10, entregue: 0, reservado, aEntregar: 10, aguardandoAutorizacao: 0 }];
+      c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); c.selected.definirSaldo(saldo(10));
+      c[modal] = { openModal: jasmine.createSpy() }; c.atualizarBloqueioDasLinhas = () => undefined;
+      const resposta = new Subject<any>(); c.vendaFuturaService = { getSaldo: jasmine.createSpy().and.returnValue(resposta) };
+      expect(c.selected.temRetiradaPendente).toBeTrue();
+      c[abrir]();
+      expect(c[modal].openModal).toHaveBeenCalledTimes(1);
+      expect(c.vendaFuturaService.getSaldo).toHaveBeenCalledOnceWith(1); expect(c.loadingSaldo).toBeTrue();
+      resposta.next(saldo(0)); resposta.complete();
+      expect(c.selected.temRetiradaPendente).toBeFalse(); expect(c.loadingSaldo).toBeFalse();
+    });
+  }
 });
 
 describe('VendaFuturaSingleComponent - contrato encerrado', () => {

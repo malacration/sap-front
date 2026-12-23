@@ -860,6 +860,8 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (this.contratoEncerrado) return;
     this.retiradaModal.classeModal = 'modal-xl';
     this.retiradaModal.openModal();
+    // o saldo pode ter mudado fora desta tela desde que o contrato foi aberto
+    this.carregarSaldo();
   }
 
   openModalTroca(): void {
