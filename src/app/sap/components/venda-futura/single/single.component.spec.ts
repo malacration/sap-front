@@ -830,7 +830,8 @@ describe('Equalização - resultado do servidor', () => {
     expect(falhar({ status: 504, error: null })).toBe('Não foi possível consultar a prévia da equalização.');
     expect(falhar({ status: 409, error: { message: 'Contrato ocupado.' } })).toBe('Contrato ocupado.');
     expect(falhar({ status: 401 })).toBeNull();
-    falhar({ status: 504 }); c.adiantamentoContratoService.previaEqualizacao.and.returnValue(new Subject()); c.equalizarTitulos(); expect(c.erroEqualizacao).toBeNull();
+    falhar({ status: 504 }); const lenta = new Subject(); c.adiantamentoContratoService.previaEqualizacao.and.returnValue(lenta); c.equalizarTitulos(); expect(c.erroEqualizacao).toBeNull();
+    expect(c.consultandoEqualizacao).toBeTrue(); lenta.error({ status: 504 }); expect(c.consultandoEqualizacao).toBeFalse();
     for (const alerta of ['error', 'atencao', 'info']) expect(c.alertService[alerta]).not.toHaveBeenCalled();
   });
   it('retomada avisa e permite concluir mesmo sem títulos novos ou a cancelar', async () => {
@@ -1031,9 +1032,9 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
         providers: [...servicos.map(provide => ({ provide, useValue: {} })), { provide: AuthService, useValue: { hasRole: () => true } }] });
       spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
       const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
-      c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); c.consultandoEncerramento = true; c.loadingCriaBoletos = true; c.faseEmissao = 'PREVIA';
+      c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); c.consultandoEncerramento = c.consultandoEqualizacao = true; c.loadingCriaBoletos = true; c.faseEmissao = 'PREVIA';
       const texto = (area: string) => { f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.querySelector(area).textContent; };
-      const areas = ['.consulta-encerramento', '.overlay-emissao']; areas.forEach(it => expect(texto(it)).not.toContain('O SAP está lento'));
+      const areas = ['.consulta-encerramento', '.consulta-equalizacao', '.overlay-emissao']; areas.forEach(it => expect(texto(it)).not.toContain('O SAP está lento'));
       const leitura = aguardarPrevia(throwError(() => demora)).subscribe();
       try {
         areas.forEach(it => expect(texto(it)).toContain('O SAP está lento; tentando de novo...'));

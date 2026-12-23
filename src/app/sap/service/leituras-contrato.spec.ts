@@ -10,6 +10,11 @@ import { sapLento } from './aguardar-operacao';
 import { DownPaymentService } from './DownPaymentService';
 import { FutureDeliverySalesService } from './FutureDeliverySales.service';
 import { VendaFuturaService } from './venda-futura.service';
+import { AdiantamentoContratoService } from './adiantamento-contrato.service';
+import { DevolucaoEntregaService } from './devolucao-entrega.service';
+import { HistoricoContratoService } from './historico-contrato.service';
+import { SobraAdiantamentoService } from './sobra-adiantamento.service';
+import { TrocaContratoService } from './troca-contrato.service';
 
 describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
   const VF = 'http://b/contrato-venda-futura';
@@ -23,6 +28,14 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
     ['pendentes de baixa', () => vf().listarPendentesBaixa(7), `${VF}/pendentes-baixa/7`, []],
     ['adiantamentos', () => TestBed.inject(DownPaymentService).getByContrato(7), 'http://b/down-payment/contrato-venda-futura/7', []],
     ['pedidos', () => TestBed.inject(FutureDeliverySalesService).getPedidosByContrato(7), 'http://b/future-sales/pedidos/7', []],
+    ['negociação', () => vf().negociacao(7), `${VF}/7/negociacao`, {}],
+    ['candidatos ao vínculo', () => TestBed.inject(AdiantamentoContratoService).previaVinculo(7, [1, 2]), `${VF}/7/adiantamentos/candidatos?substituir=1,2`, {}],
+    ['prévia da equalização', () => TestBed.inject(AdiantamentoContratoService).previaEqualizacao(7), `${VF}/7/adiantamentos/equalizacao/previa`, {}],
+    ['itens da devolução', () => TestBed.inject(DevolucaoEntregaService).itens(7, 9), `${VF}/7/entregas/9/devolucao/itens`, {}],
+    ['prévia da devolução', () => TestBed.inject(DevolucaoEntregaService).previaSelecao(7, 9, { chave: 'k', linhas: [] }), `${VF}/7/entregas/9/devolucao/previa`, {}],
+    ['prévia da troca', () => TestBed.inject(TrocaContratoService).previa({ docEntry: 7 } as any), `${VF}/troca/previa`, {}],
+    ['histórico', () => TestBed.inject(HistoricoContratoService).listar(7), `${VF}/7/historico`, []],
+    ['sobras de adiantamento', () => TestBed.inject(SobraAdiantamentoService).listar(7), `${VF}/7/sobras-adiantamento`, []],
   ];
   const LENTO = { codigo: 'EM_ANDAMENTO', mensagem: 'A consulta está demorando.', message: 'A consulta está demorando.' };
   let http: HttpTestingController; let alerta: jasmine.SpyObj<AlertService>;
@@ -40,6 +53,23 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
     for (const url of [`${VF}/7`, `${VF}/7/produtos`]) http.expectOne(url).flush(LENTO, { status: 409, statusText: 'Conflict' });
     tick(2000); http.expectOne(`${VF}/7`).flush({}); expect(sapLento()).toBeTrue();
     http.expectOne(`${VF}/7/produtos`).flush([]); expect(sapLento()).toBeFalse();
+  }));
+
+  it('prévias por POST repetem o corpo do primeiro pedido, mesmo que o formulário mude no meio', fakeAsync(() => {
+    const devolucao = { chave: 'k', linhas: [{ linha: 0, item: 'A', quantidade: 2, lotes: [] }] }; const troca: any = { docEntry: 7, itemSaida: [{ quantidade: 2 }] };
+    TestBed.inject(DevolucaoEntregaService).previaSelecao(7, 9, devolucao).subscribe(); TestBed.inject(TrocaContratoService).previa(troca).subscribe();
+    const urls = [`${VF}/7/entregas/9/devolucao/previa`, `${VF}/troca/previa`];
+    const antes = urls.map(url => { const r = http.expectOne(url); const corpo = JSON.stringify(r.request.body); r.flush(LENTO, { status: 409, statusText: 'Conflict' }); return corpo; });
+    devolucao.linhas[0].quantidade = 9; troca.itemSaida[0].quantidade = 9; tick(2000);
+    expect(urls.map(url => { const r = http.expectOne(url); r.flush({}); return JSON.stringify(r.request.body); })).toEqual(antes); expect(antes[0]).toContain('"chave":"k"');
+  }));
+
+  it('gravar nunca é repetido, nem com EM_ANDAMENTO', fakeAsync(() => {
+    const ad = TestBed.inject(AdiantamentoContratoService); const pedido: any = {}; const erro = jasmine.createSpy('erro');
+    const gravacoes: [Observable<any>, string][] = [[TestBed.inject(TrocaContratoService).trocar(pedido), `${VF}/troca`], [TestBed.inject(DevolucaoEntregaService).devolverV2(7, 9, pedido), `${VF}/7/entregas/9/devolucoes`],
+      [ad.vincular(7, pedido), `${VF}/7/adiantamentos/vincular`], [ad.equalizar(7), `${VF}/7/adiantamentos/equalizar`], [ad.devolver(7, 3), `${VF}/7/adiantamento/3/devolver`]];
+    gravacoes.forEach(([envio, url]) => { envio.subscribe({ error: erro }); http.expectOne(url).flush(LENTO, { status: 409, statusText: 'Conflict' }); });
+    tick(20000); expect(erro).toHaveBeenCalledTimes(5);
   }));
 
   leituras.forEach(([nome, ler, url, resposta]) => {

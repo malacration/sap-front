@@ -1,4 +1,5 @@
-import { Component, Input, ElementRef, ViewChild, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, ElementRef, ViewChild, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { VendaFutura } from '../../../model/venda/venda-futura';
 import { BusinessPartner } from '../../../model/business-partner/business-partner';
 import { NegociacaoContrato, VendaFuturaService } from '../../../service/venda-futura.service';
@@ -13,7 +14,7 @@ import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class GerarPdfComponent implements OnChanges {
+export class GerarPdfComponent implements OnChanges, OnDestroy {
 
   @Input() vendaFutura: VendaFutura;
   @Input() businessPartner: BusinessPartner;
@@ -111,7 +112,14 @@ export class GerarPdfComponent implements OnChanges {
     return endereco.State ? `${endereco.City}/${endereco.State}` : endereco.City
   }
 
-  private carregaNegociacao(): void {
+  private leituraNegociacao: Subscription
+
+  ngOnDestroy(): void {
+    this.leituraNegociacao?.unsubscribe()
+  }
+
+  carregaNegociacao(): void {
+    this.leituraNegociacao?.unsubscribe()
     const consulta = ++this.consulta
     this.negociacao = null
     this.erroNegociacao = false
@@ -121,7 +129,7 @@ export class GerarPdfComponent implements OnChanges {
       return
     }
     this.carregandoNegociacao = true
-    this.vendaFuturaService.negociacao(docEntry).subscribe({
+    this.leituraNegociacao = this.vendaFuturaService.negociacao(docEntry).subscribe({
       next: negociacao => {
         if (consulta != this.consulta) return
         this.negociacao = negociacao

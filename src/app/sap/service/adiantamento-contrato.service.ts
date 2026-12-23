@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
-import { aguardarOperacao } from './aguardar-operacao';
+import { aguardarOperacao, aguardarPrevia } from './aguardar-operacao';
 import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
 export type SituacaoOperacao = 'PENDENTE' | 'EXECUTANDO' | 'CONCLUIDO' | 'ERRO';
@@ -103,7 +103,7 @@ export class AdiantamentoContratoService {
   previaVinculo(contrato: number, substituir: number[]): Observable<PreviaVinculo> {
     let params = new HttpParams();
     if (substituir.length) params = params.set('substituir', substituir.join(','));
-    return this.http.get<PreviaVinculo>(`${this.url}/${contrato}/adiantamentos/candidatos`, { params });
+    return aguardarPrevia(this.http.get<PreviaVinculo>(`${this.url}/${contrato}/adiantamentos/candidatos`, { params, ...this.erroNaTela() }));
   }
 
   vincular(contrato: number, pedido: PedidoVinculo): Observable<OperacaoContrato> {
@@ -115,7 +115,7 @@ export class AdiantamentoContratoService {
   }
 
   previaEqualizacao(contrato: number): Observable<PreviaEqualizacao> {
-    return this.http.get<PreviaEqualizacao>(`${this.url}/${contrato}/adiantamentos/equalizacao/previa`, this.erroNaTela());
+    return aguardarPrevia(this.http.get<PreviaEqualizacao>(`${this.url}/${contrato}/adiantamentos/equalizacao/previa`, this.erroNaTela()));
   }
 
   equalizar(contrato: number, assinatura?: string | null): Observable<OperacaoContrato> {

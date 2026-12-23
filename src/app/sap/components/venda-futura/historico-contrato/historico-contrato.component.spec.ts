@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { SCREEN_SHOWS_ERRORS } from '../../../../interceptors/error.interceptor';
 import { HistoricoContratoService } from '../../../service/historico-contrato.service';
@@ -49,6 +49,14 @@ describe('HistoricoContratoComponent', () => {
     fora.idContrato = 658;
     fora.ngOnChanges();
     expect(fora.erro).toContain('Não foi possível');
+  });
+
+  it('trocar de contrato ou sair cancela a leitura que ainda repete', () => {
+    const leituras: Record<number, Subject<any>> = { 1: new Subject(), 2: new Subject() };
+    const component = new HistoricoContratoComponent({ listar: (id: number) => leituras[id] } as any, ref);
+    component.idContrato = 1; component.ngOnChanges(); component.idContrato = 2; component.ngOnChanges();
+    expect([leituras[1].observed, leituras[2].observed, component.loading]).toEqual([false, true, true]);
+    component.ngOnDestroy(); expect(leituras[2].observed).toBeFalse();
   });
 
   it('sem contrato nao consulta', () => {

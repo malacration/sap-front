@@ -2,7 +2,8 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
-import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../interceptors/error.interceptor';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
+import { aguardarPrevia, copiaDoPedido } from './aguardar-operacao';
 import { PedidoTroca } from '../model/venda/pedido-troca';
 import { LiberacaoEmitida, PreviaTroca, RegraLiberacao } from '../model/venda/previa-troca';
 
@@ -19,10 +20,10 @@ export class TrocaContratoService {
     this.url = config.getHost() + '/contrato-venda-futura'
   }
 
-  /** Silenciosa: a tela recalcula a cada mudanca e mostra o erro no proprio quadro. */
+  /** A tela recalcula a cada mudanca e mostra o erro no proprio quadro. */
   previa(pedido: PedidoTroca): Observable<PreviaTroca> {
-    return this.http.post<PreviaTroca>(this.url + '/troca/previa', pedido,
-      { context: new HttpContext().set(SILENT_ERRORS, true) })
+    return aguardarPrevia(this.http.post<PreviaTroca>(this.url + '/troca/previa', copiaDoPedido(pedido),
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }))
   }
 
   /** O alerta global abriria por cima do da tela, em vermelho mesmo quando o resultado e incerto. */

@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { SobrasAdiantamentoComponent } from './sobras-adiantamento.component';
 
 describe('SobrasAdiantamentoComponent', () => {
@@ -22,6 +22,14 @@ describe('SobrasAdiantamentoComponent', () => {
     component.ngOnChanges();
     expect(component.erro).toBeTrue();
     expect(component.sobras).toEqual([]);
+  });
+
+  it('trocar de contrato ou sair cancela a leitura que ainda repete', () => {
+    const leituras: Record<number, Subject<any>> = { 1: new Subject(), 2: new Subject() };
+    const component = new SobrasAdiantamentoComponent({ listar: (id: number) => leituras[id] } as any, ref);
+    component.idContrato = 1; component.ngOnChanges(); component.idContrato = 2; component.ngOnChanges();
+    expect([leituras[1].observed, leituras[2].observed, component.loading]).toEqual([false, true, true]);
+    component.ngOnDestroy(); expect(leituras[2].observed).toBeFalse();
   });
 
   it('sem contrato nao consulta', () => {

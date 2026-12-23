@@ -50,6 +50,14 @@ describe('GerarPdfComponent - dados da negociacao', () => {
     expect(component.parcelamentoTexto).toBe('3 parcelas (30/60/90)');
   });
 
+  it('negociacao que nao veio pode ser pedida de novo; outra busca ou sair cancela a anterior', () => {
+    resposta = () => throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }));
+    abre(7); expect(component.erroNegociacao).toBeTrue();
+    const lenta = new Subject<any>(); resposta = () => lenta; component.carregaNegociacao(); expect(component.erroNegociacao).toBeFalse(); expect(component.carregandoDados).toBeTrue();
+    const outra = new Subject<any>(); resposta = () => outra; abre(8); expect([lenta.observed, outra.observed]).toEqual([false, true]);
+    component.ngOnDestroy(); expect(outra.observed).toBeFalse();
+  });
+
   it('a vista mostra 1 parcela', () => {
     resposta = () => of({ formaPagamento: 'DEPOSITO', quantidadeParcelas: 1, condicaoPagamento: 'À vista' });
 

@@ -110,6 +110,7 @@
       @if (itensNovos?.length > 0 && carregandoCondicao) {
         <small class="text-muted d-block">
           <i class="fas fa-sync fa-spin"></i> Aplicando o desconto da condição de pagamento...
+          <app-sap-lento></app-sap-lento>
         </small>
       }
       @if (itensNovos?.length > 0 && !carregandoCondicao && nomeCondicao && pendenciasCondicao.length == 0) {
@@ -122,6 +123,7 @@
           @for (pendencia of pendenciasCondicao; track pendencia) {
             <div>{{pendencia}}</div>
           }
+          @if (condicaoDemorou) { <button type="button" class="btn btn-sm btn-light condicao-de-novo" (click)="aplicaCondicaoDoContrato()">Tentar de novo</button> }
         </div>
       }
     </div>
@@ -134,12 +136,14 @@
     <div class="card-header">
       {{ textos.resultado }}
       @if (carregandoPrevia || previaDesatualizada) {
-        <small class="ml-2"><i class="fas fa-sync fa-spin"></i> calculando...</small>
+        <small class="ml-2"><i class="fas fa-sync fa-spin"></i> calculando... <app-sap-lento></app-sap-lento></small>
       }
     </div>
     <div class="card-body">
       @if (erroPrevia) {
-        <div class="alert alert-danger py-2 mb-2">{{ erroPrevia }}</div>
+        <div class="alert alert-danger py-2 mb-2">{{ erroPrevia }}
+          @if (previaDemorou) { <button type="button" class="btn btn-sm btn-light ml-2 previa-de-novo" (click)="agendarPrevia()">Tentar de novo</button> }
+        </div>
       }
       @if (!previa && !erroPrevia && !carregandoPrevia) {
         <div class="text-muted">{{ motivoBloqueio }}</div>

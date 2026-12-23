@@ -766,6 +766,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   // ── Equalizar títulos financeiros (só admin) ─────────────────────────────
 
   equalizando = false;
+  consultandoEqualizacao = false;
   /** A previa nao veio: a tela diz o motivo e oferece consultar de novo. */
   erroEqualizacao: string | null = null;
   private consultaEqualizacao: Subscription;
@@ -777,10 +778,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const data = (valor: string | number[]) => this.dataCurta(valor);
     const linha = (t: { docNum: number; vencimento: string; valor: number }) => `Nº ${t.docNum} · venc. ${data(t.vencimento)} · ${moeda(t.valor)}`;
-    this.equalizando = true;
+    this.equalizando = this.consultandoEqualizacao = true;
     this.erroEqualizacao = null;
-    this.consultaEqualizacao = this.adiantamentoContratoService.previaEqualizacao(id).subscribe({
+    this.consultaEqualizacao = this.adiantamentoContratoService.previaEqualizacao(id).pipe(
+      finalize(() => this.consultandoEqualizacao = false),
+    ).subscribe({
       next: previa => {
+        this.consultandoEqualizacao = false;
         if (this.selected?.DocEntry !== id) { this.equalizando = false; return; }
         if (previa.bloqueios.length) {
           this.equalizando = false;

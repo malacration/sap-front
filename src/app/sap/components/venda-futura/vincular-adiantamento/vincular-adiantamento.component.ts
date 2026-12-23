@@ -5,7 +5,7 @@ import {
   AdiantamentoContratoService, AdiantamentoDoContrato, CandidatoVinculo, OperacaoContrato, PreviaVinculo,
 } from '../../../service/adiantamento-contrato.service';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-import { avisarFalhaNoEnvio } from '../mensagem-erro';
+import { avisarFalhaNoEnvio, mensagemErroVendaFutura } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 
 /**
@@ -27,6 +27,7 @@ export class VincularAdiantamentoComponent implements OnDestroy {
   carregando = false;
   /** A ultima previa falhou: a anterior nao vale mais (o saldo e os candidatos podem ter mudado). */
   erroPrevia = false;
+  motivoErro = '';
   executando = false;
   substituir = new Set<number>();
   novo: number | null = null;
@@ -68,7 +69,10 @@ export class VincularAdiantamentoComponent implements OnDestroy {
         if (this.novo != null && !previa.candidatos.some(c => c.docEntry === this.novo && c.elegivel)) this.novo = null;
         this.carregando = false;
       },
-      error: () => { this.previa = null; this.erroPrevia = true; this.carregando = false; },
+      error: err => {
+        this.previa = null; this.erroPrevia = true; this.carregando = false;
+        this.motivoErro = mensagemErroVendaFutura(err, 'Não foi possível carregar a prévia do vínculo.');
+      },
     });
   }
 

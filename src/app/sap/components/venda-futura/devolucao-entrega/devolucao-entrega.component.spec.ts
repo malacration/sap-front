@@ -2,7 +2,7 @@ import { chaveGuardada } from '../../../../core/guardados-por-usuario';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { BatchStockService } from '../../../../modulos/sap-shared/_services/BatchStockService';
 import { SelecaoLoteComponent } from '../../../../modulos/sap-shared/componentes/selecao-lote/selecao-lote.component';
 import { TableComponent } from '../../../../shared/components/table/table.component';
@@ -43,6 +43,29 @@ describe('DevolucaoEntregaComponent', () => {
     const c = criar(); c.ngOnInit();
     const linha = Object.assign(new DocumentLines(), { DocObjectCode: 'oInvoices', DocumentStatus: 'bost_Close', U_vf_estornada: 0 });
     expect(linha.getActions().map(a => a.retorno.type)).toEqual(['emitirDevolucao']);
+  });
+
+  it('a slow preview does not lock the dialog: changing, closing or leaving cancels it, and confirming waits for the new one', () => {
+    const respostas: Subject<any>[] = []; const c = criar({ previaSelecao: () => { const r = new Subject<any>(); respostas.push(r); return r; } });
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia();
+    expect([c.calculando, c.executando, c.podeConsultar]).toEqual([true, false, false]);
+    c.alterar(); expect(respostas[0].observed).toBeFalse(); expect(c.calculando).toBeFalse();
+    c.consultarPrevia(); respostas[1].next(previa); expect(c.podeConfirmar).toBeTrue();
+    c.consultarPrevia(); expect(c.podeConfirmar).toBeFalse(); c.cancelarLeituras(); expect(respostas[2].observed).toBeFalse();
+    c.consultarPrevia(); c.ngOnDestroy(); expect(respostas[3].observed).toBeFalse();
+  });
+
+  it('a preview that SAP does not answer in time offers another try, without an error alert', () => {
+    const c = criar({ previaSelecao: jasmine.createSpy().and.returnValues(throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO', mensagem: 'x' } })), of(previa)) });
+    const erro = spyOn((c as any).alertService, 'error'); c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia();
+    expect([c.previaDemorou, c.calculando]).toEqual([true, false]); expect(erro).not.toHaveBeenCalled();
+    c.consultarPrevia(); expect(c.previaDemorou).toBeFalse(); expect(c.podeConfirmar).toBeTrue();
+  });
+
+  it('opening another note while the first one still loads reads the new note only', () => {
+    const notas: Record<number, Subject<any>> = { 1: new Subject(), 2: new Subject() }; const c = criar({ itens: (_: number, nota: number) => notas[nota] });
+    c.abrir(658, 1); c.abrir(658, 2); expect(notas[1].observed).toBeFalse(); expect(c.nota).toBe(2); expect(c.carregando).toBeTrue();
+    notas[2].next(itens); expect(c.itens).toBe(itens as any); expect(c.carregando).toBeFalse();
   });
 
   it('requires server preview and invalidates it after a selection change', () => {

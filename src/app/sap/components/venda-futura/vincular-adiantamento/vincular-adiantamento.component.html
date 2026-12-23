@@ -3,12 +3,13 @@
     <div class="text-center p-4">
       <i class="fas fa-sync-alt fa-spin fa-2x text-secondary"></i>
       <p class="mt-2 text-muted small">Consultando adiantamentos do contrato e do cliente...</p>
+      <app-sap-lento></app-sap-lento>
     </div>
   }
 
   @if (erroPrevia && !carregando) {
     <div class="alert alert-danger d-flex align-items-center justify-content-between erro-carregar-previa">
-      <span>Não foi possível carregar a prévia do vínculo.</span>
+      <span>{{ motivoErro }}</span>
       <button type="button" class="btn btn-sm btn-light ml-2 tentar-previa" (click)="carregar()">Tentar novamente</button>
     </div>
   }
@@ -101,6 +102,7 @@
     }
 
     <div class="text-right">
+      @if (carregando) { <app-sap-lento></app-sap-lento> }
       <button type="button" class="btn btn-outline-secondary btn-sm mr-2" [disabled]="carregando || executando" (click)="carregar()">
         <i class="fas fa-sync-alt" [class.fa-spin]="carregando"></i> Atualizar prévia
       </button>

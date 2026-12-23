@@ -1,5 +1,5 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { ComissaoService } from '../../../../modulos/sap-shared/_services/comissao.service';
@@ -99,6 +99,13 @@ describe('TrocaComponent - condicao de pagamento do contrato', () => {
       expect(component.podeConfirmar).toBeTrue();
     });
 
+    it('a busca lenta da condicao para ao tirar os produtos ou sair, e pode ser refeita', () => {
+      const buscas: Subject<any>[] = []; previa.and.callFake(() => { const r = new Subject<any>(); buscas.push(r); return r; });
+      component.changeItensNovos([item('3')]); expect(buscas[0].observed).toBeTrue(); component.changeItensNovos([]); expect(buscas[0].observed).toBeFalse();
+      component.changeItensNovos([item('3')]); buscas[1].error({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }); expect(component.condicaoDemorou).toBeTrue(); expect(component.carregandoCondicao).toBeFalse();
+      component.aplicaCondicaoDoContrato(); expect(component.condicaoDemorou).toBeFalse(); expect(buscas[2].observed).toBeTrue(); component.ngOnDestroy(); expect(buscas[2].observed).toBeFalse();
+    });
+
     it('digitacao durante a busca nao repete a chamada e vale o ultimo produto', () => {
       const resposta = new Subject<any>();
       previa.and.returnValue(resposta);
@@ -166,6 +173,23 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
       {} as any, {} as any, troca);
     component.vendaFutura = Object.assign(new VendaFutura(), { DocEntry: 658, U_condicaoPagamento: 15 });
   });
+
+  it('mudar os itens cancela na hora a previa que ainda repete; tirar tudo tambem, e sair tambem', fakeAsync(() => {
+    const respostas: Subject<any>[] = []; troca.previa.and.callFake(() => { const r = new Subject<any>(); respostas.push(r); return r; });
+    component.ngOnInit(); retirar(); component.agendarPrevia(); tick(400); expect(respostas[0].observed).toBeTrue();
+    retirar(2); component.agendarPrevia(); expect(respostas[0].observed).toBeFalse(); expect(component.podeConfirmar).toBeFalse();
+    tick(399); expect(respostas.length).toBe(1); tick(1); expect(respostas[1].observed).toBeTrue();
+    component.itensRetirados = []; component.agendarPrevia(); expect(respostas[1].observed).toBeFalse(); tick(400); expect(respostas.length).toBe(2); expect(component.carregandoPrevia).toBeFalse();
+    retirar(); component.agendarPrevia(); tick(400); component.ngOnDestroy(); expect(respostas[2].observed).toBeFalse();
+  }));
+
+  it('SAP lento: a previa pode ser pedida de novo; uma recusa nao oferece isso', fakeAsync(() => {
+    component.ngOnInit(); retirar(); troca.previa.and.returnValue(throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO', mensagem: 'A consulta está demorando.' } })));
+    component.agendarPrevia(); tick(400); expect(component.previaDemorou).toBeTrue(); expect(component.erroPrevia).toContain('demorando'); expect(component.podeConfirmar).toBeFalse();
+    troca.previa.and.returnValue(of(previaOk())); component.agendarPrevia(); expect(component.previaDemorou).toBeFalse(); tick(400); expect(component.podeConfirmar).toBeTrue();
+    troca.previa.and.returnValue(throwError(() => ({ status: 409, error: { mensagem: 'Contrato ocupado.' } }))); component.agendarPrevia(); tick(400); expect(component.previaDemorou).toBeFalse();
+    component.ngOnDestroy();
+  }));
 
   it('troca so de entrada pode ser confirmada', () => {
     component.itensNovos = [Object.assign(new Item(), { ItemCode: 'B', PriceList: '3', UnitPrice: 53, quantidade: 10 })];

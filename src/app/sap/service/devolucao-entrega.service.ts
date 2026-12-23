@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
-import { aguardarOperacao } from './aguardar-operacao';
+import { aguardarOperacao, aguardarPrevia, copiaDoPedido } from './aguardar-operacao';
 import { OperacaoContrato } from './adiantamento-contrato.service';
 import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
@@ -60,11 +60,11 @@ export class DevolucaoEntregaService {
   }
 
   itens(contrato: number, nota: number): Observable<ItensDevolucao> {
-    return this.http.get<ItensDevolucao>(`${this.url}/${contrato}/entregas/${nota}/devolucao/itens`, this.erroNaTela());
+    return aguardarPrevia(this.http.get<ItensDevolucao>(`${this.url}/${contrato}/entregas/${nota}/devolucao/itens`, this.erroNaTela()));
   }
 
   previaSelecao(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<PreviaDevolucaoV2> {
-    return this.http.post<PreviaDevolucaoV2>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`, pedido, this.erroNaTela());
+    return aguardarPrevia(this.http.post<PreviaDevolucaoV2>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`, copiaDoPedido(pedido), this.erroNaTela()));
   }
 
   devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<OperacaoContrato> {

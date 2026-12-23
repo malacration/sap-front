@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { EventoContrato, HistoricoContratoService } from '../../../service/historico-contrato.service';
 
 /** Nome do documento do SAP pela tabela que o backend manda (DocTipo). */
@@ -17,7 +18,7 @@ const DOCUMENTOS: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
-export class HistoricoContratoComponent implements OnChanges {
+export class HistoricoContratoComponent implements OnChanges, OnDestroy {
 
   @Input()
   idContrato: number
@@ -34,13 +35,21 @@ export class HistoricoContratoComponent implements OnChanges {
     this.carregar()
   }
 
+  private leitura: Subscription
+
+  /** A leitura pode repetir por varios segundos: nao continua depois de sair nem responde por outro contrato. */
+  ngOnDestroy(): void {
+    this.leitura?.unsubscribe()
+  }
+
   carregar(): void {
+    this.leitura?.unsubscribe()
     if (!this.idContrato)
       return
     this.loading = true
     this.erro = null
     this.semPermissao = false
-    this.service.listar(this.idContrato).subscribe({
+    this.leitura = this.service.listar(this.idContrato).subscribe({
       next: it => { this.eventos = [...(it ?? [])].reverse(); this.loading = false; this.ref.markForCheck() },
       error: e => {
         this.eventos = []

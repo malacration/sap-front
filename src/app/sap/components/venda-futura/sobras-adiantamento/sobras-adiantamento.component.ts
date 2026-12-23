@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { SobraAdiantamento, SobraAdiantamentoService } from '../../../service/sobra-adiantamento.service';
 
 /**
@@ -12,7 +13,7 @@ import { SobraAdiantamento, SobraAdiantamentoService } from '../../../service/so
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
-export class SobrasAdiantamentoComponent implements OnChanges {
+export class SobrasAdiantamentoComponent implements OnChanges, OnDestroy {
 
   @Input()
   idContrato: number
@@ -27,12 +28,20 @@ export class SobrasAdiantamentoComponent implements OnChanges {
     this.carregar()
   }
 
+  private leitura: Subscription
+
+  /** A leitura pode repetir por varios segundos: nao continua depois de sair nem responde por outro contrato. */
+  ngOnDestroy(): void {
+    this.leitura?.unsubscribe()
+  }
+
   carregar(): void {
+    this.leitura?.unsubscribe()
     if (!this.idContrato)
       return
     this.loading = true
     this.erro = false
-    this.service.listar(this.idContrato).subscribe({
+    this.leitura = this.service.listar(this.idContrato).subscribe({
       next: it => { this.sobras = it ?? []; this.loading = false; this.ref.markForCheck() },
       error: () => { this.sobras = []; this.erro = true; this.loading = false; this.ref.markForCheck() }
     })

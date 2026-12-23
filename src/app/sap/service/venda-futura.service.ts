@@ -56,7 +56,7 @@ export class VendaFuturaService{
 
     /** Forma de pagamento e parcelamento do pedido de origem, para a minuta do contrato. */
     negociacao(docEntry : number): Observable<NegociacaoContrato> {
-      return this.http.get<NegociacaoContrato>(`${this.url}/${docEntry}/negociacao`)
+      return aguardarPrevia(this.http.get<NegociacaoContrato>(`${this.url}/${docEntry}/negociacao`, this.erroNaTela()))
     }
 
     get(id : string): Observable<VendaFutura> {

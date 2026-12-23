@@ -57,7 +57,7 @@
                 <button class="dropdown-item" type="button" [disabled]="equalizando || contratoEncerrado" [title]="motivoBloqueioEncerrado"
                   (click)="menuAberto = null; equalizarTitulos()">
                   <i class="fas" [ngClass]="equalizando ? 'fa-sync-alt fa-spin' : 'fa-scale-balanced'"></i>
-                  {{ equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
+                  {{ consultandoEqualizacao ? 'Consultando...' : equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
                 </button>
               }
               @if (podeGerarPix && pode('gerarPix')) {
@@ -170,6 +170,12 @@
           <div class="alert alert-danger erro-equalizacao" role="alert">
             {{ erroEqualizacao }}
             <button type="button" class="btn btn-sm btn-light ml-2" (click)="equalizarTitulos()">Tentar de novo</button>
+          </div>
+        }
+        @if (consultandoEqualizacao) {
+          <div class="alert alert-info consulta-equalizacao" role="status">
+            <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando os títulos do contrato...
+            <app-sap-lento></app-sap-lento>
           </div>
         }
         @if (consultandoEncerramento) {
@@ -647,6 +653,13 @@
           <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoDados ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
           {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoDados ? 'Carregando dados...' : 'Baixar PDF') }}
         </button>
+        @if (gerarPdfComponent?.carregandoNegociacao) { <app-sap-lento></app-sap-lento> }
+        @if (gerarPdfComponent?.erroNegociacao) {
+          <small class="d-block text-danger erro-negociacao-minuta" role="status">
+            Não foi possível carregar a forma de pagamento e o parcelamento: saem em branco na minuta.
+            <button type="button" class="btn btn-link btn-sm p-0" (click)="gerarPdfComponent.carregaNegociacao()">Tentar de novo</button>
+          </small>
+        }
         @if (gerarPdfComponent?.erroCliente) {
           <small class="d-block text-danger erro-cliente-minuta" role="status">
             Não foi possível carregar o cadastro do cliente: endereço e CPF/CNPJ saem em branco na minuta.

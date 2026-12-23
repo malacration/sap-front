@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
@@ -7,7 +8,7 @@ import { OperacaoContrato } from '../../../service/adiantamento-contrato.service
 import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
 import { chaveGuardada, entradaVenceu, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
-import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
+import { emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
 @Component({
@@ -24,6 +25,8 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   quantidades: Record<number, number> = {};
   lotesSelecionados: Record<number, BatchStock[]> = {};
   lotesDisponiveis: Record<number, BatchStock[]> = {};
+  /** Lendo a previa: nada e gravado, entao a tela continua livre para mudar ou fechar. */
+  calculando = false; previaDemorou = false;
   carregando = false; executando = false; erroPrevia: string | null = null; erroItens = false;
   resultado: OperacaoContrato | null = null;
   pendente: PedidoDevolucaoV2 | null = null;
@@ -48,7 +51,21 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   /** Sair da tela fecha a pergunta aberta, e a resposta que ainda chegar vale como nao. */
   ngOnDestroy(): void {
     this.saiu = true;
+    this.cancelarLeituras();
     if (this.perguntaAberta) this.alertService.fechar();
+  }
+
+  private leituraItens: Subscription;
+  private leituraPrevia: Subscription;
+
+  /** Uma leitura pode repetir por varios segundos: fechar, sair ou abrir outra nota a encerra. */
+  cancelarLeituras(): void {
+    this.leituraItens?.unsubscribe(); this.carregando = false;
+    this.cancelarPrevia();
+  }
+
+  private cancelarPrevia(): void {
+    this.leituraPrevia?.unsubscribe(); this.calculando = this.previaDemorou = false;
   }
 
   private perguntar(texto: string): ReturnType<AlertService['confirm']> {
@@ -62,7 +79,8 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
 
   abrir(contrato: number, nota: number, notaFiscal: string | number | null = null): void {
-    if (this.executando || this.carregando) return;
+    if (this.executando) return;
+    this.cancelarLeituras();
     this.contrato = contrato; this.nota = nota; this.notaFiscal = notaFiscal; this.itens = null; this.previa = null;
     this.quantidades = {}; this.lotesSelecionados = {}; this.lotesDisponiveis = {};
     this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.vencida = null; this.revisao++;
@@ -98,8 +116,9 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
 
   carregar(): void {
+    this.cancelarLeituras();
     this.carregando = true; this.erroPrevia = null; this.erroItens = false;
-    this.service.itens(this.contrato, this.nota).subscribe({
+    this.leituraItens = this.service.itens(this.contrato, this.nota).subscribe({
       next: itens => {
         this.itens = itens;
         this.lotesDisponiveis = Object.fromEntries(itens.linhas.map(l => [l.linha, l.lotes.map(b => Object.assign(new BatchStock(), {
@@ -111,7 +130,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     });
   }
 
-  alterar(): void { this.previa = null; this.revisao++; }
+  alterar(): void { this.cancelarPrevia(); this.previa = null; this.revisao++; }
   editarLotes(linha: number): void {
     delete this.lotesSelecionados[linha];
     this.quantidades[linha] = 0;
@@ -134,7 +153,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     return !Number.isFinite(q) || q < 0 || q > disponivel;
   }
   get podeConsultar(): boolean {
-    return !!this.itens && !this.pendente && !this.executando && !this.carregando && !this.resultado &&
+    return !!this.itens && !this.pendente && !this.executando && !this.calculando && !this.carregando && !this.resultado &&
       this.itens.bloqueios.length === 0 && this.linhasPedidas.length > 0 && !this.itens.linhas.some(l => this.quantidadeInvalida(l.linha));
   }
   get podeConfirmar(): boolean {
@@ -142,12 +161,12 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
   consultarPrevia(): void {
     if (!this.podeConsultar) return;
-    const revisao = this.revisao;
     const pedido: PedidoDevolucaoV2 = { chave: this.chave, linhas: this.linhasPedidas };
-    this.executando = true;
-    this.service.previaSelecao(this.contrato, this.nota, pedido).subscribe({
-      next: previa => { if (revisao === this.revisao) this.previa = previa; this.executando = false; this.ref.markForCheck(); },
-      error: err => { this.executando = false; if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
+    this.cancelarPrevia();
+    this.calculando = true;
+    this.leituraPrevia = this.service.previaSelecao(this.contrato, this.nota, pedido).subscribe({
+      next: previa => { this.previa = previa; this.calculando = false; this.ref.markForCheck(); },
+      error: err => { this.calculando = false; this.previaDemorou = emAndamento(err); if (!this.previaDemorou && !semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
     });
   }
   confirmar(): void {

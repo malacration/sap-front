@@ -10,6 +10,9 @@ const repetindo = signal(0);
 /** Alguma leitura ja recebeu EM_ANDAMENTO e ainda repete: a area de carregamento explica a demora (app-sap-lento). */
 export const sapLento = computed(() => repetindo() > 0);
 
+/** O corpo de uma previa repetida: o formulario pode mudar entre uma tentativa e outra, e o pedido tem de ser o mesmo. */
+export const copiaDoPedido = <T>(pedido: T): T => JSON.parse(JSON.stringify(pedido));
+
 /** Repetir o mesmo pedido espera pela mesma leitura; so EM_ANDAMENTO repete, qualquer outro erro segue para a tela. */
 export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => defer(() => {
   let contada = false;

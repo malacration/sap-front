@@ -1,6 +1,6 @@
-<app-modal #modal [title]="'Emitir devolução da entrega'" [fechamentoBloqueado]="executando">
+<app-modal #modal [title]="'Emitir devolução da entrega'" [fechamentoBloqueado]="executando" (showChange)="cancelarLeituras()">
   <div class="p-2">
-    @if (carregando) { <p>Consultando itens e devoluções anteriores...</p> }
+    @if (carregando) { <p>Consultando itens e devoluções anteriores... <app-sap-lento></app-sap-lento></p> }
     @if (erroPrevia) {
       <div class="alert alert-danger d-flex align-items-center justify-content-between erro-itens">
         <span>{{ erroPrevia }}</span>
@@ -65,7 +65,16 @@
           </tbody>
         </table>
       </div>
-      <button class="btn btn-primary mr-2" [disabled]="!podeConsultar" (click)="consultarPrevia()">Calcular prévia</button>
+      <button class="btn btn-primary mr-2" [disabled]="!podeConsultar" (click)="consultarPrevia()">
+        @if (calculando) { <i class="fas fa-sync-alt fa-spin"></i> Calculando... } @else { Calcular prévia }
+      </button>
+      @if (calculando) { <app-sap-lento></app-sap-lento> }
+      @if (previaDemorou) {
+        <div class="alert alert-warning mt-2 previa-demorou" role="alert">
+          O cálculo da prévia está demorando mais que o normal. Nada foi gravado.
+          <button type="button" class="btn btn-sm btn-light ml-2" (click)="consultarPrevia()">Tentar de novo</button>
+        </div>
+      }
       @if (previa) {
         @if (previa.selecao) {
           <p class="mt-2">Valor estimado da devolução: <b>{{ moeda(previa.selecao.valorDevolucao) }}</b></p>
@@ -73,7 +82,7 @@
         @for (bloqueio of previa.bloqueios; track $index) {
           <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}
             @if (naoVerificado(bloqueio)) {
-              <button type="button" class="btn btn-sm btn-light ml-2 conferir-de-novo" [disabled]="executando" (click)="consultarPrevia()">Tentar novamente</button>
+              <button type="button" class="btn btn-sm btn-light ml-2 conferir-de-novo" [disabled]="executando || calculando" (click)="consultarPrevia()">Tentar novamente</button>
             }
           </div>
         }

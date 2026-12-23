@@ -2,6 +2,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
+import { aguardarPrevia } from './aguardar-operacao';
 import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
 /**
@@ -36,7 +37,7 @@ export class HistoricoContratoService {
 
   /** A aba mostra o proprio erro, inclusive a falta de permissao. */
   listar(idContrato: number): Observable<EventoContrato[]> {
-    return this.http.get<EventoContrato[]>(`${this.url}/${idContrato}/historico`,
-      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
+    return aguardarPrevia(this.http.get<EventoContrato[]>(`${this.url}/${idContrato}/historico`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }))
   }
 }

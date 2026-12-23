@@ -10,9 +10,10 @@ import { PedidoTroca } from '../../../model/venda/pedido-troca';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { CondicaoPagamento, CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
-import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
-import { catchError, debounceTime, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { Observable, Subject, Subscription, forkJoin, of, timer } from 'rxjs';
+import { catchError, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
+import { emAndamento } from '../../../service/aguardar-operacao';
 import { mensagemErroVendaFutura, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
 
@@ -81,6 +82,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
   //Contrato antigo nao guarda a condicao: vem da previa (a do pedido original) e o back grava junto com a troca.
   private condicaoDoPedido : number | null = null
   private buscaCondicao : Observable<number> | null = null
+  private condicaoSub : Subscription | null = null
+  condicaoDemorou = false
   private prazosPorTabela = new Map<string, Observable<Array<CondicaoPagamento>>>()
 
   //Previa (POST troca/previa): mesma regra do POST troca, sem gravar. O botao de confirmar so
@@ -88,6 +91,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
   previa : PreviaTroca | null = null
   carregandoPrevia = false
   previaDesatualizada = false
+  /** O SAP nao respondeu a tempo: a mesma previa pode ser pedida de novo. */
+  previaDemorou = false
   erroPrevia : string | null = null
   private previaPedida = new Subject<void>()
   private previaSub : Subscription | null = null
@@ -121,13 +126,14 @@ export class TrocaComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.branchId = this.vendaFutura.U_filial
     this.previaSub = this.previaPedida.pipe(
-      debounceTime(400),
-      switchMap(() => this.carregarPrevia())
+      // uma mudanca cancela na hora a previa anterior, que pode estar repetindo; a nova espera a digitacao parar
+      switchMap(() => timer(400).pipe(switchMap(() => this.carregarPrevia())))
     ).subscribe()
   }
 
   ngOnDestroy(): void {
     this.previaSub?.unsubscribe()
+    this.condicaoSub?.unsubscribe()
     // a pergunta aberta nao pode ficar na tela depois de sair do contrato
     if (this.decisao || this.confirmando) this.alertService.fechar()
   }
@@ -201,13 +207,14 @@ export class TrocaComponent implements OnInit, OnDestroy {
     this.versaoPedido++
     this.previaMudouNaConfirmacao = false
     this.previaDesatualizada = true
+    this.previaDemorou = false
     if(!this.temAlteracao){
       this.previa = null
       this.erroPrevia = null
       this.previaDesatualizada = false
       this.carregandoPrevia = false
-      return
     }
+    // sem alteracao nada e calculado, mas a previa anterior precisa parar
     this.previaPedida.next()
   }
 
@@ -232,6 +239,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
           return
         this.previa = previa
         this.erroPrevia = null
+        this.previaDemorou = false
         this.previaDesatualizada = false
         this.carregandoPrevia = false
       }),
@@ -240,6 +248,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
           return of(null)
         this.previa = null
         this.erroPrevia = mensagemErroVendaFutura(e, 'Não foi possível calcular a troca. Revise os itens e tente novamente.');
+        this.previaDemorou = emAndamento(e)
         this.previaDesatualizada = false
         this.carregandoPrevia = false
         return of(null)
@@ -563,10 +572,12 @@ export class TrocaComponent implements OnInit, OnDestroy {
    * exatamente como a tela de venda faz (DocumentStatementComponent.changeCondicaoPagamento).
    * O percentual depende da tabela de preco de cada produto, por isso a busca e por tabela.
    */
-  private aplicaCondicaoDoContrato(){
+  aplicaCondicaoDoContrato(){
     const seq = ++this.condicaoSeq
+    this.condicaoDemorou = false
     const tabelas = [...new Set(this.itensNovos.map(it => String(it.PriceList)))]
     if(tabelas.length == 0){
+      this.condicaoSub?.unsubscribe()
       this.carregandoCondicao = false
       this.pendenciasCondicao = []
       this.agendarPrevia()
@@ -575,7 +586,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
     const condicao = this.vendaFutura?.U_condicaoPagamento ?? this.condicaoDoPedido
     this.carregandoCondicao = true
     if(condicao == null){
-      this.condicaoPelaPrevia().subscribe({
+      const anterior = this.condicaoSub
+      this.condicaoSub = this.condicaoPelaPrevia().subscribe({
         next : () => {
           if(seq == this.condicaoSeq)
             this.aplicaCondicaoDoContrato()
@@ -584,10 +596,13 @@ export class TrocaComponent implements OnInit, OnDestroy {
           if(seq != this.condicaoSeq)
             return
           this.carregandoCondicao = false
+          this.condicaoDemorou = emAndamento(e)
           this.pendenciasCondicao = [mensagemErroVendaFutura(e, 'Não foi possível identificar a condição de pagamento do pedido original. Remova e adicione o produto novamente.')]
           this.agendarPrevia()
         }
       })
+      // so depois de entrar na busca em curso: sair antes a cancelaria
+      anterior?.unsubscribe()
       return
     }
     forkJoin(tabelas.map(tabela => this.prazosDaTabela(tabela).pipe(
@@ -629,7 +644,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
         return this.condicaoDoPedido = previa.condicaoPagamento
       }),
       finalize(() => this.buscaCondicao = null),
-      shareReplay(1))
+      shareReplay({ bufferSize: 1, refCount: true }))
     return this.buscaCondicao
   }
 
