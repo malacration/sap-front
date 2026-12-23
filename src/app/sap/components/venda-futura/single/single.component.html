@@ -175,6 +175,7 @@
         @if (consultandoEncerramento) {
           <div class="alert alert-info consulta-encerramento" role="status">
             <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando se o contrato pode ser cancelado...
+            <app-sap-lento></app-sap-lento>
           </div>
         }
         @if (encerramentoDemorou) {
@@ -247,7 +248,7 @@
           <dd class="col-sm-9">
             @if (selected.itensLoading) {
               <i class="fas fa-sync-alt fa-spin text-secondary mr-1"></i>
-              <app-sap-lento class="text-left"></app-sap-lento>
+              <app-sap-lento></app-sap-lento>
             }
             @if (!selected.itensLoading) {
               <span>{{ selected.totalCurrency }}</span>
@@ -502,6 +503,8 @@
         <div class="overlay overlay-emissao d-flex align-items-center justify-content-center flex-column">
           <i class="fas fa-3x fa-sync-alt fa-spin"></i>
           <p class="mt-3">{{ faseEmissao === 'GERANDO' ? 'Gerando adiantamentos, aguarde...' : 'Conferindo os adiantamentos do contrato...' }}</p>
+          <!-- so na previa: depois do envio, "tentando de novo" pareceria repetir a geracao -->
+          @if (faseEmissao === 'PREVIA') { <app-sap-lento></app-sap-lento> }
         </div>
       }
       @if (gerarPixLoading) {

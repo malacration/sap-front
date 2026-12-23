@@ -9,6 +9,8 @@ import { AdiantamentoContratoService } from '../../../service/adiantamento-contr
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { defer, of, throwError, Subject } from 'rxjs';
+import { aguardarPrevia } from '../../../service/aguardar-operacao';
+import { SapLentoComponent } from '../../../../shared/components/sap-lento/sap-lento.component';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -1023,6 +1025,22 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
       trocou.encerrarContrato(); trocou.selected = { DocEntry: 2, U_status: 'aberto' }; tick(60000);
       expect(trocou.alertService.confirm).not.toHaveBeenCalled(); expect(trocou.encerrando).toBeFalse();
     }));
+    it('tela: SAP lento aparece nas prévias de cancelamento e de adiantamentos, e nunca depois de enviar a geração', () => {
+      const servicos = [DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService];
+      TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, SapLentoComponent], schemas: [NO_ERRORS_SCHEMA],
+        providers: [...servicos.map(provide => ({ provide, useValue: {} })), { provide: AuthService, useValue: { hasRole: () => true } }] });
+      spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+      const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
+      c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); c.consultandoEncerramento = true; c.loadingCriaBoletos = true; c.faseEmissao = 'PREVIA';
+      const texto = (area: string) => { f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.querySelector(area).textContent; };
+      const areas = ['.consulta-encerramento', '.overlay-emissao']; areas.forEach(it => expect(texto(it)).not.toContain('O SAP está lento'));
+      const leitura = aguardarPrevia(throwError(() => demora)).subscribe();
+      try {
+        areas.forEach(it => expect(texto(it)).toContain('O SAP está lento; tentando de novo...'));
+        c.faseEmissao = 'GERANDO'; expect(texto('.overlay-emissao')).toContain('Gerando'); expect(texto('.overlay-emissao')).not.toContain('O SAP está lento');
+      } finally { leitura.unsubscribe(); }
+      expect(texto('.consulta-encerramento')).not.toContain('O SAP está lento');
+    });
     it('tela: mostra a consulta em andamento e, no fim, o aviso com o botão', () => {
       const servicos = [DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService];
       TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent], schemas: [NO_ERRORS_SCHEMA],
