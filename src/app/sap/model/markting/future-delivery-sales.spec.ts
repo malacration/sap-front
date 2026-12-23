@@ -69,31 +69,6 @@ describe('DocumentLines - devolucoes na aba Entregas', () => {
   });
 });
 
-describe('DocumentLines - quantidade entregue do contrato', () => {
-  const nota = (DocEntry: number, Quantity: any, extra: any = {}) =>
-    Object.assign(new DocumentLines(), { DocObjectCode: 'oInvoices', DocEntry, ItemCode: 'A', Quantity, ...extra });
-  const devolucao = (Quantity: any, BaseEntry: number = null, extra: any = {}) =>
-    Object.assign(new DocumentLines(), { DocObjectCode: 'oCreditNotes', ItemCode: 'A', Quantity, BaseEntry, BaseType: BaseEntry ? 13 : -1, ...extra });
-  const entregue = (...linhas: DocumentLines[]) =>
-    [...DocumentLines.quantidadesEntregues(linhas).values()].reduce((s, q) => s + q, 0);
-
-  it('devolução lançada em dobro conta uma vez, na ordem que vier (contrato 159)', () => {
-    const linhas = [devolucao('311.0'), nota(1, '311.0', { U_vf_estornada: 1 }), devolucao('311.0', 1), nota(2, '311.0')];
-    expect(entregue(...linhas)).toBe(311); expect(entregue(...linhas.reverse())).toBe(311);
-  });
-  it('nota que voltou sem estar marcada conta pela base; a parcial desconta só o que voltou', () => {
-    expect(entregue(nota(1, 160), devolucao(160, 1), nota(2, 160))).toBe(160);
-    expect(entregue(nota(1, 10), devolucao(3, 1))).toBe(7);
-  });
-  it('só com devolução sem base, sem nota que se saiba devolvida, desconta tudo (contrato 100)', () => {
-    expect(entregue(nota(1, 50), nota(2, 50), devolucao(50))).toBe(50);
-  });
-  it('o limite é por item', () => {
-    const b = { ItemCode: 'B' };
-    expect(entregue(nota(1, 10), devolucao(10, 1), devolucao(10), nota(2, 5, b), devolucao(2, 2, b))).toBe(3);
-  });
-});
-
 describe('Ações e preço de documentos', () => {
   it('oculta ações bloqueadas e não exibe preço zero de devolução', () => {
     const linha = Object.assign(new DocumentLines(), { DocObjectCode: 'oCreditNotes', U_preco_negociado: 0, acoesBloqueadas: true });

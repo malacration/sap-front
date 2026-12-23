@@ -14,6 +14,21 @@ import {
 import Big from 'big.js';
 import { ReplaceFilial } from '../../../utils/replaceFilial';
 
+/** GET /contrato-venda-futura/{id}/saldo: uma entrada por codigo de item, com as linhas dele somadas. */
+export interface SaldoItemContrato {
+  item: string;
+  contratado: number;
+  /** Liquido de devolucao. */
+  entregue: number;
+  /** Em cotacao ou pedido de retirada aberto; nao inclui retirada que ainda espera autorizacao. */
+  reservado: number;
+  /** contratado - entregue; negativo quando foi entregue a mais. */
+  aEntregar: number;
+}
+
+/** Tira o ruido da subtracao em ponto flutuante; a quantidade do SAP tem 6 casas. */
+const quantidadePositiva = (valor: number): number => Math.max(0, Number(valor.toFixed(6)));
+
 export class VendaFutura {
   U_orderDocEntry: number;
   U_cardCode: string;
@@ -62,6 +77,24 @@ export class VendaFutura {
   entregas: Array<FutureDeliverySales> = null;
   entregaLoading = false;
   itensLoading = false;
+
+  /** Nulo enquanto nao foi lido ou se a leitura falhou: nunca tratar como saldo zero. */
+  saldo: SaldoItemContrato[] | null = null;
+
+  /** As linhas e o saldo chegam em qualquer ordem. */
+  definirItens(itens: LinhaItem[]): void { this.AR_CF_LINHACollection = itens; this.ligarSaldo(); }
+  definirSaldo(saldo: SaldoItemContrato[] | null): void { this.saldo = saldo; this.ligarSaldo(); }
+
+  private ligarSaldo(): void {
+    const linhas = this.AR_CF_LINHACollection ?? [];
+    linhas.forEach(linha => {
+      linha.saldo = this.saldo?.find(it => it.item === linha.U_itemCode) ?? null;
+      linha.itemRepetido = linhas.filter(it => it.U_itemCode === linha.U_itemCode).length > 1;
+    });
+  }
+
+  /** O saldo e do item: com ele em mais de uma linha, nao da para dizer quanto e de cada uma. */
+  get temItemRepetido(): boolean { return (this.AR_CF_LINHACollection ?? []).some(it => it.itemRepetido); }
 
   routerLinkPn(): RouteLink {
     return new RouteLink(
@@ -205,15 +238,22 @@ export class LinhaItem {
   U_MeasureUnit: string;
   LineId: number;
   VisOrder: number;
-  entregue: number = 0;
-  produtoEntregueLoading: boolean = false;
+  /** Saldo do ITEM no contrato, igual em todas as linhas dele. Nulo = nao se sabe. */
+  saldo: SaldoItemContrato | null = null;
+  itemRepetido = false;
 
   get total() {
     return this.U_precoNegociado * this.U_quantity;
   }
 
+  /** O maximo que a linha aceita: o que falta entregar do item, ate a quantidade contratada nela. */
   get qtdDisponivel(): number {
-    return this.U_quantity - this.entregue;
+    return this.saldo ? Math.min(this.U_quantity, quantidadePositiva(this.saldo.aEntregar)) : 0;
+  }
+
+  /** O que ainda pode ser retirado do item: desconta tambem o que ja esta em outra retirada aberta. */
+  get saldoRetiradaItem(): number {
+    return this.saldo ? quantidadePositiva(this.saldo.aEntregar - this.saldo.reservado) : 0;
   }
 
   get totalCurrency() {
@@ -226,12 +266,14 @@ export class LinhaItem {
 
   /** Texto para a tabela, que deixa em branco o numero 0. */
   get quantidadeDisponivel(): string {
-    return this.qtdDisponivel.toString();
+    return this.saldo ? this.textoDoItem(quantidadePositiva(this.saldo.aEntregar)) : '—';
   }
 
   get quantidadeEntregue() {
-    return this.produtoEntregueLoading
-      ? 'Carregando...'
-      : this.entregue.toString();
+    return this.saldo ? this.textoDoItem(this.saldo.entregue) : '—';
+  }
+
+  private textoDoItem(quantidade: number): string {
+    return quantidade.toString() + (this.itemRepetido ? ' (total do item)' : '');
   }
 }

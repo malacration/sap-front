@@ -1,4 +1,4 @@
-import { forkJoin, finalize } from 'rxjs';
+import { forkJoin, finalize, Subscription } from 'rxjs';
 import { Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
@@ -104,8 +104,8 @@ export class VendaFuturaSingleComponent implements OnInit {
   get motivoBloqueioEncerrado(): string {
     if (this.selected?.U_status === 'cancelado') return 'Contrato cancelado: não há o que cancelar nem cobrar.';
     if (!this.contratoEncerrado) return '';
-    if (this.loadingEntregas) return 'Conferindo o saldo do contrato...';
-    if (this.erroEntregas) return 'Não foi possível conferir o saldo do contrato. Tente novamente na aba Entregas.';
+    if (this.loadingSaldo) return 'Conferindo o saldo do contrato...';
+    if (this.erroSaldo) return 'Não foi possível conferir o saldo do contrato. Tente novamente na aba Produtos.';
     return 'Contrato concluído: entregas e financeiro já fechados.';
   }
 
@@ -115,12 +115,9 @@ export class VendaFuturaSingleComponent implements OnInit {
    * enquanto ele nao volta para aberto, o cabecalho explica a diferenca em vez de esconder.
    */
   get saldoDevolvido(): number {
-    // com erro nas entregas o entregue fica zerado e o contrato inteiro pareceria disponivel
-    if (this.loadingEntregas || this.erroEntregas) return 0;
     if (this.selected?.U_status !== 'concluido' && this.selected?.U_status !== 'entregue') return 0;
-    const saldo = (this.selected?.AR_CF_LINHACollection ?? [])
-      .reduce((acc, it) => acc + Math.max(0, Number(it.qtdDisponivel) || 0), 0);
-    return saldo > 0.0001 ? saldo : 0;
+    // mesmo minimo do SaldoContratoVendaFuturaService.temSaldo
+    return (this.selected.saldo ?? []).filter(it => it.aEntregar >= 0.0001).reduce((acc, it) => acc + it.aEntregar, 0);
   }
 
   get saldoDevolvidoLabel(): string {
@@ -159,9 +156,10 @@ export class VendaFuturaSingleComponent implements OnInit {
     }
   }
 
-  erroBoletos = false; erroEntregas = false; erroPedidos = false; erroPendentes = false;
+  erroBoletos = false; erroEntregas = false; erroSaldo = false; erroPedidos = false; erroPendentes = false;
   loadingBoletos = true;
   loadingEntregas = true;
+  loadingSaldo = true;
   loadingPedidos = true;
   loadingPendentes = true;
   gerarPixLoading = false;
@@ -211,11 +209,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     this.carregarUsuario();
     this.carregarBoletos();
 
-    this.selected?.AR_CF_LINHACollection?.forEach(it => {
-      it.entregue = 0;
-      it.produtoEntregueLoading = true;
-    });
-
+    this.carregarSaldo();
     this.carregarEntregas();
     this.carregarPedidos();
 
@@ -225,12 +219,27 @@ export class VendaFuturaSingleComponent implements OnInit {
       this.loadingPendentes = false;
   }
 
+  private leituraSaldo: Subscription;
+
+  /** O saldo vem pronto do servidor, com a mesma conta que valida a retirada. Sem resposta, e erro, nunca saldo zero. */
+  carregarSaldo(): void {
+    this.leituraSaldo?.unsubscribe();
+    const contrato = this.selected;
+    this.loadingSaldo = true; this.erroSaldo = false;
+    contrato.definirSaldo(null);
+    this.leituraSaldo = this.vendaFuturaService.getSaldo(contrato.DocEntry).pipe(finalize(() => {
+      this.loadingSaldo = false;
+      this.atualizarBloqueioDasLinhas();
+    })).subscribe({
+      next: saldo => { if (saldo?.length) contrato.definirSaldo(saldo); else this.erroSaldo = true; },
+      error: () => this.erroSaldo = true,
+    });
+  }
+
   carregarEntregas(): void {
     this.loadingEntregas = true; this.erroEntregas = false;
-    this.selected?.AR_CF_LINHACollection?.forEach(it => { it.entregue = 0; it.produtoEntregueLoading = true; });
     this.vendaFuturaService.getEntregas(this.selected.DocEntry).pipe(finalize(() => {
       this.loadingEntregas = false;
-      this.selected?.AR_CF_LINHACollection?.forEach(it => it.produtoEntregueLoading = false);
       this.atualizarBloqueioDasLinhas();
     })).subscribe({ next: response => {
       this.entregasDocs = response;
@@ -238,23 +247,11 @@ export class VendaFuturaSingleComponent implements OnInit {
         entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
       );
       DocumentLines.anotarDevolucoes(this.entregas);
-
-      DocumentLines.quantidadesEntregues(this.entregas).forEach((quantidade, item) => {
-        const candidatos = this.selected?.AR_CF_LINHACollection?.filter(
-          it => it.U_itemCode == item.ItemCode?.toString()
-        ) ?? [];
-        const produto = candidatos.length === 1
-          ? candidatos[0]
-          : candidatos.find(it => Math.abs(it.U_precoNegociado - (item.U_preco_negociado ?? 0)) < 0.01);
-        if (produto)
-          produto.entregue += quantidade;
-      });
-
     }, error: () => { this.erroEntregas = true; this.entregas = []; this.entregasDocs = []; } });
 
   }
 
-  /** O bloqueio depende do saldo, que so existe depois de somar as entregas; as abas carregam em qualquer ordem. */
+  /** O bloqueio depende do saldo; ele e as abas carregam em qualquer ordem. */
   private atualizarBloqueioDasLinhas(): void {
     [...(this.entregas ?? []), ...(this.pendentesBaixa ?? [])].forEach(it => it.acoesBloqueadas = this.contratoEncerrado);
   }

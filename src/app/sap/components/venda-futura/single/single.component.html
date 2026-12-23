@@ -97,7 +97,7 @@
           @if (respondePeloContrato) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
-              [disabled]="loadingEntregas || erroEntregas" [attr.aria-expanded]="menuAberto === 'produtos'" (click)="toggleMenu('produtos')">
+              [disabled]="loadingSaldo || erroSaldo" [attr.aria-expanded]="menuAberto === 'produtos'" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
@@ -221,20 +221,23 @@
 
           <dd class="col-sm">
             <app-tabs>
-              <app-tab tabTitle="Produtos" [carregando]="loadingEntregas" [active]="true">
-                @if (erroEntregas) { <div class="alert alert-danger">Não foi possível carregar o saldo. <button type="button" class="btn btn-sm btn-light" (click)="carregarEntregas()">Tentar novamente</button></div> }
-                @if (loadingEntregas) {
+              <app-tab tabTitle="Produtos" [carregando]="loadingSaldo" [active]="true">
+                @if (erroSaldo) { <div class="alert alert-danger">Não foi possível carregar o saldo. <button type="button" class="btn btn-sm btn-light" (click)="carregarSaldo()">Tentar novamente</button></div> }
+                @if (loadingSaldo) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando produtos...</p>
                   </div>
                 }
-                @if (!loadingEntregas && !erroEntregas) {
+                @if (!loadingSaldo && !erroSaldo) {
                   <app-table
                     [content]="$safeNavigationMigration(selected?.AR_CF_LINHACollection)"
                     [definition]="definition"
                     (actionOutput)="action($event)">
                   </app-table>
+                  @if (selected?.temItemRepetido) {
+                    <p class="text-muted small mb-0">Há produto em mais de uma linha: a quantidade retirada e a disponível são o total do item no contrato, não o de cada linha.</p>
+                  }
                 }
               </app-tab>
 

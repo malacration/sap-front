@@ -494,7 +494,7 @@ describe('VendaFuturaSingleComponent - acoes conforme o status do contrato', () 
   const novo = (status: string) => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = Object.assign(new VendaFutura(), { DocEntry: 627, U_status: status });
-    c.loadingEntregas = false;
+    c.loadingSaldo = false;
     c.alertService = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
     c.vendaFuturaService = { previaAdiantamentos: jasmine.createSpy('previa').and.returnValue(of({ total: 0, saldo: 0, adiantamentos: [] })),
       previaEncerramento: jasmine.createSpy('previaEncerramento').and.returnValue(of({ devolver: [], bloqueios: [] })) };
@@ -526,11 +526,13 @@ describe('VendaFuturaSingleComponent - acoes conforme o status do contrato', () 
 });
 
 describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', () => {
+  const saldoDe = (contratado: number, entregue: number) => ({ item: 'A', contratado, entregue, reservado: 0, aEntregar: contratado - entregue });
   const novo = (status: string, contratado: number, entregue: number, loading = false) => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
-    const item = Object.assign(new LinhaItem(), { U_quantity: contratado, entregue });
-    c.selected = Object.assign(new VendaFutura(), { U_status: status, AR_CF_LINHACollection: [item] });
-    c.loadingEntregas = loading;
+    const item = Object.assign(new LinhaItem(), { U_itemCode: 'A', U_quantity: contratado });
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: status, AR_CF_LINHACollection: [item] });
+    c.selected.definirSaldo(loading ? null : [saldoDe(contratado, entregue)]);
+    c.loadingSaldo = loading;
     return c;
   };
 
@@ -540,43 +542,64 @@ describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', (
     expect(c.saldoDevolvidoLabel).toBe('3');
   });
 
-  it('concluido com saldo aceita as acoes; sem saldo, conferindo ou com erro nas entregas fica bloqueado', () => {
+  it('concluido com saldo aceita as acoes; sem saldo, conferindo ou com erro no saldo fica bloqueado', () => {
     expect(novo('concluido', 10, 7).contratoEncerrado).toBeFalse();
     expect(novo('concluido', 10, 7).motivoBloqueioEncerrado).toBe('');
     expect(novo('concluido', 10, 10).contratoEncerrado).toBeTrue();
     expect(novo('cancelado', 10, 7).contratoEncerrado).toBeTrue();
     const carregando = novo('concluido', 10, 7, true);
     expect(carregando.contratoEncerrado).toBeTrue(); expect(carregando.motivoBloqueioEncerrado).toContain('Conferindo');
-    const comErro = Object.assign(novo('concluido', 10, 0), { erroEntregas: true });
+    const comErro = Object.assign(novo('concluido', 10, 0, true), { loadingSaldo: false, erroSaldo: true });
     expect(comErro.saldoDevolvido).toBe(0); expect(comErro.contratoEncerrado).toBeTrue();
     expect(comErro.motivoBloqueioEncerrado).toContain('Tente novamente');
   });
-  it('libera as acoes das linhas depois de somar as entregas, em qualquer ordem de carga', () => {
-    for (const [entregue, bloqueada] of [[7, false], [10, true]] as const) {
+  it('libera as acoes das linhas depois de ler o saldo, em qualquer ordem de carga', () => {
+    for (const [entregue, bloqueada] of [[7, false], [10, true]] as const) for (const entregasAntes of [true, false]) {
       const c = novo('concluido', 10, 0, true);
-      c.selected.DocEntry = 1; c.selected.AR_CF_LINHACollection[0].U_itemCode = 'A';
       const pendente = { acoesBloqueadas: false };
       c.vendaFuturaService = {
-        listarPendentesBaixa: () => of([pendente]),
-        getEntregas: () => of([{ DocumentLines: [{ ItemCode: 'A', Quantity: entregue }], DocObjectCode: 'oInvoices' }]),
+        listarPendentesBaixa: () => of([pendente]), getSaldo: () => of([saldoDe(10, entregue)]),
+        getEntregas: () => of([{ DocumentLines: [{ ItemCode: 'A', Quantity: 1 }], DocObjectCode: 'oInvoices' }]),
       };
       c.carregarPendentesBaixa();
+      if (entregasAntes) { c.carregarEntregas(); expect(c.entregas[0].acoesBloqueadas).toBeTrue(); }
       expect(pendente.acoesBloqueadas).toBeTrue();
-      c.carregarEntregas();
+      c.carregarSaldo();
+      if (!entregasAntes) c.carregarEntregas();
       expect(c.entregas[0].acoesBloqueadas).toBe(bloqueada); expect(pendente.acoesBloqueadas).toBe(bloqueada);
     }
   });
 
-  it('devolucao lancada em dobro nao cria saldo: concluido 159 segue bloqueado, com 311 de 311', () => {
+  it('o saldo e o do servidor, nao a soma das notas: concluido 159 segue bloqueado, com 311 de 311', () => {
     const c = novo('concluido', 311, 0);
-    c.selected.DocEntry = 159; c.selected.AR_CF_LINHACollection[0].U_itemCode = 'A';
-    const doc = (DocObjectCode: string, DocEntry: number, linha = {}, extra = {}) =>
-      ({ DocObjectCode, DocEntry, ...extra, DocumentLines: [{ ItemCode: 'A', Quantity: '311.0', ...linha }] });
-    c.vendaFuturaService = { getEntregas: () => of([doc('oInvoices', 1, {}, { U_vf_estornada: 1 }), doc('oCreditNotes', 2),
-      doc('oCreditNotes', 3, { BaseType: 13, BaseEntry: 1 }), doc('oInvoices', 4)]) };
-    c.carregarEntregas();
-    expect(c.selected.AR_CF_LINHACollection[0].entregue).toBe(311);
+    const doc = (DocObjectCode: string, DocEntry: number) => ({ DocObjectCode, DocEntry, DocumentLines: [{ ItemCode: 'A', Quantity: '311.0' }] });
+    c.vendaFuturaService = { getSaldo: () => of([saldoDe(311, 311)]),
+      getEntregas: () => of([doc('oInvoices', 1), doc('oCreditNotes', 2), doc('oCreditNotes', 3), doc('oInvoices', 4)]) };
+    c.carregarSaldo(); c.carregarEntregas();
+    expect(c.selected.AR_CF_LINHACollection[0].quantidadeEntregue).toBe('311');
     expect(c.saldoDevolvido).toBe(0); expect(c.contratoEncerrado).toBeTrue();
+  });
+
+  it('falha, 204 e contrato desconhecido sao erro, nunca saldo zero; tentar de novo recupera', () => {
+    for (const resposta of [throwError(() => ({ status: 502 })), of(null), of([])]) {
+      const c = novo('concluido', 10, 7);
+      c.vendaFuturaService = { getSaldo: () => resposta };
+      c.carregarSaldo();
+      expect(c.erroSaldo).toBeTrue(); expect(c.loadingSaldo).toBeFalse();
+      expect(c.selected.AR_CF_LINHACollection[0].quantidadeDisponivel).toBe('—');
+      expect(c.motivoBloqueioEncerrado).toContain('aba Produtos');
+      c.vendaFuturaService = { getSaldo: () => of([saldoDe(10, 7)]) };
+      c.carregarSaldo();
+      expect(c.erroSaldo).toBeFalse(); expect(c.saldoDevolvido).toBe(3);
+    }
+  });
+
+  it('uma leitura nova descarta a anterior que ainda nao respondeu', () => {
+    const c = novo('concluido', 10, 0); const [antiga, nova] = [new Subject<any>(), new Subject<any>()];
+    c.vendaFuturaService = { getSaldo: jasmine.createSpy().and.returnValues(antiga, nova) };
+    c.carregarSaldo(); c.carregarSaldo();
+    antiga.next([saldoDe(10, 0)]); expect(c.loadingSaldo).toBeTrue(); expect(c.saldoDevolvido).toBe(0);
+    nova.next([saldoDe(10, 7)]); nova.complete(); expect(c.saldoDevolvido).toBe(3); expect(c.loadingSaldo).toBeFalse();
   });
 
   it('nao mostra nada para contrato aberto, entregue por completo ou enquanto carrega', () => {
@@ -784,7 +807,8 @@ describe('VendaFuturaSingleComponent - aba Produtos', () => {
     const f = TestBed.createComponent(TableComponent);
     const tela: any = new (VendaFuturaSingleComponent as any)(...Array(VendaFuturaSingleComponent.length).fill({}));
     f.componentInstance.definition = tela.definition;
-    f.componentInstance.content = [Object.assign(new LinhaItem(), { U_precoNegociado: 65, U_quantity: 10, entregue: 10 })];
+    f.componentInstance.content = [Object.assign(new LinhaItem(), { U_precoNegociado: 65, U_quantity: 10,
+      saldo: { item: 'A', contratado: 10, entregue: 10, reservado: 0, aEntregar: 0 } })];
     f.detectChanges();
     const textos = (seletor: string) => Array.from(f.nativeElement.querySelectorAll(seletor) as NodeListOf<HTMLElement>).map(e => e.textContent!.trim());
     expect(textos('tbody td')[textos('thead th').indexOf('Qtd. Disponível')]).toBe('0');

@@ -96,12 +96,24 @@ export class RetiradaComponent implements OnInit {
     this.enderecoEntrega = $event
   }
 
+  /** Quanto a linha ainda aceita: o saldo do item, menos o que ja entrou nesta retirada por outra linha dele, ate o contratado nela. */
+  disponivel(linha: LinhaItem | null): number {
+    if (!linha) return 0;
+    return Math.max(0, Math.min(linha.U_quantity, this.restante(linha)));
+  }
+
+  /** O que sobra do item depois do que esta nesta retirada. */
+  private restante(linha: LinhaItem): number {
+    const nesta = this.itensRetirados.filter(it => it.itemCode === linha.U_itemCode).reduce((s, it) => s + Number(it.quantidade), 0);
+    return Number((linha.saldoRetiradaItem - nesta).toFixed(6));
+  }
+
   get filteredItems(): Array<Option> {
     // Filtra os itens que já foram retirados
     const retiradosCodes = this.itensRetirados.map(it => it.itemCode+'-'+it.LineId);
     return this.vendaFutura?.AR_CF_LINHACollection?.filter(
-      item => item.qtdDisponivel > 0 && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
-    )?.map(it => new Option(it,it.U_description+" - Qtd: "+it.qtdDisponivel));
+      item => this.disponivel(item) > 0 && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
+    )?.map(it => new Option(it,it.U_description+" - Qtd: "+this.disponivel(it)));
   }
 
   selecionado($event){
@@ -114,7 +126,7 @@ export class RetiradaComponent implements OnInit {
       this.erroQuantidade = 'Selecione o produto e informe a quantidade.';
     else if (quantidade <= 0)
       this.erroQuantidade = 'A quantidade deve ser maior que zero.';
-    else if (quantidade > Number(this.selectedItem.qtdDisponivel))
+    else if (quantidade > this.disponivel(this.selectedItem))
       this.erroQuantidade = 'A quantidade supera o saldo disponível do item.';
     else { this.erroQuantidade = null; this.adiciona(); }
   }
@@ -126,7 +138,7 @@ export class RetiradaComponent implements OnInit {
 
 
   adiciona() {
-    if (this.selectedItem && this.quantity && this.quantity > 0 && this.quantity <= this.selectedItem.qtdDisponivel) {
+    if (this.selectedItem && this.quantity && this.quantity > 0 && this.quantity <= this.disponivel(this.selectedItem)) {
       this.itensRetirados.push(
         new ItemRetirada(
           this.selectedItem.U_itemCode,
@@ -143,7 +155,7 @@ export class RetiradaComponent implements OnInit {
     this.confirmando = true;
     const linhas = this.itensRetirados.map(item => {
       const original = this.vendaFutura.AR_CF_LINHACollection.find(l => l.LineId === item.LineId);
-      return `${item.descricao}: ${item.quantidade} (saldo restante: ${Math.max(0, Number(original?.qtdDisponivel ?? 0) - item.quantidade)})`;
+      return `${item.descricao}: ${item.quantidade} (saldo restante: ${original ? Math.max(0, this.restante(original)) : 0})`;
     });
     let resposta;
     try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\nEndereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }

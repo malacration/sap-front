@@ -83,7 +83,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
             contrato.itensLoading = true;
             this.service.getAllItens(contrato.DocEntry).subscribe({
               next: (it) => {
-                contrato.AR_CF_LINHACollection = it;
+                contrato.definirItens(it);
               },
               complete: () => {
                 contrato.itensLoading = false;

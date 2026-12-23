@@ -1,5 +1,6 @@
 import { fakeAsync, tick } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
+import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
 import { VendaFuturaService } from './venda-futura.service';
 
 describe('VendaFuturaService - emissão assíncrona', () => {
@@ -13,6 +14,13 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     ]);
     service.operacaoEmissao(42, 'op/1').subscribe();
     expect(http.get.calls.mostRecent().args[0]).toBe('http://backend/contrato-venda-futura/42/emissao-adiantamentos/operacoes/op%2F1');
+  });
+
+  it('reads the balance per item, without the global error alert', () => {
+    const http = jasmine.createSpyObj('http', ['get']); http.get.and.returnValue(of([]));
+    new VendaFuturaService({ getHost: () => 'http://backend' } as any, http).getSaldo(42).subscribe();
+    const [url, opcoes] = http.get.calls.mostRecent().args;
+    expect(url).toBe('http://backend/contrato-venda-futura/42/saldo'); expect(opcoes.context.get(SILENT_ERRORS)).toBeTrue();
   });
 
   it('uses the close preview, POST and poll endpoints', () => {

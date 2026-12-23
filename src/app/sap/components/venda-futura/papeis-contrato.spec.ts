@@ -31,7 +31,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
         provide(AlertService, {}), provide(PixService, {}), provide(AdiantamentoContratoService, {}),
         provide(AuthService, { hasRole: (p: string) => papeis.includes(p), podePixSemJuros: papeis.includes('pix_admin') }),
         provide(UsuarioAtualService, { get: () => me }),
-        provide(VendaFuturaService, { getEntregas: () => of([]), listarPendentesBaixa: () => of([]) }),
+        provide(VendaFuturaService, { getEntregas: () => of([]), getSaldo: () => of([]), listarPendentesBaixa: () => of([]) }),
         provide(FutureDeliverySalesService, { getPedidosByContrato: () => of([]) }),
         provide(DownPaymentService, { getByContrato: () => of([
           { DocEntry: 1, DocNum: '1', DocStatus: 'O', StatusPagamento: 'ABERTO' },

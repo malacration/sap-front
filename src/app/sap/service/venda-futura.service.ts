@@ -6,7 +6,7 @@ import { Observable, map } from "rxjs";
 import { SILENT_ERRORS } from "../../interceptors/error.interceptor";
 import { OperacaoContrato } from "./adiantamento-contrato.service";
 import { aguardarOperacao } from "./aguardar-operacao";
-import {LinhaItem, VendaFutura} from "../model/venda/venda-futura"
+import {LinhaItem, SaldoItemContrato, VendaFutura} from "../model/venda/venda-futura"
 import { PedidoRetirada } from "../model/venda/pedido-retirada";
 import { PedidoTroca } from "../model/venda/pedido-troca";
 import { FutureDeliverySales } from "../model/markting/future-delivery-sales";
@@ -106,6 +106,11 @@ export class VendaFuturaService{
           return items.map(it => Object.assign(new LinhaItem(), it))
         })
       );
+    }
+
+    /** Saldo por item. Nulo (204) ou vazio (contrato desconhecido) nao e saldo zero. */
+    getSaldo(docEntry: number): Observable<SaldoItemContrato[] | null> {
+      return this.http.get<SaldoItemContrato[] | null>(`${this.url}/${docEntry}/saldo`, this.silencioso());
     }
 
     getEntregas(docEntry: number): Observable<Array<FutureDeliverySales>> {
