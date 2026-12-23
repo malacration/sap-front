@@ -2,6 +2,11 @@ import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf } from '../../../service/DownPaymentService';
 import { of, throwError, Subject } from 'rxjs';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
+import { TableComponent } from '../../../../shared/components/table/table.component';
+import { AlertService } from '../../../../shared/service/alert.service';
 
 /**
  * Status do boleto na aba do contrato. Casos reais do HOMOLOG: 172 (pago e devolvido),
@@ -724,5 +729,18 @@ describe('VendaFuturaSingleComponent - contrato encerrado', () => {
       expect(c.trocaModal.openModal).not.toHaveBeenCalled();
       expect(c.adiantamentoContratoService.previaEqualizacao).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('VendaFuturaSingleComponent - aba Produtos', () => {
+  it('item todo retirado mostra 0 disponível, e não uma célula vazia', () => {
+    TestBed.configureTestingModule({ declarations: [TableComponent, SafeHtmlDirective], providers: [{ provide: AlertService, useValue: {} }], schemas: [NO_ERRORS_SCHEMA] });
+    const f = TestBed.createComponent(TableComponent);
+    const tela: any = new (VendaFuturaSingleComponent as any)(...Array(VendaFuturaSingleComponent.length).fill({}));
+    f.componentInstance.definition = tela.definition;
+    f.componentInstance.content = [Object.assign(new LinhaItem(), { U_precoNegociado: 65, U_quantity: 10, entregue: 10 })];
+    f.detectChanges();
+    const textos = (seletor: string) => Array.from(f.nativeElement.querySelectorAll(seletor) as NodeListOf<HTMLElement>).map(e => e.textContent!.trim());
+    expect(textos('tbody td')[textos('thead th').indexOf('Qtd. Disponível')]).toBe('0');
   });
 });

@@ -979,7 +979,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     new Column('Preço Negociado', 'precoNegociadoCurrency').withNoWrap(),
     new Column('Quantidade', 'U_quantity'),
     new Column('Qtd. retirada', 'quantidadeEntregue'),
-    new Column('Qtd. Disponível', 'qtdDisponivel'),
+    new Column('Qtd. Disponível', 'quantidadeDisponivel'),
     new Column('Total', 'totalCurrency').withNoWrap(),
   ];
 

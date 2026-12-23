@@ -224,6 +224,11 @@ export class LinhaItem {
     return formatCurrency(this.U_precoNegociado, 'pt', 'R$');
   }
 
+  /** Texto para a tabela, que deixa em branco o numero 0. */
+  get quantidadeDisponivel(): string {
+    return this.qtdDisponivel.toString();
+  }
+
   get quantidadeEntregue() {
     return this.produtoEntregueLoading
       ? 'Carregando...'
