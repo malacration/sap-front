@@ -120,7 +120,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
           confirmButtonText: c.decisao ? 'Aceitar correções' : 'Registrar e liberar', cancelButtonText: 'Voltar',
           customClass: { htmlContainer: 'alert-preserve-lines' }, preConfirm: undefined,
           inputValidator: (valor: string) => this.validar(valor, maximo),
-        });
+        }, valor => this.validar(valor, maximo));
       this.dialogoAberto = false;
       if (!resposta.isConfirmed || this.saiu) return;
       const motivo = this.limpar(resposta.value);

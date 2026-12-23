@@ -28,3 +28,33 @@ describe('AlertService - confirmações e avisos', () => {
     expect(opcoes.title).toBe('Atenção'); expect(opcoes.icon).toBe('warning');
   });
 });
+
+describe('AlertService - conferência ao digitar (diálogo real)', () => {
+  const validar = (valor: string) => valor.trim().length < 10 ? `Faltam caracteres (agora: ${valor.trim().length})` : null;
+  const aberto = async (inputValue = '') => {
+    let abriu: () => void; const espera = new Promise<void>(r => abriu = r);
+    const abrir = Swal.fire.bind(Swal);
+    spyOn(Swal, 'fire').and.callFake(((o: any) => abrir({ ...o, didOpen: (e: any) => { o.didOpen(e); abriu(); } })) as any);
+    const resposta = new AlertService().confirmWithInput('Texto', 'textarea', { inputValue }, validar);
+    await espera;
+    const campo = Swal.getInput()!;
+    return { resposta, digitar: (texto: string) => { campo.value = texto; campo.dispatchEvent(new Event('input', { bubbles: true })); } };
+  };
+  const erro = () => { const m = Swal.getValidationMessage()!; return getComputedStyle(m).display === 'none' ? '' : m.textContent; };
+  const desligado = () => Swal.getConfirmButton()!.disabled;
+  afterEach(() => Swal.close());
+
+  it('abre com o botão desligado e sem erro; o erro acompanha o texto e some quando ele serve', async () => {
+    const { resposta, digitar } = await aberto();
+    expect(desligado()).toBeTrue(); expect(erro()).toBe('');
+    digitar('curto'); expect(desligado()).toBeTrue(); expect(erro()).toContain('agora: 5');
+    digitar('curto mas'); expect(erro()).toContain('agora: 9');
+    digitar('texto suficiente'); expect(desligado()).toBeFalse(); expect(erro()).toBe('');
+    digitar(''); expect(desligado()).toBeTrue(); expect(erro()).toBe('');
+    digitar('texto suficiente'); Swal.clickConfirm();
+    expect((await resposta).value).toBe('texto suficiente');
+  });
+  it('rascunho que já serve abre com o botão ligado', async () => {
+    await aberto('rascunho anterior'); expect(desligado()).toBeFalse(); expect(erro()).toBe('');
+  });
+});

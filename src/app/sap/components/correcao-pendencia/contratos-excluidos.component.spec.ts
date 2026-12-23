@@ -65,6 +65,8 @@ describe('ContratosExcluidosComponent', () => {
     const [texto, tipo] = alert.confirmWithInput.calls.mostRecent().args;
     expect(tipo).toBe('textarea'); expect(texto).toContain('Não há como desfazer');
     expect(texto).toContain('visível também para quem não é admin'); expect(texto).toContain('CPF e CNPJ são mascarados');
+    const aoDigitar = alert.confirmWithInput.calls.mostRecent().args[3]!;
+    expect(aoDigitar('curto')).toContain('10 a 254 caracteres (agora: 5)'); expect(aoDigitar('Sobra devolvida')).toBeNull();
     expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', []);
     expect(linhas()[0].textContent).toContain('Outra Pessoa'); expect(linhas()[0].textContent).toContain('Decidido antes');
     expect(linhas()[0].querySelector('button')).toBeNull(); expect(c.ocupado).toBeFalse();
