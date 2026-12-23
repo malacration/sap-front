@@ -1,4 +1,4 @@
-import { chaveGuardada } from '../../../../core/guardados-por-usuario';
+import { apagarGuardadosVencidos, chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
@@ -1236,6 +1236,20 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
       aviso().querySelector('button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
       expect(avisos().length).toBe(2); expect([vencida, devolucao, emissao, valida, outra].map(k => !!localStorage.getItem(k))).toEqual([false, true, true, true, true]);
     } finally { [vencida, devolucao, emissao, valida, outra].forEach(it => localStorage.removeItem(it)); }
+  });
+  it('a limpeza ao abrir o sistema deixa o aviso para quem enviou: vendedor e colaborador de mesmo número não se misturam', () => {
+    const entrar = (origin: string) => localStorage.setItem('token', `x.${btoa(JSON.stringify({ jti: '7', origin }))}.y`);
+    const [doVendedor, doColaborador] = ['SalePerson:7', 'EmployeesInfo:7'].map(it => chaveGuardada(it, 'retirada:1:a'));
+    try {
+      localStorage.setItem(doVendedor, JSON.stringify({ em: Date.now() - 25 * 3600 * 1000, incerto: true, chave: 'a', itens: [{ itemCode: 'A' }] }));
+      apagarGuardadosVencidos(); expect(localStorage.getItem(doVendedor)).not.toContain('itens');
+      const avisos = (origin: string) => {
+        entrar(origin); const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1 }; c.dono = usuarioDoToken(); c.lerVencidos(); return c;
+      };
+      expect(avisos('EmployeesInfo').vencidos).toEqual([]);
+      const c = avisos('SalePerson'); expect(c.vencidos[0].texto).toContain('Verifique as cotações deste contrato');
+      c.cienteDoVencido(c.vencidos[0].nome); expect(avisos('SalePerson').vencidos).toEqual([]);
+    } finally { ['token', doVendedor, doColaborador].forEach(it => localStorage.removeItem(it)); }
   });
   it('com a troca aberta quem responde é a troca', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };

@@ -5,11 +5,14 @@ describe('guardados por usuario', () => {
   const KC = { iss: 'https://sso/realms/r', name: 'João ÿþ>>>???' };
   beforeEach(() => localStorage.clear()); afterEach(() => localStorage.clear());
 
-  it('o usuario do Keycloak e o mesmo depois de renovar o token; no token interno vale o jti', () => {
+  it('o usuario do Keycloak e o mesmo depois de renovar o token; no token interno valem origin e jti', () => {
     entrar({ ...KC, sub: 'u-1', jti: 'a' }); const antes = usuarioDoToken();
     entrar({ ...KC, sub: 'u-1', jti: 'b' }); expect(usuarioDoToken()).toBe(antes); expect(antes).toBe('u-1');
     entrar({ ...KC, sap_code: 10, jti: 'c' }); expect(usuarioDoToken()).toBe('10');
     entrar({ jti: '7', sub: 'Maria' }); expect(usuarioDoToken()).toBe('7');
+    const donos = ['SalePerson', 'EmployeesInfo'].map(origin => { entrar({ jti: '7', sub: 'Maria', origin }); return usuarioDoToken(); });
+    expect(donos).toEqual(['SalePerson:7', 'EmployeesInfo:7']);
+    expect(chaveGuardada(donos[0], 'x')).not.toBe(chaveGuardada(donos[1], 'x'));
     entrar(KC); expect(usuarioDoToken()).toBeNull();
     localStorage.setItem('token', 'lixo'); expect(usuarioDoToken()).toBeNull();
     localStorage.removeItem('token'); expect(usuarioDoToken()).toBeNull();

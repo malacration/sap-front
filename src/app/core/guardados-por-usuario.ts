@@ -10,13 +10,17 @@ const AVISO_MS = 30 * VALIDADE_MS;
 /** Nomes usados antes de a chave levar o usuario: nao se sabe de quem sao. */
 const ANTIGAS = /^(retirada|devolucao-entrega|emissao-adiantamentos):/;
 
-/** Identificador estavel do usuario do token atual; nulo sem sessao. No Keycloak o `jti` muda a cada renovacao: nao serve. */
+/**
+ * Identificador estavel do usuario do token atual; nulo sem sessao. No Keycloak o `jti` muda a cada renovacao: nao serve. No token
+ * interno ele e o numero no SAP, e vendedor e colaborador tem numeracoes separadas: so com o `origin` diz quem e.
+ */
 export function usuarioDoToken(): string | null {
   try {
     const corpo = localStorage.getItem('token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const token = JSON.parse(atob(corpo));
     const id = token.iss ? token.sub ?? token.sap_code ?? token.preferred_username : token.jti ?? token.sub;
-    return id == null || id === '' ? null : String(id);
+    if (id == null || id === '') return null;
+    return !token.iss && token.origin ? `${token.origin}:${id}` : String(id);
   } catch { return null; }
 }
 
