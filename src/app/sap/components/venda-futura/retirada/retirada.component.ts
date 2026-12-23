@@ -113,7 +113,7 @@ export class RetiradaComponent implements OnInit {
     const retiradosCodes = this.itensRetirados.map(it => it.itemCode+'-'+it.LineId);
     return this.vendaFutura?.AR_CF_LINHACollection?.filter(
       item => this.disponivel(item) > 0 && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
-    )?.map(it => new Option(it,it.U_description+" - Qtd: "+this.disponivel(it)));
+    )?.map(it => new Option(it, it.rotuloComMaximo(this.disponivel(it))));
   }
 
   selecionado($event){

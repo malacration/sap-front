@@ -41,8 +41,8 @@
           </div>
 
           @if (selectedItem) {
-            <small class="d-block">Saldo disponível: {{ disponivel(selectedItem) }}
-              @if (selectedItem.itemRepetido) { (o saldo é do item, somando todas as linhas dele) }
+            <small class="d-block">{{ selectedItem.itemRepetido ? 'Máximo nesta linha' : 'Saldo disponível' }}: {{ disponivel(selectedItem) }}
+              @if (selectedItem.itemRepetido) { (o saldo do item vale para todas as linhas dele juntas) }
               @if (selectedItem.saldo?.reservado > 0) { · Já em outra retirada: {{ selectedItem.saldo.reservado }} }
             </small>
           }

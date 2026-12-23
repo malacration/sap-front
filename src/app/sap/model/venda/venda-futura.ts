@@ -28,6 +28,9 @@ export interface SaldoItemContrato {
 
 /** Tira o ruido da subtracao em ponto flutuante; a quantidade do SAP tem 6 casas. */
 const quantidadePositiva = (valor: number): number => Math.max(0, Number(valor.toFixed(6)));
+/** Texto porque a tabela deixa em branco o numero 0; traco = saldo desconhecido. */
+const textoEntregue = (saldo: SaldoItemContrato | null): string => saldo ? saldo.entregue.toString() : '—';
+const textoDisponivel = (saldo: SaldoItemContrato | null): string => saldo ? quantidadePositiva(saldo.aEntregar).toString() : '—';
 
 export class VendaFutura {
   U_orderDocEntry: number;
@@ -80,21 +83,24 @@ export class VendaFutura {
 
   /** Nulo enquanto nao foi lido ou se a leitura falhou: nunca tratar como saldo zero. */
   saldo: SaldoItemContrato[] | null = null;
+  /** Aba Produtos: as linhas e, depois das de um item repetido, o total dele. */
+  produtos: Array<LinhaItem | TotalItemContrato> = [];
 
   /** As linhas e o saldo chegam em qualquer ordem. */
   definirItens(itens: LinhaItem[]): void { this.AR_CF_LINHACollection = itens; this.ligarSaldo(); }
   definirSaldo(saldo: SaldoItemContrato[] | null): void { this.saldo = saldo; this.ligarSaldo(); }
 
   private ligarSaldo(): void {
-    const linhas = this.AR_CF_LINHACollection ?? [];
-    linhas.forEach(linha => {
-      linha.saldo = this.saldo?.find(it => it.item === linha.U_itemCode) ?? null;
-      linha.itemRepetido = linhas.filter(it => it.U_itemCode === linha.U_itemCode).length > 1;
+    const porItem = new Map<string, LinhaItem[]>();
+    (this.AR_CF_LINHACollection ?? []).forEach(it => porItem.set(it.U_itemCode, [...(porItem.get(it.U_itemCode) ?? []), it]));
+    this.produtos = [...porItem].flatMap(([item, linhas]) => {
+      linhas.forEach(linha => {
+        linha.saldo = this.saldo?.find(it => it.item === item) ?? null;
+        linha.itemRepetido = linhas.length > 1;
+      });
+      return linhas.length > 1 ? [...linhas, new TotalItemContrato(linhas)] : linhas;
     });
   }
-
-  /** O saldo e do item: com ele em mais de uma linha, nao da para dizer quanto e de cada uma. */
-  get temItemRepetido(): boolean { return (this.AR_CF_LINHACollection ?? []).some(it => it.itemRepetido); }
 
   routerLinkPn(): RouteLink {
     return new RouteLink(
@@ -227,6 +233,23 @@ export class VendaFutura {
   }
 }
 
+/** Linha de total da aba Produtos. O saldo e do item: com ele em varias linhas, nao da para dizer quanto e de cada uma. */
+export class TotalItemContrato {
+  readonly U_itemCode: string;
+  readonly U_description: string;
+  readonly U_quantity: number;
+  readonly quantidadeEntregue: string;
+  readonly quantidadeDisponivel: string;
+
+  constructor(linhas: LinhaItem[]) {
+    this.U_itemCode = linhas[0].U_itemCode;
+    this.U_description = `<strong>Total do item</strong> (${linhas.length} linhas)`;
+    this.U_quantity = quantidadePositiva(linhas.reduce((s, it) => s + Number(it.U_quantity), 0));
+    this.quantidadeEntregue = textoEntregue(linhas[0].saldo);
+    this.quantidadeDisponivel = textoDisponivel(linhas[0].saldo);
+  }
+}
+
 export class LinhaItem {
   U_itemCode: string;
   U_description: string;
@@ -264,16 +287,17 @@ export class LinhaItem {
     return formatCurrency(this.U_precoNegociado, 'pt', 'R$');
   }
 
-  /** Texto para a tabela, que deixa em branco o numero 0. */
+  /** Vazio no item repetido: o saldo aparece uma vez so, em TotalItemContrato. */
   get quantidadeDisponivel(): string {
-    return this.saldo ? this.textoDoItem(quantidadePositiva(this.saldo.aEntregar)) : '—';
+    return this.itemRepetido ? '' : textoDisponivel(this.saldo);
   }
 
   get quantidadeEntregue() {
-    return this.saldo ? this.textoDoItem(this.saldo.entregue) : '—';
+    return this.itemRepetido ? '' : textoEntregue(this.saldo);
   }
 
-  private textoDoItem(quantidade: number): string {
-    return quantidade.toString() + (this.itemRepetido ? ' (total do item)' : '');
+  /** Nos seletores de retirada e troca. No item repetido o numero e o maximo da linha, nao o saldo do item. */
+  rotuloComMaximo(maximo: number): string {
+    return `${this.U_description} - ${this.itemRepetido ? 'Máximo nesta linha' : 'Qtd'}: ${maximo}`;
   }
 }

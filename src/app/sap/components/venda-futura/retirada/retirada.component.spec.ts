@@ -29,7 +29,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     const [l1, l2] = c.vendaFutura.AR_CF_LINHACollection;
     expect([l1, l2].map(l => c.disponivel(l))).toEqual([8, 4]);
     c.selectedItem = l1; c.quantity = 6; c.validateEhAdiciona();
-    expect(c.disponivel(l2)).toBe(2); expect(c.filteredItems.map(o => o.description)).toEqual(['Produto - Qtd: 2']);
+    expect(c.disponivel(l2)).toBe(2); expect(c.filteredItems.map(o => o.description)).toEqual(['Produto - Máximo nesta linha: 2']);
     c.selectedItem = l2; c.quantity = 3; c.validateEhAdiciona();
     expect(c.erroQuantidade).toBeTruthy(); expect(c.itensRetirados.length).toBe(1);
     c.quantity = 2; c.validateEhAdiciona(); await c.salvarPedido();

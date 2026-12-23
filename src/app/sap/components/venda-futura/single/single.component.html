@@ -231,13 +231,10 @@
                 }
                 @if (!loadingSaldo && !erroSaldo) {
                   <app-table
-                    [content]="$safeNavigationMigration(selected?.AR_CF_LINHACollection)"
+                    [content]="$safeNavigationMigration(selected?.produtos)"
                     [definition]="definition"
                     (actionOutput)="action($event)">
                   </app-table>
-                  @if (selected?.temItemRepetido) {
-                    <p class="text-muted small mb-0">Há produto em mais de uma linha: a quantidade retirada e a disponível são o total do item no contrato, não o de cada linha.</p>
-                  }
                 }
               </app-tab>
 

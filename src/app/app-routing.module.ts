@@ -225,7 +225,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
         title: 'Contratos',
         data: ["icon:fas fa-file-contract", "role:vendedor", "role:vendedor_admin", "role:cobranca", "api:get:/contrato-venda-futura",
               "usa:get:/branch", "usa:post:/business-partners/search", "usa:post:/contrato-venda-futura/nextlink", "usa:get:/contrato-venda-futura/*",
-              "usa:get:/contrato-venda-futura/*/produtos", "usa:get:/contrato-venda-futura/entregas/*", "usa:get:/future-sales/pedidos/*", "usa:get:/down-payment/contrato-venda-futura/*",
+              "usa:get:/contrato-venda-futura/*/produtos", "usa:get:/contrato-venda-futura/*/saldo", "usa:get:/contrato-venda-futura/entregas/*", "usa:get:/future-sales/pedidos/*", "usa:get:/down-payment/contrato-venda-futura/*",
               "usa:get:/contrato-venda-futura/*/negociacao", "usa:get:/business-partners/*", "usa:get:/pix/transaction/*"],
         canActivate: [authGuard, roleGuard],
         component: VendaFuturaStatementComponent

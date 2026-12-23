@@ -1,4 +1,4 @@
-import { LinhaItem, VendaFutura } from './venda-futura';
+import { LinhaItem, TotalItemContrato, VendaFutura } from './venda-futura';
 import { FutureDeliverySales } from '../markting/future-delivery-sales';
 
 describe('VendaFutura - listagem', () => {
@@ -31,7 +31,7 @@ describe('VendaFutura - listagem', () => {
 describe('VendaFutura - saldo por item', () => {
   const linha = (LineId: number, U_itemCode: string, U_quantity: number) => Object.assign(new LinhaItem(), { LineId, U_itemCode, U_quantity });
   const saldo = (item: string, contratado: number, entregue: number, reservado = 0) => ({ item, contratado, entregue, reservado, aEntregar: contratado - entregue });
-  const textos = (l: LinhaItem) => [l.quantidadeEntregue, l.quantidadeDisponivel];
+  const textos = (l: LinhaItem | TotalItemContrato) => [l.quantidadeEntregue, l.quantidadeDisponivel];
 
   it('liga o saldo às linhas, chegue ele antes ou depois delas', () => {
     for (const saldoAntes of [true, false]) {
@@ -40,7 +40,7 @@ describe('VendaFutura - saldo por item', () => {
       c.definirItens(linhas);
       if (!saldoAntes) c.definirSaldo([saldo('A', 10, 7), saldo('B', 5, 5)]);
       expect(linhas.map(textos)).toEqual([['7', '3'], ['5', '0']]); expect(linhas.map(l => l.qtdDisponivel)).toEqual([3, 0]);
-      expect(c.temItemRepetido).toBeFalse();
+      expect(c.produtos).toEqual(linhas);
     }
   });
   it('sem saldo lido mostra traço, não zero, e não libera quantidade', () => {
@@ -50,11 +50,16 @@ describe('VendaFutura - saldo por item', () => {
     expect(textos(linhas[1])).toEqual(['—', '—']); expect(linhas[1].qtdDisponivel).toBe(0);
     c.definirSaldo(null); expect(textos(linhas[0])).toEqual(['—', '—']);
   });
-  it('item em duas linhas: o saldo é do item, dito em cada linha, e nenhuma aceita mais que o contratado nela', () => {
-    const c = new VendaFutura(); const linhas = [linha(0, 'A', 10), linha(1, 'A', 4)]; c.definirItens(linhas);
-    c.definirSaldo([saldo('A', 14, 6)]);
-    expect(linhas.map(textos)).toEqual([['6 (total do item)', '8 (total do item)'], ['6 (total do item)', '8 (total do item)']]);
-    expect(linhas.map(l => l.qtdDisponivel)).toEqual([8, 4]); expect(c.temItemRepetido).toBeTrue();
+  it('item em duas linhas: o saldo aparece uma vez, na linha de total, e nenhuma aceita mais que o contratado nela', () => {
+    const c = new VendaFutura(); const [a1, b, a2] = [linha(0, 'A', 10), linha(1, 'B', 5), linha(2, 'A', 4)]; c.definirItens([a1, b, a2]);
+    c.definirSaldo([saldo('A', 14, 6), saldo('B', 5, 0)]);
+    const total = c.produtos[2] as TotalItemContrato;
+    expect(c.produtos).toEqual([a1, a2, total, b]); expect(total).toBeInstanceOf(TotalItemContrato);
+    expect(c.produtos.map(textos)).toEqual([['', ''], ['', ''], ['6', '8'], ['0', '5']]);
+    expect(total.U_itemCode).toBe('A'); expect(total.U_quantity).toBe(14); expect(total.U_description).toContain('2 linhas');
+    expect([a1, a2].map(l => l.qtdDisponivel)).toEqual([8, 4]);
+    expect(a2.rotuloComMaximo(4)).toContain('Máximo nesta linha: 4'); expect(b.rotuloComMaximo(5)).toContain('Qtd: 5');
+    c.definirSaldo(null); expect(textos(c.produtos[2])).toEqual(['—', '—']);
   });
   it('entregue a mais mostra 0; o reservado só desconta da retirada', () => {
     const c = new VendaFutura(); const linhas = [linha(0, 'A', 10), linha(1, 'B', 1)]; c.definirItens(linhas);
