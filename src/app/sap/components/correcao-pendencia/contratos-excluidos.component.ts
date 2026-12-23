@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
-import { firstValueFrom, Subject, takeUntil } from 'rxjs';
+import { firstValueFrom, retry, Subject, takeUntil, throwError, timer } from 'rxjs';
 import { AlertService } from '../../../shared/service/alert.service';
+import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 
 type SituacaoExcluido = 'AGUARDANDO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'LIBERADO';
@@ -41,6 +42,10 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
     LIBERADO: { texto: 'Liberado', classe: 'badge-success' },
   };
   readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'DECIDIDO', 'SEM_REGISTRO', 'LIBERADO'];
+  /** Entre uma consulta e outra, enquanto a decisão é gravada. */
+  intervaloMs = 2000;
+  private readonly incerto = { classe: 'alert-warning', mensagem:
+    'Não foi possível confirmar se a decisão foi gravada. Consulte de novo; se ela não aparecer, registre outra vez: ela não entra duas vezes.' };
   private readonly nomes: Record<string, string> = { NOTA: 'NF', ORIN: 'Devolução', ODPI: 'Adiantamento' };
 
   constructor(private service: CorrecaoPendenciaService, private alert: AlertService) {}
@@ -130,30 +135,61 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   }
 
   private async gravar(c: ContratoExcluido, motivo: string, aceitas: string[]): Promise<void> {
+    const id = c.contrato;
+    let operacao: OperacaoContrato;
     try {
-      // se outro admin decidiu antes, a resposta traz a decisão dele: a linha mostra sempre a que está gravada
-      const atual = await firstValueFrom(
-        this.service.liberarContrato(c.contrato, motivo, aceitas).pipe(takeUntil(this.destruido)), { defaultValue: null });
-      if (!atual) return;
-      this.contratos = this.contratos.map(it => it.contrato === atual.contrato ? atual : it);
-      delete this.rascunhos[c.contrato];
-      delete this.resultados[c.contrato];
-      aceitas.forEach(id => this.marcadas.delete(id));
-      // o motivo delas vai para o histórico, não para a linha: sem o aviso, nada mostraria que gravou
-      if (aceitas.length) {
-        this.resultados[c.contrato] = { classe: 'alert-success', mensagem: `Aceitas como feitas à mão no SAP: ${aceitas.join(', ')}.` };
-        this.aceitou.emit();
-      }
+      operacao = await firstValueFrom(this.service.liberarContrato(id, motivo, aceitas).pipe(takeUntil(this.destruido)), { defaultValue: null });
     } catch (e) {
       const recusa = this.recusa(e);
-      const codigo = (e as any)?.error?.codigo;
       // 409 sem código: outra operação está com o contrato; nada foi gravado, mas é só esperar
-      const ocupado = !!recusa && (e as any).status === 409 && !codigo;
-      const incerto = !recusa || codigo === 'RESULTADO_INCERTO';
-      this.resultados[c.contrato] = { classe: incerto || ocupado ? 'alert-warning' : 'alert-danger', mensagem: !recusa
-        ? 'A resposta não chegou, mas a decisão pode ter sido gravada. Consulte de novo; se ela não aparecer, registre outra vez: ela não entra duas vezes.'
-        : ocupado ? `${recusa.replace(/\.$/, '')}. Aguarde alguns segundos e consulte de novo.` : recusa };
+      const ocupado = !!recusa && (e as any).status === 409 && !(e as any).error?.codigo;
+      this.resultados[id] = !recusa ? this.incerto
+        : ocupado ? { classe: 'alert-warning', mensagem: `${recusa.replace(/\.$/, '')}. Aguarde alguns segundos e consulte de novo.` }
+        : { classe: 'alert-danger', mensagem: recusa };
+      return;
     }
+    if (operacao && !['CONCLUIDO', 'ERRO'].includes(operacao.situacao)) {
+      try {
+        operacao = await firstValueFrom(
+          this.service.aguardarDecisao(id, operacao.id, this.intervaloMs).pipe(takeUntil(this.destruido)), { defaultValue: null });
+      } catch {
+        // já estava na fila: nem um 4xx daqui quer dizer que a decisão foi recusada
+        this.resultados[id] = this.incerto;
+        return;
+      }
+    }
+    if (!operacao || this.saiu) return;
+    if (operacao.situacao === 'ERRO') { this.resultados[id] = this.falha(operacao); return; }
+
+    delete this.rascunhos[id];
+    delete this.resultados[id];
+    aceitas.forEach(correcao => this.marcadas.delete(correcao));
+    const atual = await this.reler(id);
+    if (this.saiu) return;
+    // se outro admin decidiu antes, a lista traz a decisão dele: a linha mostra sempre a que está gravada
+    if (atual) this.contratos = this.contratos.map(it => it.contrato === id ? atual : it);
+    // o motivo das aceitas vai para o histórico, não para a linha: sem o aviso, nada mostraria que gravou
+    const mensagem = [aceitas.length ? `Aceitas como feitas à mão no SAP: ${aceitas.join(', ')}.` : !atual && 'Decisão registrada.',
+      !atual && 'Consulte de novo para ver a situação atual do contrato.'].filter(Boolean).join(' ');
+    if (mensagem) this.resultados[id] = { classe: 'alert-success', mensagem };
+    if (aceitas.length) this.aceitou.emit();
+  }
+
+  /** A linha do contrato como está gravada; nulo se a lista não pôde ser lida. Com o SAP lento, insiste algumas vezes. */
+  private async reler(contrato: number): Promise<ContratoExcluido | null> {
+    try {
+      const lista = await firstValueFrom(this.service.contratosExcluidos().pipe(
+        retry({ count: 5, delay: e => e?.error?.codigo === 'EM_ANDAMENTO' ? timer(this.intervaloMs) : throwError(() => e) }),
+        takeUntil(this.destruido)), { defaultValue: null });
+      return lista?.find(it => it.contrato === contrato) ?? null;
+    } catch { return null; }
+  }
+
+  private falha(operacao: OperacaoContrato): { classe: string; mensagem: string } {
+    // sem código, o servidor só distingue o resultado desconhecido pelo texto, que ainda traz o erro técnico
+    if (!operacao.mensagem || (!operacao.codigo && operacao.mensagem.startsWith('Resultado desconhecido'))) return this.incerto;
+    const podeRepetir = ['RESULTADO_INCERTO', 'FILA_CHEIA'].includes(operacao.codigo);
+    return { classe: podeRepetir ? 'alert-warning' : 'alert-danger', mensagem: operacao.mensagem };
   }
 
   /** Mesma conta do servidor: espaços repetidos valem um. */

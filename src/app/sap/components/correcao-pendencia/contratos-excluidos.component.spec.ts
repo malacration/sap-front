@@ -1,8 +1,9 @@
 import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { of, Subject, throwError } from 'rxjs';
+import { defer, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { AlertService } from '../../../shared/service/alert.service';
+import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 import { ContratosExcluidosComponent } from './contratos-excluidos.component';
 
@@ -16,16 +17,23 @@ describe('ContratosExcluidosComponent', () => {
     contrato, motivo: 'Sobra de adiantamento', documentos: [{ tipo: 'NOTA', docEntry: 1, docNum: '3537' }, { tipo: 'ORIN', docEntry: 2, docNum: '40' },
       { tipo: 'ODPI', docEntry: 3, docNum: '5001' }], decisao: null, correcoesPendentes: [], liberado: false,
     correcoesDivergentes: [], documentosPulados: 0, ...extra });
+  const operacao = (extra: Partial<OperacaoContrato> = {}) => ({ id: 'DECISAO_CONTRATO:1:ab', tipo: 'DECISAO_CONTRATO', contrato: 1, situacao: 'CONCLUIDO',
+    usuario: 'x', mensagem: 'Concluído', documentos: [], avisos: [], codigo: null, ...extra }) as OperacaoContrato;
+  /** O registro termina, e a lista passa a trazer esta linha. */
+  const gravara = (depois: ContratoExcluido) => {
+    service.liberarContrato.and.returnValue(of(operacao({ situacao: 'PENDENTE' }))); service.aguardarDecisao.and.returnValue(of(operacao()));
+    service.contratosExcluidos.and.returnValue(of([depois]));
+  };
   const linhas = () => { fixture.detectChanges(); return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('tbody tr')); };
   const linha = (contrato: number) => linhas().find(l => l.querySelector('strong')!.textContent === String(contrato))!;
 
   beforeEach(() => {
-    service = jasmine.createSpyObj('CorrecaoPendenciaService', ['contratosExcluidos', 'liberarContrato']);
+    service = jasmine.createSpyObj('CorrecaoPendenciaService', ['contratosExcluidos', 'liberarContrato', 'aguardarDecisao']);
     alert = jasmine.createSpyObj('AlertService', ['confirmWithInput', 'fechar']);
     TestBed.configureTestingModule({ declarations: [ContratosExcluidosComponent],
       providers: [{ provide: CorrecaoPendenciaService, useValue: service }, { provide: AlertService, useValue: alert }] });
     fixture = TestBed.createComponent(ContratosExcluidosComponent);
-    c = fixture.componentInstance;
+    c = fixture.componentInstance; c.intervaloMs = 1;
     service.contratosExcluidos.and.returnValue(of([
       excluido(3, { decisao: decisao(3), liberado: true }),
       excluido(2, { decisao: decisao(2), correcoesPendentes: ['C12-177', 'C3-9'] }),
@@ -58,10 +66,9 @@ describe('ContratosExcluidosComponent', () => {
     expect([1, 2, 3, 4].map(n => !!linha(n).querySelector('button'))).toEqual([true, false, false, false]);
   });
 
-  it('avisa que não tem volta e quem vê o texto, envia limpo e mostra a decisão que o servidor devolveu', async () => {
+  it('avisa que não tem volta e quem vê o texto, envia limpo, acompanha o registro e mostra a decisão que está na lista', async () => {
     const deOutro = { ...decisao(1), nome: 'Outra Pessoa', motivo: 'Decidido antes' };
-    service.liberarContrato.and.returnValue(of(excluido(1, { decisao: deOutro, liberado: true })));
-    await c.consultar(); await c.registrar(c.contratos[0]);
+    await c.consultar(); gravara(excluido(1, { decisao: deOutro, liberado: true })); await c.registrar(c.contratos[0]);
     const [texto, tipo] = alert.confirmWithInput.calls.mostRecent().args;
     expect(tipo).toBe('textarea'); expect(texto).toContain('Não há como desfazer');
     expect(texto).toContain('visível também para quem não é admin'); expect(texto).toContain('CPF e CNPJ são mascarados');
@@ -70,7 +77,35 @@ describe('ContratosExcluidosComponent', () => {
     expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', []);
     expect(linhas()[0].textContent).toContain('Outra Pessoa'); expect(linhas()[0].textContent).toContain('Decidido antes');
     expect(linhas()[0].querySelector('button')).toBeNull(); expect(c.ocupado).toBeFalse();
-    expect(service.contratosExcluidos).toHaveBeenCalledTimes(1);
+    expect(service.aguardarDecisao.calls.mostRecent().args.slice(0, 2)).toEqual([1, 'DECISAO_CONTRATO:1:ab']);
+    expect(service.contratosExcluidos).toHaveBeenCalledTimes(2); expect(linhas().length).toBe(3);
+  });
+
+  it('já terminado na resposta não consulta a operação; lista lenta depois de gravar é lida de novo', async () => {
+    await c.consultar();
+    gravara(excluido(1)); service.liberarContrato.and.returnValue(of(operacao()));
+    let leituras = 0;
+    service.contratosExcluidos.and.returnValue(defer(() => ++leituras < 3 ? throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }))
+      : of([excluido(1, { decisao: decisao(1), liberado: true })])));
+    await c.registrar(c.contratos[0]);
+    expect(service.aguardarDecisao).not.toHaveBeenCalled(); expect(leituras).toBe(3);
+    expect(linha(1).textContent).toContain('Liberado'); expect(linha(1).querySelector('.alert')).toBeNull();
+  });
+
+  it('gravou, mas a lista não respondeu: diz que registrou e pede para consultar', async () => {
+    await c.consultar(); gravara(excluido(1)); service.contratosExcluidos.and.returnValue(throwError(() => ({ status: 500 })));
+    await c.registrar(c.contratos[0]);
+    expect(linha(1).querySelector('.alert-success')!.textContent).toBe('Decisão registrada. Consulte de novo para ver a situação atual do contrato.');
+    expect(linhas().length).toBe(3); expect(c.ocupado).toBeFalse();
+  });
+
+  it('sair da tela durante o registro para de acompanhar', async () => {
+    await c.consultar(); gravara(excluido(1));
+    const andamento = new Subject<OperacaoContrato>(); service.aguardarDecisao.and.returnValue(andamento);
+    const registro = c.registrar(c.contratos[0]); await new Promise(r => setTimeout(r));
+    expect(c.registrando).toBe(1); expect(andamento.observed).toBeTrue();
+    fixture.destroy(); await registro;
+    expect(andamento.observed).toBeFalse(); expect(service.contratosExcluidos).toHaveBeenCalledTimes(1);
   });
 
   it('desistir não envia nada; contrato já decidido nem abre o diálogo', async () => {
@@ -124,7 +159,7 @@ describe('ContratosExcluidosComponent', () => {
       const aceitou = jasmine.createSpy('aceitou'); c.aceitou.subscribe(aceitou);
       await abrir(divergente());
       caixas()[1].click();
-      service.liberarContrato.and.returnValue(of(divergente({ decisao: decisao(1), correcoesPendentes: ['C2-1', 'C3-9'], correcoesDivergentes: ['C2-1'] })));
+      gravara(divergente({ decisao: decisao(1), correcoesPendentes: ['C2-1', 'C3-9'], correcoesDivergentes: ['C2-1'] }));
       await c.registrar(c.contratos[0]);
       const [texto, , opcoes] = alert.confirmWithInput.calls.mostRecent().args;
       expect(texto).toContain('feitas à mão no SAP: C2-2.'); expect(texto).toContain('depois destas correções: C2-1, C3-9.');
@@ -144,7 +179,7 @@ describe('ContratosExcluidosComponent', () => {
       await c.registrar(c.contratos[0]);
       expect(alert.confirmWithInput).not.toHaveBeenCalled(); expect(linha(1).querySelector('.alert-warning')!.textContent).toContain('Marque as correções');
       caixas()[0].click();
-      service.liberarContrato.and.returnValue(of(excluido(1, { decisao: decisao(1), liberado: true })));
+      gravara(excluido(1, { decisao: decisao(1), liberado: true }));
       await c.registrar(c.contratos[0]);
       expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', ['C2-1']);
       expect(linha(1).textContent).toContain('Liberado'); expect(linha(1).querySelector('button')).toBeNull();
@@ -186,11 +221,9 @@ describe('ContratosExcluidosComponent', () => {
   });
 
   const erros: [string, any, string, string][] = [
-    ['NADA_GRAVADO', { status: 409, error: { codigo: 'NADA_GRAVADO', message: 'O SAP recusou' } }, 'alert-danger', 'O SAP recusou'],
-    ['RESULTADO_INCERTO', { status: 409, error: { codigo: 'RESULTADO_INCERTO', message: 'Registre de novo' } }, 'alert-warning', 'Registre de novo'],
     ['409 sem código (contrato em uso)', { status: 409, error: { message: 'Contrato ocupado' } }, 'alert-warning', 'Contrato ocupado. Aguarde alguns segundos e consulte de novo.'],
     ['400', { status: 400, error: { message: 'Fora da lista' } }, 'alert-danger', 'Fora da lista'],
-    ['500 com texto técnico', { status: 500, error: { message: 'java.lang.X' } }, 'alert-warning', 'pode ter sido gravada'],
+    ['500 com texto técnico', { status: 500, error: { message: 'java.lang.X' } }, 'alert-warning', 'Não foi possível confirmar'],
     ['sem resposta', { status: 0 }, 'alert-warning', 'Consulte de novo; se ela não aparecer, registre outra vez'],
   ];
   for (const [caso, erro, classe, mensagem] of erros) {
@@ -204,6 +237,33 @@ describe('ContratosExcluidosComponent', () => {
       expect(alert.confirmWithInput.calls.mostRecent().args[2]!.inputValue).toBe('Sobra devolvida ao cliente');
     });
   }
+
+  const falhas: [string, Partial<OperacaoContrato>, string, string][] = [
+    ['NADA_GRAVADO', { codigo: 'NADA_GRAVADO', mensagem: 'O SAP recusou o registro' }, 'alert-danger', 'O SAP recusou o registro'],
+    ['RESULTADO_INCERTO', { codigo: 'RESULTADO_INCERTO', mensagem: 'Consulte a lista antes' }, 'alert-warning', 'Consulte a lista antes'],
+    ['FILA_CHEIA', { codigo: 'FILA_CHEIA', mensagem: 'Fila de operações cheia; tente novamente em instantes' }, 'alert-warning', 'Fila de operações cheia'],
+    ['sem código', { mensagem: 'Confirme quais: C2-1' }, 'alert-danger', 'Confirme quais: C2-1'],
+    ['sem código, resultado desconhecido', { mensagem: 'Resultado desconhecido (java.net.X).' }, 'alert-warning', 'se ela não aparecer, registre outra vez'],
+  ];
+  for (const [caso, extra, classe, mensagem] of falhas) {
+    it(`registro terminou em erro, ${caso}: explica, não relê a lista e guarda o texto`, async () => {
+      await c.consultar(); gravara(excluido(1)); service.aguardarDecisao.and.returnValue(of(operacao({ situacao: 'ERRO', ...extra })));
+      await c.registrar(c.contratos[0]);
+      const aviso = linha(1).querySelector('.alert')!;
+      expect(aviso.classList).toContain(classe); expect(aviso.textContent).toContain(mensagem); expect(aviso.textContent).not.toContain('java');
+      expect(service.contratosExcluidos).toHaveBeenCalledTimes(1);
+      expect(linha(1).querySelector<HTMLButtonElement>('button')!.disabled).toBeFalse();
+      await c.registrar(c.contratos[0]);
+      expect(alert.confirmWithInput.calls.mostRecent().args[2]!.inputValue).toBe('Sobra devolvida ao cliente');
+    });
+  }
+
+  it('perder o acompanhamento, mesmo com 404, é resultado incerto, não recusa', async () => {
+    await c.consultar(); gravara(excluido(1));
+    service.aguardarDecisao.and.returnValue(throwError(() => ({ status: 404, error: { message: 'Operação não encontrada' } })));
+    await c.registrar(c.contratos[0]);
+    expect(linha(1).querySelector('.alert-warning')!.textContent).toContain('Não foi possível confirmar'); expect(c.ocupado).toBeFalse();
+  });
 
   it('lista: erro aparece e a consulta pode ser repetida; vazia diz que não há', async () => {
     service.contratosExcluidos.and.returnValue(throwError(() => ({ status: 500 })));
@@ -236,7 +296,7 @@ describe('ContratosExcluidosComponent', () => {
     expect(service.contratosExcluidos).toHaveBeenCalledTimes(2);
   });
 
-  it('serviço: usa as rotas e o corpo do contrato', () => {
+  it('serviço: usa as rotas e o corpo do contrato', async () => {
     const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get', 'post']);
     const real = new CorrecaoPendenciaService({ getHost: () => '/back' } as any, http);
     real.contratosExcluidos(); real.liberarContrato(131, 'Texto da decisão');
@@ -244,5 +304,8 @@ describe('ContratosExcluidosComponent', () => {
     expect(http.post.calls.mostRecent().args.slice(0, 2)).toEqual(['/back/correcao-pendencias/contratos-excluidos/131/liberar', { motivo: 'Texto da decisão' }]);
     real.liberarContrato(131, 'Texto da decisão', ['C2-65175']);
     expect(http.post.calls.mostRecent().args[1]).toEqual({ motivo: 'Texto da decisão', resolvidasAMao: ['C2-65175'] });
+    http.get.and.returnValues(of(operacao({ situacao: 'EXECUTANDO' })), of(operacao()));
+    expect((await firstValueFrom(real.aguardarDecisao(131, 'DECISAO_CONTRATO:131:ab', 1))).situacao).toBe('CONCLUIDO');
+    expect(http.get.calls.mostRecent().args[0]).toBe('/back/correcao-pendencias/contratos-excluidos/131/operacoes/DECISAO_CONTRATO%3A131%3Aab');
   });
 });

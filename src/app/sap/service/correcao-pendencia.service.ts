@@ -44,10 +44,16 @@ export class CorrecaoPendenciaService {
     return this.http.get<ContratoExcluido[]>(this.url + '/contratos-excluidos', this.silencioso());
   }
 
-  /** Repetir é seguro: a decisão não entra duas vezes, e a resposta traz a que está gravada. */
-  liberarContrato(contrato: number, motivo: string, resolvidasAMao: string[] = []): Observable<ContratoExcluido> {
-    return this.http.post<ContratoExcluido>(`${this.url}/contratos-excluidos/${contrato}/liberar`,
+  /** Só enfileira; acompanhe com aguardarDecisao. Repetir é seguro: a decisão não entra duas vezes. */
+  liberarContrato(contrato: number, motivo: string, resolvidasAMao: string[] = []): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/contratos-excluidos/${contrato}/liberar`,
       resolvidasAMao.length ? { motivo, resolvidasAMao } : { motivo }, this.silencioso());
+  }
+
+  /** Consulta o registro da decisão até ele terminar; a decisão gravada vem em contratosExcluidos(). */
+  aguardarDecisao(contrato: number, operacao: string, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
+    return aguardarOperacao(() => this.http.get<OperacaoContrato>(
+      `${this.url}/contratos-excluidos/${contrato}/operacoes/${encodeURIComponent(operacao)}`, this.silencioso()), intervaloMs, limiteMs);
   }
 
   aplicar(id: string): Observable<OperacaoContrato> {
