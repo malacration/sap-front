@@ -28,6 +28,8 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   situacao: SituacaoCorrecao | 'PENDENTES' | '' = 'PENDENTES';
   erro = '';
   resultados: Record<string, ResultadoCorrecao> = {};
+  /** Quantas vezes algo foi aplicado aqui: a lista de contratos excluídos se atualiza junto. */
+  aplicadas = 0;
   private destruido = new Subject<void>();
 
   readonly situacoes: Record<SituacaoCorrecao, { texto: string; classe: string }> = {
@@ -91,7 +93,9 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
       this.confirmando = false;
     }
     // a situação que vale é a do SAP, não a resposta da operação
-    if (!this.destruido.closed) await this.carregar();
+    if (this.destruido.closed) return;
+    this.aplicadas++;
+    await this.carregar();
   }
 
   private async executar(id: string): Promise<ResultadoCorrecao> {

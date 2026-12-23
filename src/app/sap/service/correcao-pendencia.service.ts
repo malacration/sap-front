@@ -15,6 +15,13 @@ export interface CorrecaoPendencia {
 }
 export interface PreviaCorrecoes { habilitada: boolean; data: string; impedimento: string | null; itens: CorrecaoPendencia[]; }
 
+export interface DecisaoContrato { contrato: number; motivo: string | null; nome: string | null; data: string | null; hora: string | null; }
+/** Contrato fora das rotinas automáticas até um admin decidir. `liberado`: tem decisão e nenhuma correção pendente. */
+export interface ContratoExcluido {
+  contrato: number; motivo: string; documentos: { tipo: string; docEntry: number; docNum: string }[];
+  decisao: DecisaoContrato | null; correcoesPendentes: string[]; liberado: boolean;
+}
+
 /** Correção das pendências da lista fixa do backend (CorrecaoPendenciaController). A tela mostra o próprio erro. */
 @Injectable({ providedIn: 'root' })
 export class CorrecaoPendenciaService {
@@ -23,6 +30,15 @@ export class CorrecaoPendenciaService {
   constructor(private config: ConfigService, private http: HttpClient) {}
 
   previa(): Observable<PreviaCorrecoes> { return this.http.get<PreviaCorrecoes>(this.url + '/previa', this.silencioso()); }
+
+  contratosExcluidos(): Observable<ContratoExcluido[]> {
+    return this.http.get<ContratoExcluido[]>(this.url + '/contratos-excluidos', this.silencioso());
+  }
+
+  /** Repetir é seguro: a decisão não entra duas vezes, e a resposta traz a que está gravada. */
+  liberarContrato(contrato: number, motivo: string): Observable<ContratoExcluido> {
+    return this.http.post<ContratoExcluido>(`${this.url}/contratos-excluidos/${contrato}/liberar`, { motivo }, this.silencioso());
+  }
 
   aplicar(id: string): Observable<OperacaoContrato> {
     return this.http.post<OperacaoContrato>(`${this.url}/${encodeURIComponent(id)}/aplicar`, {}, this.silencioso());

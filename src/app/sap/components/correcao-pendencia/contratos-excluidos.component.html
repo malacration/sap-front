@@ -1,0 +1,61 @@
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Contratos excluídos das rotinas</h3></div>
+  <div class="card-body">
+    <p class="text-muted">
+      As rotinas automáticas pulam estes contratos até alguém decidir o que fazer. Depois de resolver o caso, registre a decisão:
+      o contrato volta para as rotinas em até cinco minutos, se não faltar nenhuma correção.
+    </p>
+    <button type="button" class="btn btn-primary" [disabled]="ocupado" (click)="consultar()">
+      <i class="fas fa-search" [class.fa-spin]="carregando"></i>
+      {{carregando ? 'Consultando o SAP...' : 'Consultar contratos excluídos'}}
+    </button>
+    @if (erro) {
+      <div class="alert alert-danger mt-3" role="alert">{{erro}}</div>
+    }
+    @if (contratos && !contratos.length) {
+      <div class="alert alert-success mt-3">Não há contratos excluídos nesta empresa.</div>
+    }
+    @if (contratos?.length) {
+      <p class="text-muted mt-3" aria-live="polite">
+        {{contratos.length}} contrato(s):
+        @for (s of ordem; track s) {
+          <span class="mr-2"><span class="badge" [ngClass]="situacoes[s].classe">{{quantidade(s)}}</span> {{situacoes[s].texto}}</span>
+        }
+      </p>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped">
+          <thead><tr><th>Contrato</th><th>Por que está fora</th><th>Documentos</th><th>Situação</th></tr></thead>
+          <tbody>
+            @for (c of contratos; track c.contrato) {
+              <tr>
+                <td><strong>{{c.contrato}}</strong></td>
+                <td>{{c.motivo}}</td>
+                <td>{{documentos(c) || '—'}}</td>
+                <td style="min-width: 260px; max-width: 460px;">
+                  <span class="badge" [ngClass]="situacoes[situacao(c)].classe">{{situacoes[situacao(c)].texto}}</span>
+                  @if (c.correcoesPendentes.length) {
+                    <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>
+                  }
+                  @if (c.decisao) {
+                    <div class="text-break">{{c.decisao.motivo}}</div>
+                    <small class="text-muted">{{c.decisao.nome || 'Autor não informado'}}{{quando(c) ? ' · ' + quando(c) : ''}}</small>
+                  } @else {
+                    @if (resultados[c.contrato]; as r) {
+                      <div class="alert p-2 mt-2 mb-0" [ngClass]="r.classe" role="status">{{r.mensagem}}</div>
+                    }
+                    <div class="mt-2">
+                      <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="ocupado" (click)="registrar(c)"
+                        [attr.aria-label]="'Registrar decisão e liberar o contrato ' + c.contrato">
+                        {{registrando === c.contrato ? 'Registrando...' : 'Registrar decisão e liberar contrato'}}
+                      </button>
+                    </div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
