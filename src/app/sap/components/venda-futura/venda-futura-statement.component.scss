@@ -1,0 +1,6 @@
+// O cabecalho fixo da tabela tem z-index 1030/1040, acima do carregamento (50), e escondia o texto dele. Isolado, vale so dentro
+// da tabela. Subir o carregamento o poria tambem por cima do menu lateral (1038), que no celular abre sobre a pagina.
+app-table {
+  display: block;
+  isolation: isolate;
+}

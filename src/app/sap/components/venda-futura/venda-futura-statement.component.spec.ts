@@ -9,6 +9,8 @@ import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { VendaFuturaSingleComponent } from './single/single.component';
+import { TableComponent } from '../../../shared/components/table/table.component';
+import { SafeHtmlDirective } from '../../../shared/directives/safe-html/safe-html.directive';
 import { Branch } from '../../model/branch';
 import { BranchService } from '../../service/branch.service';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
@@ -84,9 +86,9 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
   describe('tela', () => {
     /** Tela real com o seletor real; o /branch devolve as filiais 1, 2 e 3. */
-    const montar = (papeis: string[], me: any) => {
+    const montar = (papeis: string[], me: any, tabela: any[] = []) => {
       const get = jasmine.createSpy('me').and.returnValue(me);
-      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent, SapLentoComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
+      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent, SapLentoComponent, ...tabela], schemas: [NO_ERRORS_SCHEMA], providers: [
         { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
         { provide: UsuarioAtualService, useValue: { get } },
         { provide: BranchService, useValue: { get: () => of([1, 2, 3].map(id => Object.assign(new Branch(), { Bplid: String(id), Bplname: `Filial ${id}` }))) } },
@@ -151,6 +153,16 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       service.getEntregas = () => entregas.leitura; c.carregaEntregas(contrato); expect(ver()).not.toContain(TEXTO);
       entregas.demora(); expect(ver()).toContain(TEXTO); tick(2000); expect(ver()).not.toContain(TEXTO);
     }));
+    it('o carregamento cobre o cabeçalho fixo da tabela, sem passar por cima do menu', () => {
+      const { f } = montar(['admin'], of({}), [TableComponent, SafeHtmlDirective]); const c = f.componentInstance; const tela: HTMLElement = f.nativeElement;
+      const menu = document.createElement('div'); menu.className = 'main-sidebar'; menu.style.cssText = 'position:fixed;top:0;left:0;width:20px;height:100vh;margin:0 !important'; document.body.appendChild(menu);
+      try {
+        c.pageContent = Object.assign(new Page<any>(), { content: [Object.assign(new VendaFutura(), { DocEntry: 1 })] }); c.loading = true; f.changeDetectorRef.markForCheck(); f.detectChanges();
+        const titulo = tela.querySelector('thead th'); titulo.scrollIntoView({ block: 'center' }); const { left, top, height } = titulo.getBoundingClientRect();
+        expect(getComputedStyle(titulo).zIndex).toBe('1030');
+        expect(document.elementFromPoint(left + 25, top + height / 2).closest('.overlay')).not.toBeNull(); expect(document.elementFromPoint(5, top + height / 2)).toBe(menu);
+      } finally { menu.remove(); }
+    });
     it('id inválido na URL: mostra o motivo, sem oferecer nova tentativa', () => {
       const { f } = montar(['admin'], of({})); const service: any = TestBed.inject(VendaFuturaService);
       const abrir = (status: number) => { service.get = () => throwError(() => ({ status, error: { mensagem: 'Motivo do servidor' } })); f.componentInstance.abrirContrato('abc'); f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.querySelector('.erro-abertura'); };
