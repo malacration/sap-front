@@ -286,8 +286,23 @@ export class LinhaItem {
   }
 
   /** O maximo que a linha aceita: o que falta entregar do item, ate a quantidade contratada nela. */
-  get qtdDisponivel(): number {
-    return this.saldo ? Math.min(this.U_quantity, quantidadePositiva(this.saldo.aEntregar)) : 0;
+  get qtdDisponivel(): number { return Math.min(this.U_quantity, this.saldoAEntregarItem); }
+
+  /** O que a troca pode tirar do item. */
+  get saldoAEntregarItem(): number { return this.saldo ? quantidadePositiva(this.saldo.aEntregar) : 0; }
+
+  /** O que sobra de um saldo do item depois do que ja foi escolhido nele, por qualquer linha. */
+  sobra(saldoDoItem: number, escolhidos: ItemRetirada[]): number {
+    return quantidadePositiva(saldoDoItem - escolhidos.filter(it => it.itemCode === this.U_itemCode).reduce((s, it) => s + Number(it.quantidade), 0));
+  }
+
+  /** Quanto esta linha ainda aceita: o que sobra do item, ate o contratado nela. */
+  maximo(saldoDoItem: number, escolhidos: ItemRetirada[]): number {
+    return Math.min(this.U_quantity, this.sobra(saldoDoItem, escolhidos));
+  }
+
+  foiEscolhida(escolhidos: ItemRetirada[]): boolean {
+    return escolhidos.some(it => it.itemCode === this.U_itemCode && it.LineId === this.LineId);
   }
 
   /**

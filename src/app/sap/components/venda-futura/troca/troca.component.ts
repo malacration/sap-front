@@ -334,11 +334,14 @@ export class TrocaComponent implements OnInit, OnDestroy {
     this.agendarPrevia()
   }
 
+  disponivel(linha: LinhaItem | null): number {
+    return linha?.maximo(linha.saldoAEntregarItem, this.itensRetirados) ?? 0;
+  }
+
   get filteredItems(): Array<Option> {
-    const retiradosCodes = this.itensRetirados.map(it => it.itemCode);
-    return this.vendaFutura?.AR_CF_LINHACollection.filter(
-      item => !retiradosCodes.includes(item.U_itemCode)
-    ).filter(it => it.qtdDisponivel > 0).map(it => new Option(it, it.rotuloComMaximo(it.qtdDisponivel)));
+    return this.vendaFutura?.AR_CF_LINHACollection
+      .filter(it => this.disponivel(it) > 0 && !it.foiEscolhida(this.itensRetirados))
+      .map(it => new Option(it, it.rotuloComMaximo(this.disponivel(it))));
   }
 
   selecionado($event){
@@ -350,7 +353,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
       this.alertService.info("Selecione o produto e informe a quantidade.");
     } else if (this.selectedItem && this.quantity != null && this.quantity <= 0) {
       this.alertService.info("A quantidade a remover precisa ser maior que zero.");
-    } else if (this.selectedItem && this.quantity && this.quantity > this.selectedItem.qtdDisponivel) {
+    } else if (this.selectedItem && this.quantity && this.quantity > this.disponivel(this.selectedItem)) {
       this.alertService.info("A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.");
     } else {
       this.adiciona();
@@ -364,7 +367,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
 
   adiciona() {
-    if (this.selectedItem && this.quantity > 0 && this.quantity <= this.selectedItem.qtdDisponivel) {
+    if (this.selectedItem && this.quantity > 0 && this.quantity <= this.disponivel(this.selectedItem)) {
       this.itensRetirados.push(
         new ItemRetirada(
           this.selectedItem.U_itemCode,

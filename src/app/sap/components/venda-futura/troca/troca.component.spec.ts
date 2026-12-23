@@ -8,7 +8,7 @@ import { TrocaContratoService } from '../../../service/troca-contrato.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
-import { VendaFutura } from '../../../model/venda/venda-futura';
+import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { ItensComponent } from '../../document/itens/itens.component';
 
 /**
@@ -23,6 +23,12 @@ function previaOk(extra: any = {}) {
     freteAdicionado: { quantidade: 16, porUnidade: 21.447, total: 343.15, base: 'TABELA' }, diferencaTotal: 1191.15,
     boletosCancelar: [], boletosEmitir: [], liberacoesNecessarias: [], liberacoesFaltantes: [], erros: [], avisos: [], podeConfirmar: true,
   }, extra);
+}
+
+/** Linha do item A, com `aEntregar` por entregar no item. */
+function linha(LineId: number, U_quantity: number, aEntregar: number, U_precoNegociado = 53): LinhaItem {
+  return Object.assign(new LinhaItem(), { U_itemCode: 'A', U_description: 'A', LineId, U_precoNegociado, U_quantity,
+    saldo: { item: 'A', contratado: U_quantity, entregue: U_quantity - aEntregar, reservado: 0, aEntregar } });
 }
 
 describe('TrocaComponent - condicao de pagamento do contrato', () => {
@@ -211,13 +217,13 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
   });
 
   it('retirada valida contra o saldo disponivel, nao contra o contratado', () => {
-    component.selectedItem = { U_itemCode: 'A', U_description: 'A', LineId: 0, U_precoNegociado: 53, U_quantity: 400, qtdDisponivel: 10 } as any;
+    component.selectedItem = linha(0, 400, 10);
     component.quantity = 20;
     component.validateEhAdiciona();
     expect(component.itensRetirados.length).toEqual(0);
     expect(alertas.length).toEqual(1);
 
-    component.selectedItem = { U_itemCode: 'A', U_description: 'A', LineId: 0, U_precoNegociado: 53, U_quantity: 400, qtdDisponivel: 10 } as any;
+    component.selectedItem = linha(0, 400, 10);
     component.quantity = 10;
     component.validateEhAdiciona();
     expect(component.itensRetirados.length).toEqual(1);
@@ -402,7 +408,7 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
   });
 
   it('quantidade zero ou negativa nao entra na remocao', () => {
-    component.selectedItem = { U_itemCode: 'A', U_description: 'A', LineId: 0, U_precoNegociado: 53, U_quantity: 400, qtdDisponivel: 10 } as any;
+    component.selectedItem = linha(0, 400, 10);
     component.quantity = 0;
     component.validateEhAdiciona();
     component.quantity = -3;
@@ -635,5 +641,25 @@ describe('TrocaComponent - retirada pendente no contrato', () => {
     };
     expect(aviso(3, 0)).toContain('A troca será recusada'); expect(aviso(0, 2)).toContain('A troca será recusada');
     expect(aviso(0, 0)).toBeUndefined(); expect(aviso(0, null)).toBeUndefined();
+  });
+});
+
+describe('TrocaComponent - item em mais de uma linha', () => {
+  it('escolher uma linha mantém as outras, até o que sobra do item e o contratado em cada uma', () => {
+    const c = new TrocaComponent({ info: jasmine.createSpy('info') } as any, {} as any, {} as any, {} as any);
+    c.vendaFutura = new VendaFutura();
+    const [l1, l2, l3] = [linha(0, 10, 0, 65), linha(1, 4, 0, 66), linha(2, 6, 0, 67)];
+    c.vendaFutura.definirItens([l1, l2, l3]);
+    c.vendaFutura.definirSaldo([{ item: 'A', contratado: 20, entregue: 8, reservado: 5, aEntregar: 12, aguardandoAutorizacao: 0 }]);
+    const maximos = () => c.filteredItems.map(o => [(o.value as unknown as LinhaItem).LineId, Number(o.description.split(': ').pop())]);
+    const escolher = (l: LinhaItem, q: number) => { c.selectedItem = l; c.quantity = q; c.validateEhAdiciona(); };
+    expect(maximos()).toEqual([[0, 10], [1, 4], [2, 6]]);
+    escolher(l1, 9); expect(maximos()).toEqual([[1, 3], [2, 3]]);
+    escolher(l2, 4); expect(c.itensRetirados.length).toBe(1);
+    escolher(l2, 2); expect(maximos()).toEqual([[2, 1]]);
+    escolher(l3, 1); expect(maximos()).toEqual([]);
+    expect(c.itensRetirados.map(i => [i.itemCode, i.LineId, i.quantidade])).toEqual([['A', 0, 9], ['A', 1, 2], ['A', 2, 1]]);
+    expect(c.totalItensRetirada()).toBe(9 * 65 + 2 * 66 + 67);
+    c.removerItem(0); expect(maximos()).toEqual([[0, 9]]);
   });
 });

@@ -98,23 +98,13 @@ export class RetiradaComponent implements OnInit {
 
   readonly avisoAutorizacoes = 'Não foi possível conferir as retiradas que aguardam autorização: o saldo pode ser menor.';
 
-  /** Quanto a linha ainda aceita: o saldo do item, menos o que ja entrou nesta retirada por outra linha dele, ate o contratado nela. */
   disponivel(linha: LinhaItem | null): number {
-    if (!linha) return 0;
-    return Math.max(0, Math.min(linha.U_quantity, this.restante(linha)));
-  }
-
-  /** O que sobra do item depois do que esta nesta retirada. */
-  private restante(linha: LinhaItem): number {
-    const nesta = this.itensRetirados.filter(it => it.itemCode === linha.U_itemCode).reduce((s, it) => s + Number(it.quantidade), 0);
-    return Number((linha.saldoRetiradaItem - nesta).toFixed(6));
+    return linha?.maximo(linha.saldoRetiradaItem, this.itensRetirados) ?? 0;
   }
 
   get filteredItems(): Array<Option> {
-    // Filtra os itens que já foram retirados
-    const retiradosCodes = this.itensRetirados.map(it => it.itemCode+'-'+it.LineId);
     return this.vendaFutura?.AR_CF_LINHACollection?.filter(
-      item => (this.disponivel(item) > 0 || item.motivoSemRetirada) && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
+      item => (this.disponivel(item) > 0 || item.motivoSemRetirada) && !item.foiEscolhida(this.itensRetirados)
     )?.map(it => it.motivoSemRetirada
       // a aba Produtos mostra este item como disponivel: sumir daqui sem explicar parece erro
       ? new Option(it, `${it.descricaoNaLista} - ${it.motivoSemRetirada}`, true)
@@ -160,7 +150,7 @@ export class RetiradaComponent implements OnInit {
     this.confirmando = true;
     const linhas = this.itensRetirados.map(item => {
       const original = this.vendaFutura.AR_CF_LINHACollection.find(l => l.LineId === item.LineId);
-      return `${this.vendaFutura.descricaoDoItem(item)}: ${item.quantidade} (saldo restante: ${original ? Math.max(0, this.restante(original)) : 0})`;
+      return `${this.vendaFutura.descricaoDoItem(item)}: ${item.quantidade} (saldo restante: ${original?.sobra(original.saldoRetiradaItem, this.itensRetirados) ?? 0})`;
     });
     let resposta;
     try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\n${this.vendaFutura.autorizacoesDesconhecidas ? this.avisoAutorizacoes + '\n' : ''}Endereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }
