@@ -49,6 +49,16 @@ describe('VincularAdiantamentoComponent', () => {
     expect(component.classeAdiantamento('APROPRIADO')).toBe('Usado em entrega');
   });
 
+  it('fechar o dialogo cancela a previa que ainda repete, e um vinculo que termina depois nao comeca outra', async () => {
+    const lenta = new Subject<PreviaVinculo>(); service.previaVinculo.and.returnValue(lenta); component.carregar();
+    component.aoFechar(); expect(lenta.observed).toBeFalse(); expect(component.carregando).toBeFalse();
+    service.previaVinculo.and.callFake((_: number, substituir: number[]) => of(previa({ substituir }))); component.reiniciar(); expect(component.previa).not.toBeNull();
+    const vinculo = new Subject<OperacaoContrato>(); service.vincular.and.returnValue(vinculo); alert.confirm.and.resolveTo({ isConfirmed: true });
+    component.escolher(component.previa.candidatos[0]); component.confirmar(); await Promise.resolve();
+    component.aoFechar(); service.previaVinculo.calls.reset(); vinculo.next(operacao('ERRO', { mensagem: 'Recusado.' }));
+    expect(alert.error).toHaveBeenCalledWith('Recusado.'); expect(service.previaVinculo).not.toHaveBeenCalled();
+  });
+
   it('erros da previa bloqueiam a confirmacao', () => {
     service.previaVinculo.and.returnValue(of(previa({ erros: ['Contrato concluido'] })));
     component.carregar();

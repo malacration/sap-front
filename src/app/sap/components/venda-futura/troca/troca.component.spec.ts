@@ -183,6 +183,12 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     retirar(); component.agendarPrevia(); tick(400); component.ngOnDestroy(); expect(respostas[2].observed).toBeFalse();
   }));
 
+  it('fechar a troca cancela a previa que ainda repete', fakeAsync(() => {
+    const lenta = new Subject<any>(); troca.previa.and.returnValue(lenta); (component as any).alertService.confirm = () => Promise.resolve({ isConfirmed: true });
+    component.ngOnInit(); retirar(); component.agendarPrevia(); tick(400); expect(lenta.observed).toBeTrue();
+    component.descartar(); tick(); expect(lenta.observed).toBeFalse(); tick(400); expect(troca.previa).toHaveBeenCalledTimes(1); component.ngOnDestroy();
+  }));
+
   it('SAP lento: a previa pode ser pedida de novo; uma recusa nao oferece isso', fakeAsync(() => {
     component.ngOnInit(); retirar(); troca.previa.and.returnValue(throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO', mensagem: 'A consulta está demorando.' } })));
     component.agendarPrevia(); tick(400); expect(component.previaDemorou).toBeTrue(); expect(component.erroPrevia).toContain('demorando'); expect(component.podeConfirmar).toBeFalse();

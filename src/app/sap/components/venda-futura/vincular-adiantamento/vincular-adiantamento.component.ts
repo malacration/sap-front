@@ -56,8 +56,17 @@ export class VincularAdiantamentoComponent implements OnDestroy {
     return res.isConfirmed && !this.saiu;
   }
 
+  private fechado = false;
+  /** O conteudo continua vivo com o dialogo fechado: a previa que ainda repete para aqui, e reabrir le tudo de novo. */
+  aoFechar(): void {
+    this.fechado = true;
+    this.previaEmCurso?.unsubscribe();
+    this.carregando = false;
+  }
+
   /** Só a última prévia vale (como um switchMap): marcar/desmarcar rápido cancela a anterior. */
   carregar(): void {
+    if (this.fechado) return; // um vinculo pode terminar depois de fechar
     this.previaEmCurso?.unsubscribe();
     this.carregando = true;
     this.erroPrevia = false;
@@ -83,6 +92,7 @@ export class VincularAdiantamentoComponent implements OnDestroy {
   }
 
   reiniciar(): void {
+    this.fechado = false;
     this.previa = null;
     this.substituir.clear();
     this.novo = null;

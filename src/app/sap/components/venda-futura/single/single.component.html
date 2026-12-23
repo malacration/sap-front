@@ -588,8 +588,8 @@
     </div>
   </app-modal>
 
-  <app-modal #vincularAdiantamento [title]="'Vincular / substituir adiantamento'" modalSize="lg">
-    <app-vincular-adiantamento
+  <app-modal #vincularAdiantamento [title]="'Vincular / substituir adiantamento'" modalSize="lg" (showChange)="vinculoConteudo.aoFechar()">
+    <app-vincular-adiantamento #vinculoConteudo
       [contrato]="selected?.DocEntry"
       (concluido)="adiantamentoVinculado()">
     </app-vincular-adiantamento>

@@ -10,6 +10,7 @@ import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/us
 import { AuthService } from '../../../../shared/service/auth.service';
 import { defer, of, throwError, Subject } from 'rxjs';
 import { aguardarPrevia } from '../../../service/aguardar-operacao';
+import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { SapLentoComponent } from '../../../../shared/components/sap-lento/sap-lento.component';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
@@ -1251,6 +1252,19 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     retirada.quantity = 2; retirada.loadingSalvar = true; expect(await c.podeSair()).toBeFalse();
     retirada.quantity = null; retirada.loadingSalvar = false; expect(await c.podeSair()).toBeTrue();
     expect(alerta.confirm).not.toHaveBeenCalled(); await esperar(900); expect(dialogo()).toBeNull();
+  });
+  it('fechar "Vincular / substituir adiantamento" cancela a prévia; reabrir consulta de novo', async () => {
+    const respostas: Subject<any>[] = []; const previaVinculo = () => { const r = new Subject<any>(); respostas.push(r); return r; };
+    TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, ModalComponent, VincularAdiantamentoComponent], schemas: [NO_ERRORS_SCHEMA],
+      providers: [BsModalService, { provide: AuthService, useValue: { hasRole: () => true } }, { provide: AdiantamentoContratoService, useValue: { previaVinculo } },
+        ...[DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, UsuarioAtualService].map(provide => ({ provide, useValue: {} }))] });
+    spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+    const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); f.detectChanges();
+    c.openModalVincularAdiantamento(); f.detectChanges(); await esperar(400); expect(respostas.map(r => r.observed)).toEqual([true]);
+    c.vincularAdiantamentoModal.fecharPeloX(); await esperar(900); expect(dialogo()).toBeNull(); expect(respostas[0].observed).toBeFalse();
+    c.openModalVincularAdiantamento(); expect(respostas.map(r => r.observed)).toEqual([false, true]);
+    await esperar(400); c.vincularAdiantamentoModal.closeModal(); await esperar(900); f.destroy();
   });
   it('retirada de resultado incerto conta mesmo com o diálogo fechado; indo ao login nada segura', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.retiradaModal = {}; c.trocaModal = {};
