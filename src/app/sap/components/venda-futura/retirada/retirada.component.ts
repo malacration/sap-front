@@ -11,7 +11,7 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
-import { textoDoServidor } from '../mensagem-erro';
+import { semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 
@@ -206,7 +206,7 @@ export class RetiradaComponent implements OnInit {
         .then(() => this.fecharERecarregar(itens));
       return;
     }
-    if (e.status === 401) return; // o interceptor leva ao login
+    if (semSessao(e)) return; // o interceptor leva ao login
     const texto = textoDoServidor(e);
     if (e.status >= 500) {
       this.alertService.error(texto, e.error?.traceId ? `Erro - ${e.error.traceId}` : undefined);

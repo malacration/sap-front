@@ -134,20 +134,23 @@ export class VendaFuturaService{
 
 
     previaEncerramento(docEntry: number): Observable<PreviaEncerramento> {
-      return this.http.get<PreviaEncerramento>(`${this.url}/${docEntry}/encerramento/previa`, this.silencioso());
+      return this.http.get<PreviaEncerramento>(`${this.url}/${docEntry}/encerramento/previa`, this.erroNaTela());
     }
 
     encerrarContrato(docEntry: number): Observable<OperacaoContrato> {
-      return this.http.post<OperacaoContrato>(`${this.url}/${docEntry}/encerrar`, {}, this.silencioso());
+      return this.http.post<OperacaoContrato>(`${this.url}/${docEntry}/encerrar`, {}, this.erroNaTela());
     }
 
     aguardarEncerramento(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
       return aguardarOperacao(() => this.http.get<OperacaoContrato>(
-        `${this.url}/${docEntry}/encerramento/operacoes/${encodeURIComponent(inicial.id)}`, this.silencioso()), intervaloMs, limiteMs);
+        `${this.url}/${docEntry}/encerramento/operacoes/${encodeURIComponent(inicial.id)}`, this.erroNaTela()), intervaloMs, limiteMs);
     }
 
-    /** A tela trata o proprio erro: sem o alerta global por cima. */
+    /** Leitura de fundo: sem alerta e sem ir para o login. */
     private silencioso() { return { context: new HttpContext().set(SILENT_ERRORS, true) }; }
+
+    /** A tela trata o proprio erro, sem o alerta global por cima; o 401 segue o caminho normal. */
+    private erroNaTela() { return { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }; }
 
     private vendaFuturaAssing(it) : VendaFutura{
       const vendaFutura = Object.assign(new VendaFutura(), it);
@@ -164,18 +167,15 @@ export class VendaFuturaService{
     }
 
     retirar(body : PedidoRetirada) : Observable<any>{
-      return this.http.post<any>(this.url+"/pedido-retirada",body,
-        { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
+      return this.http.post<any>(this.url+"/pedido-retirada",body, this.erroNaTela())
     }
 
     iniciarEmissao(docEntry: number, pedido: { chave: string; valorConferido: number }): Observable<OperacaoContrato | null> {
-      return this.http.post<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos`, pedido,
-        { context: new HttpContext().set(SILENT_ERRORS, true) });
+      return this.http.post<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos`, pedido, this.erroNaTela());
     }
 
     operacaoEmissao(docEntry: number, id: string): Observable<OperacaoContrato | null> {
-      return this.http.get<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos/operacoes/${encodeURIComponent(id)}`,
-        { context: new HttpContext().set(SILENT_ERRORS, true) });
+      return this.http.get<OperacaoContrato | null>(`${this.url}/${docEntry}/emissao-adiantamentos/operacoes/${encodeURIComponent(id)}`, this.erroNaTela());
     }
 
     aguardarEmissao(docEntry: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {

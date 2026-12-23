@@ -402,6 +402,19 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Não foi possível confirmar'); expect(alerts.confirm.calls.mostRecent().args[0]).not.toContain('java');
     });
   }
+  it('401 is left to the interceptor: no alert of its own; the key is dropped only if nothing had started', async () => {
+    const semSessao = () => throwError(() => ({ status: 401, error: { mensagem: 'x' } }));
+    const semAlerta = () => { expect(alerts.error).not.toHaveBeenCalled(); expect(alerts.atencao).not.toHaveBeenCalled(); expect(c.loadingCriaBoletos).toBeFalse(); };
+    service.iniciarEmissao.and.callFake(semSessao);
+    c.confirmEmitirBoletos(); await Promise.resolve(); semAlerta(); expect(c.temEmissaoPendente).toBeFalse();
+    service.iniciarEmissao.and.returnValue(of({ id: 'op', situacao: 'PENDENTE' })); service.aguardarEmissao.and.callFake(semSessao);
+    c.confirmEmitirBoletos(); await Promise.resolve(); semAlerta(); expect(c.temEmissaoPendente).toBeTrue();
+    const perguntas = alerts.confirm.calls.count(); service.iniciarEmissao.and.callFake(semSessao);
+    c.confirmEmitirBoletos(); await Promise.resolve(); semAlerta(); expect(c.temEmissaoPendente).toBeTrue();
+    expect(alerts.confirm).toHaveBeenCalledTimes(perguntas);
+    localStorage.removeItem(chave); service.previaAdiantamentos.and.callFake(semSessao);
+    c.confirmEmitirBoletos(); semAlerta();
+  });
   for (const status of [400, 404, 409]) {
     it(`HTTP ${status} on the first POST: nothing started, so a fresh preview opens`, async () => {
       service.iniciarEmissao.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Contrato em uso.' } })));
@@ -812,6 +825,14 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
     await executar(c);
     expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('Não foi possível confirmar o cancelamento');
     expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregar).toHaveBeenCalledTimes(1); expect(c.encerrando).toBeFalse();
+  });
+  it('401 na prévia, no envio ou no acompanhamento fica com o interceptor: sem outro alerta nem releitura', async () => {
+    for (const passo of ['previaEncerramento', 'encerrarContrato', 'aguardarEncerramento']) {
+      const c = montar(); c.vendaFuturaService[passo].and.returnValue(throwError(() => ({ status: 401, error: { mensagem: 'x' } })));
+      await executar(c);
+      expect(c.vendaFuturaService[passo]).toHaveBeenCalled(); expect(c.encerrando).toBeFalse();
+      expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.atencao).not.toHaveBeenCalled(); expect(c.recarregar).not.toHaveBeenCalled();
+    }
   });
   it('bloqueio da prévia ou desistência não envia nada', async () => {
     const bloqueado = montar({ bloqueios: ['Boleto 30 ativo no banco.'] });

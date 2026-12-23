@@ -16,13 +16,18 @@ export function textoDoServidor(err: any): string | null {
   return typeof texto === 'string' && texto.trim() ? texto : null;
 }
 
+/** O interceptor ja avisa ou leva ao login: outro alerta da tela abriria por cima. */
+export function semSessao(err: any): boolean {
+  return err?.status === 401;
+}
+
 /**
  * O pedido de uma operacao falhou antes de ela aparecer. Recusa (4xx) mostra o motivo; 5xx ou falta de resposta nao diz se
  * ela entrou na fila. O 401 e do interceptor. Devolve se o resultado ficou incerto.
  */
 export function avisarFalhaNoEnvio(alerta: Pick<AlertService, 'atencao'>, err: any, recusa: string): boolean {
   const status = err?.status;
-  if (status === 401) return false;
+  if (semSessao(err)) return false;
   if (status >= 400 && status < 500) {
     alerta.atencao(textoDoServidor(err) ?? (status === 403 ? 'Você não tem permissão para esta operação.' : recusa));
     return false;

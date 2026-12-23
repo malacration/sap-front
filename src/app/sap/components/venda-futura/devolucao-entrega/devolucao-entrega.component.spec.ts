@@ -176,6 +176,16 @@ describe('DevolucaoEntregaComponent', () => {
     }
   });
 
+  it('401 fica com o interceptor: sem outro alerta, e a confirmação continua para retomar', async () => {
+    const semSessao = () => throwError(() => ({ status: 401, error: { mensagem: 'x' } }));
+    for (const extra of [{ previaSelecao: semSessao }, { devolverV2: semSessao }, { devolverV2: () => of({ id: 'op', situacao: 'PENDENTE' }), aguardar: semSessao }] as any[]) {
+      const c = criar(extra); const erros = jasmine.createSpy('error'); Object.assign((c as any).alertService, { error: erros, atencao: erros });
+      c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+      expect(erros).not.toHaveBeenCalled(); expect(c.executando).toBeFalse(); expect(!!c.pendente).toBe(!extra.previaSelecao);
+      localStorage.removeItem(storageKey);
+    }
+  });
+
   it('resultado desconhecido avisa para retomar, sem oferecer descarte', async () => {
     const c = criar({ devolverV2: () => of({ id: 'op', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Falhou (java.net.X)', documentos: [] }) });
     const avisos = jasmine.createSpy('atencao'); const erros = jasmine.createSpy('error');

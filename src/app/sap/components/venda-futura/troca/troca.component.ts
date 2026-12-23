@@ -13,7 +13,7 @@ import { CondicaoPagamento, CondicaoPagamentoService } from '../../../service/co
 import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
-import { mensagemErroVendaFutura, textoDoServidor } from '../mensagem-erro';
+import { mensagemErroVendaFutura, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DESCRICAO_BASE_FRETE, DESCRICAO_LIBERACAO, LiberacaoEmitida, ParteFrete, PreviaTroca, RegraLiberacao } from '../../../model/venda/previa-troca';
 
 export type ModoTroca = 'TROCA' | 'REMOCAO' | 'INCLUSAO'
@@ -470,7 +470,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
           return
         }
         //401 e do interceptor, que leva ao login
-        if(e?.status !== 401) this.alertService.atencao(this.motivoRecusa(e), 'Troca não gravada')
+        if(!semSessao(e)) this.alertService.atencao(this.motivoRecusa(e), 'Troca não gravada')
         //valores mudaram entre a previa e a gravacao: o back devolve a previa recalculada dentro da trava,
         //que vira a previa da tela; o vendedor confere e confirma de novo (o botao volta com ela)
         const nova = e?.error?.codigo == 'PREVIA_DIVERGENTE' ? e.error.previa as PreviaTroca | undefined : undefined

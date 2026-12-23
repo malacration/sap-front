@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
 import { aguardarOperacao } from './aguardar-operacao';
 import { OperacaoContrato } from './adiantamento-contrato.service';
-import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
 export interface BloqueioDevolucao { codigo: string; mensagem: string; }
 export interface LoteDevolucao { lote: string; entregue: number; devolvido: number; disponivel: number; }
@@ -53,26 +53,26 @@ export interface PreviaApropriacaoDevolucao {
 export class DevolucaoEntregaService {
   url: string;
   /** O modal mostra o proprio erro, amigavel; sem isso o alerta global empilhava o texto tecnico do endpoint. */
-  private silencioso = () => ({ context: new HttpContext().set(SILENT_ERRORS, true) });
+  private erroNaTela = () => ({ context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) });
 
   constructor(config: ConfigService, private http: HttpClient) {
     this.url = config.getHost() + '/contrato-venda-futura';
   }
 
   itens(contrato: number, nota: number): Observable<ItensDevolucao> {
-    return this.http.get<ItensDevolucao>(`${this.url}/${contrato}/entregas/${nota}/devolucao/itens`, this.silencioso());
+    return this.http.get<ItensDevolucao>(`${this.url}/${contrato}/entregas/${nota}/devolucao/itens`, this.erroNaTela());
   }
 
   previaSelecao(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<PreviaDevolucaoV2> {
-    return this.http.post<PreviaDevolucaoV2>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`, pedido, this.silencioso());
+    return this.http.post<PreviaDevolucaoV2>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`, pedido, this.erroNaTela());
   }
 
   devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido, this.silencioso());
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido, this.erroNaTela());
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {
-    return this.http.get<OperacaoContrato>(`${this.url}/${contrato}/entregas/operacoes/${encodeURIComponent(id)}`, this.silencioso());
+    return this.http.get<OperacaoContrato>(`${this.url}/${contrato}/entregas/operacoes/${encodeURIComponent(id)}`, this.erroNaTela());
   }
 
   /** Consulta a operação até ela terminar (CONCLUIDO ou ERRO); desiste depois de `limiteMs`. */

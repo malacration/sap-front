@@ -5,7 +5,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
-import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
@@ -117,7 +117,7 @@ export class DevolucaoEntregaComponent implements OnInit {
     this.executando = true;
     this.service.previaSelecao(this.contrato, this.nota, pedido).subscribe({
       next: previa => { if (revisao === this.revisao) this.previa = previa; this.executando = false; this.ref.markForCheck(); },
-      error: err => { this.executando = false; this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
+      error: err => { this.executando = false; if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
     });
   }
   confirmar(): void {
@@ -160,7 +160,7 @@ export class DevolucaoEntregaComponent implements OnInit {
         this.executando = false;
         if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
         else this.erroPendente = err?.error?.codigo === 'NADA_GRAVADO';
-        this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
+        if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
         this.ref.markForCheck();
       },
     });
@@ -186,8 +186,8 @@ export class DevolucaoEntregaComponent implements OnInit {
       this.ref.markForCheck();
     };
     if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return terminar(op);
-    this.service.aguardar(this.contrato, op).subscribe({ next: terminar, error: () => {
-      this.executando = false; this.alertService.error('A operação ainda não foi confirmada. Repita com a mesma confirmação.'); this.ref.markForCheck();
+    this.service.aguardar(this.contrato, op).subscribe({ next: terminar, error: err => {
+      this.executando = false; if (!semSessao(err)) this.alertService.error('A operação ainda não foi confirmada. Repita com a mesma confirmação.'); this.ref.markForCheck();
     } });
   }
   private descartarPendente(): void {

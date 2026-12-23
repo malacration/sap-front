@@ -17,7 +17,7 @@ import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
-import { avisarFalhaNoEnvio, mensagemErroVendaFutura } from '../mensagem-erro';
+import { avisarFalhaNoEnvio, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
@@ -502,9 +502,9 @@ export class VendaFuturaSingleComponent implements OnInit {
         } else this.loadingCriaBoletos = false;
       });
       },
-      error: () => {
+      error: err => {
         this.loadingCriaBoletos = false;
-        this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
+        if (!semSessao(err)) this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
       }
     });
   }
@@ -605,7 +605,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op, primeiraTentativa);
         this.vendaFuturaService.aguardarEmissao(id, op).subscribe({
           next: final => final ? this.finalizarEmissao(id, final, primeiraTentativa) : this.emissaoIncerta(),
-          error: () => this.emissaoIncerta(),
+          error: err => { if (semSessao(err)) this.loadingCriaBoletos = false; else this.emissaoIncerta(); },
         });
       },
       error: err => this.tratarErroEnvio(id, err, primeiraTentativa),
@@ -618,6 +618,12 @@ export class VendaFuturaSingleComponent implements OnInit {
    * 503 fica incerto: o registro da operacao pode falhar depois de ela entrar na fila.
    */
   private tratarErroEnvio(id: number, err: any, primeiraTentativa: boolean): void {
+    if (semSessao(err)) {
+      this.loadingCriaBoletos = false;
+      // na primeira tentativa nada comecou; numa repeticao a chave continua valendo depois do login
+      if (primeiraTentativa) this.limparEmissao(id);
+      return;
+    }
     const codigo = err?.error?.codigo;
     const status = err?.status;
     const mensagem = mensagemErroVendaFutura(err, status === 403
@@ -626,7 +632,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return this.emissaoRecusada(id, mensagem, status !== 403);
     if (this.filaCheia(err?.error)) return this.avisarFilaCheia();
     if (codigo) return this.emissaoIncerta();
-    if (primeiraTentativa && [400, 401, 403, 404, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
+    if (primeiraTentativa && [400, 403, 404, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
     if (!primeiraTentativa && [400, 403, 404, 422].includes(status))
       return this.oferecerDescarte(id, mensagemErroVendaFutura(err, 'Não foi possível retomar a emissão anterior.'));
     this.emissaoIncerta();
@@ -967,7 +973,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       },
       error: err => {
         this.encerrando = false;
-        this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível consultar o cancelamento do contrato. Tente novamente.'));
+        if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível consultar o cancelamento do contrato. Tente novamente.'));
       },
     });
   }
@@ -978,11 +984,12 @@ export class VendaFuturaSingleComponent implements OnInit {
         if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.terminarEncerramento(id, op);
         this.vendaFuturaService.aguardarEncerramento(id, op).subscribe({
           next: fim => this.terminarEncerramento(id, fim),
-          error: () => this.encerramentoIncerto(id),
+          error: err => { if (semSessao(err)) this.encerrando = false; else this.encerramentoIncerto(id); },
         });
       },
       error: err => {
-        if (![400, 401, 403, 404, 409, 422].includes(err?.status)) return this.encerramentoIncerto(id);
+        if (semSessao(err)) { this.encerrando = false; return; }
+        if (![400, 403, 404, 409, 422].includes(err?.status)) return this.encerramentoIncerto(id);
         this.encerrando = false;
         this.alertService.atencao(mensagemErroVendaFutura(err, err.status === 403
           ? 'Você não tem permissão para cancelar este contrato.' : 'O cancelamento foi recusado.'), 'Contrato não cancelado');

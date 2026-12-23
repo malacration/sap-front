@@ -1,6 +1,8 @@
 import { fakeAsync, tick } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
-import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
+import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../interceptors/error.interceptor';
+import { CorrecaoPendenciaService } from './correcao-pendencia.service';
+import { DevolucaoEntregaService } from './devolucao-entrega.service';
 import { VendaFuturaService } from './venda-futura.service';
 
 describe('VendaFuturaService - emissão assíncrona', () => {
@@ -22,6 +24,20 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     const [url, opcoes] = http.get.calls.mostRecent().args;
     expect(url).toBe('http://backend/contrato-venda-futura/42/saldo'); expect(opcoes.context.get(SILENT_ERRORS)).toBeTrue();
   });
+
+  it('issuance, close, delivery return and corrections drop only the global alert: a 401 follows the normal path', fakeAsync(() => {
+    const contextos: any[] = [];
+    const responder = (opcoes: any) => { contextos.push(opcoes.context); return of({ id: 'op', situacao: 'CONCLUIDO' }); };
+    const http: any = { get: (_: string, o: any) => responder(o), post: (_: string, __: any, o: any) => responder(o) };
+    const config: any = { getHost: () => '' }; const op: any = { id: 'op' };
+    const vf = new VendaFuturaService(config, http); const dev = new DevolucaoEntregaService(config, http); const cor = new CorrecaoPendenciaService(config, http);
+    const pedidos = [vf.iniciarEmissao(1, {} as any), vf.aguardarEmissao(1, op), vf.previaEncerramento(1), vf.encerrarContrato(1), vf.aguardarEncerramento(1, op),
+      dev.itens(1, 2), dev.previaSelecao(1, 2, {} as any), dev.devolverV2(1, 2, {} as any), dev.aguardar(1, op),
+      cor.previa(), cor.contratosExcluidos(), cor.liberarContrato(1, 'm'), cor.aguardarDecisao(1, 'op'), cor.aplicar('a'), cor.aguardar('a')];
+    pedidos.forEach((p: any) => p.subscribe()); tick(1);
+    expect(contextos.length).toBe(pedidos.length);
+    expect(contextos.every(c => c.get(SCREEN_SHOWS_ERRORS) && !c.get(SILENT_ERRORS))).toBeTrue();
+  }));
 
   it('uses the close preview, POST and poll endpoints', () => {
     const http = jasmine.createSpyObj('http', ['post', 'get']);
