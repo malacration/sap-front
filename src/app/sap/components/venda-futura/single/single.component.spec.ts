@@ -2,6 +2,7 @@ import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf } from '../../../service/DownPaymentService';
 import { of, throwError, Subject } from 'rxjs';
+import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
@@ -696,6 +697,20 @@ describe('Equalização - resultado do servidor', () => {
 });
 
 describe('VendaFuturaSingleComponent - falhas por aba', () => {
+  it('nota toda devolvida só mantém a ação quando há devolução a retomar neste navegador', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    const nota = (DocEntry: number, devolvido: any) => ({ DocEntry, DocObjectCode: 'oInvoices', devolvido, DocumentLines: [{ ItemCode: 'A', Quantity: '10' }] });
+    const completo = { itens: [{ item: 'A', faturado: 10, devolvido: 10, disponivel: 0 }], completo: true };
+    c.selected = { DocEntry: 100 }; c.atualizarBloqueioDasLinhas = () => undefined;
+    c.vendaFuturaService = { getEntregas: () => of([nota(58665, completo), nota(59002, completo), nota(3, null)]) };
+    c.devolucaoEntrega = { temPendente: jasmine.createSpy().and.callFake((_contrato: number, id: number) => id === 59002) };
+    DocumentLines.podeEmitirDevolucao = true;
+    try {
+      c.carregarEntregas();
+      expect(c.entregas.map((l: DocumentLines) => l.getActions().map(a => a.label))).toEqual([[], ['Retomar devolução'], ['Emitir devolução']]);
+      expect(c.devolucaoEntrega.temPendente.calls.allArgs()).toEqual([[100, 58665], [100, 59002]]);
+    } finally { DocumentLines.podeEmitirDevolucao = false; }
+  });
   it('encerra carregamento, mostra erro e permite tentar novamente', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1, AR_CF_LINHACollection: [] };

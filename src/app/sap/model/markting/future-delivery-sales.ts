@@ -5,6 +5,13 @@ import { DocumentTypes } from "../labels/document-types";
 import { StatusTypes } from "../labels/status-types";
 import { RouteLink } from "../route-link";
 
+/** Quanto de cada item da nota de entrega ja voltou, somadas as linhas do mesmo item. */
+export interface DevolvidoDaNota {
+  itens: { item: string; faturado: number; devolvido: number; disponivel: number }[];
+  /** Nao sobrou nada para devolver em nenhum item. */
+  completo: boolean;
+}
+
 export class FutureDeliverySales {
 
   getActions(): Action[] {
@@ -19,6 +26,7 @@ export class FutureDeliverySales {
   DocumentLines: DocumentLines[];
   DocObjectCode : string
   U_vf_estornada: number = 0;
+  devolvido?: DevolvidoDaNota | null;
 
   get formattedDocDate() {
     return moment.utc(this.DocDate).format('DD/MM/YYYY');
@@ -66,6 +74,10 @@ export class DocumentLines {
   DocDate: string;
   DocumentStatus : string
   U_vf_estornada: number = 0;
+  /** Da nota inteira. Nulo = nao se aplica ou o servidor nao conseguiu ler; nunca quer dizer que nada voltou. */
+  devolvido?: DevolvidoDaNota | null;
+  /** Ha uma devolucao desta nota a retomar neste navegador (preenchido pela tela do contrato). */
+  devolucaoPendente = false;
 
   get labelDocumentType(){
     return DocumentTypes[this.DocObjectCode as keyof typeof DocumentTypes];
@@ -115,6 +127,11 @@ export class DocumentLines {
     return this.isVenda() ? this.Quantity : this.Quantity * -1;
   }
 
+  /** Toda a quantidade da nota ja voltou. Sem a leitura do servidor e false: quem emite a devolucao confere de novo. */
+  get notaDevolvida(): boolean {
+    return this.isVenda() && this.devolvido?.completo === true;
+  }
+
   isDevolucao(): boolean {
     return this.DocObjectCode == 'oCreditNotes';
   }
@@ -140,6 +157,8 @@ export class DocumentLines {
   /** Tipo de nota com destaque para a devolucao e a nota de saida de origem. */
   get tipoDocumentoHtml(): string {
     const label = escapeHtml(this.labelDocumentType ?? this.DocObjectCode ?? '');
+    if (this.notaDevolvida)
+      return `${label}<small class="d-block text-muted text-nowrap">Nota já devolvida</small>`;
     if (!this.isDevolucao())
       return label;
     const origem = this.notaOrigemDevolucao != null
@@ -155,7 +174,8 @@ export class DocumentLines {
   /**
    * Liga cada linha de devolucao a nota de saida de origem (BaseType 13 = nota fiscal de saida) e
    * soma, em cada linha de nota de saida, o que ja voltou. Devolucao sem base (avulsa, vinculada
-   * depois) fica sem origem: so o badge.
+   * depois) fica sem origem: so o badge. O devolvido que o servidor manda por item inclui as avulsas e vale mais que
+   * essa soma; com o item em varias linhas e so parte devolvida, nao da para saber de qual linha, e fica a soma.
    */
   static anotarDevolucoes(linhas: DocumentLines[]): void {
     linhas.filter(l => l.isVenda()).forEach(l => l.quantidadeDevolvida = 0);
@@ -171,6 +191,12 @@ export class DocumentLines {
       if (linha)
         linha.quantidadeDevolvida += Math.abs(devolucao.quantidadeComSinal);
     });
+    linhas.filter(l => l.isVenda() && l.devolvido).forEach(linha => {
+      const doItem = linhas.filter(l => l.isVenda() && l.DocEntry == linha.DocEntry && l.ItemCode == linha.ItemCode);
+      const item = linha.devolvido.itens.find(it => it.item === String(linha.ItemCode));
+      if (linha.notaDevolvida) linha.quantidadeDevolvida = linha.quantidadeComSinal;
+      else if (item && doItem.length === 1) linha.quantidadeDevolvida = Number(item.devolvido);
+    });
   }
 
   /** Definido pelo DevolucaoEntregaComponent conforme o papel do usuario (o backend confere de novo). */
@@ -181,8 +207,9 @@ export class DocumentLines {
     const acoes: Action[] = []
     if (this.acoesBloqueadas) return acoes;
     // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
-    if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
-      acoes.push(new Action("Emitir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
+    // nota toda devolvida so abre de novo para terminar uma devolucao gravada pela metade
+    if(this.isVenda() && DocumentLines.podeEmitirDevolucao && (!this.notaDevolvida || this.devolucaoPendente))
+      acoes.push(new Action(this.notaDevolvida ? "Retomar devolução" : "Emitir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
     return acoes
   }
 }

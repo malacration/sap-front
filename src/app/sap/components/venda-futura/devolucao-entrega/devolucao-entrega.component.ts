@@ -4,7 +4,7 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
-import { DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
+import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
@@ -52,6 +52,18 @@ export class DevolucaoEntregaComponent implements OnInit {
     this.chave = this.pendente?.chave ?? DevolucaoEntregaComponent.novaChave();
     this.modal.openModal();
     if (!this.erroPrevia) this.carregar();
+  }
+
+  /** Ha confirmacao guardada neste navegador para a nota: a operacao ainda precisa ser retomada. */
+  temPendente(contrato: number, nota: number): boolean {
+    try { return !!localStorage.getItem(this.chaveArmazenamento(contrato, nota)); } catch { return false; }
+  }
+
+  /** O servidor nao conseguiu ler o que ja voltou: bloqueia, mas consultar de novo pode resolver. */
+  naoVerificado(bloqueio: BloqueioDevolucao): boolean { return bloqueio.codigo === 'DEVOLVIDO_NAO_VERIFICADO'; }
+
+  get nadaADevolver(): boolean {
+    return !!this.itens && !this.itens.bloqueios.length && !this.itens.linhas.some(l => l.disponivel > 0);
   }
 
   carregar(): void {
@@ -193,7 +205,7 @@ export class DevolucaoEntregaComponent implements OnInit {
     } as Record<string, string>)[tipo] ?? tipo;
   }
   moeda(valor: number): string { return (valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
-  private chaveArmazenamento(): string { return `devolucao-entrega:${this.contrato}:${this.nota}`; }
+  private chaveArmazenamento(contrato = this.contrato, nota = this.nota): string { return `devolucao-entrega:${contrato}:${nota}`; }
   /**
    * Mensagem de negocio do back (ex.: "A nota ja foi devolvida") passa; texto tecnico (endpoint, stack,
    * classe Java, SQL) ou sem resposta vira a mensagem amigavel [padrao].

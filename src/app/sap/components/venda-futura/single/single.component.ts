@@ -247,6 +247,8 @@ export class VendaFuturaSingleComponent implements OnInit {
         entrega.DocumentLines.map(line => Object.assign(new DocumentLines(), line, entrega))
       );
       DocumentLines.anotarDevolucoes(this.entregas);
+      this.entregas.filter(it => it.notaDevolvida)
+        .forEach(it => it.devolucaoPendente = this.devolucaoEntrega.temPendente(this.selected.DocEntry, it.DocEntry));
     }, error: () => { this.erroEntregas = true; this.entregas = []; this.entregasDocs = []; } });
 
   }

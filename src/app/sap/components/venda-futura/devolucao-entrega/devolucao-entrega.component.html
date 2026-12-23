@@ -19,8 +19,13 @@
     @if (itens && !carregando) {
       <p>Nota fiscal: <b>{{ notaFiscal ?? itens.notaNum }}</b></p>
       @for (bloqueio of itens.bloqueios; track $index) {
-        <div class="alert alert-danger py-1">{{ bloqueio.mensagem }}</div>
+        <div class="alert alert-danger py-1">{{ bloqueio.mensagem }}
+          @if (naoVerificado(bloqueio)) {
+            <button type="button" class="btn btn-sm btn-light ml-2 conferir-de-novo" [disabled]="executando" (click)="carregar()">Tentar novamente</button>
+          }
+        </div>
       }
+      @if (nadaADevolver && !resultado) { <div class="alert alert-info py-1 nada-a-devolver">Nota já devolvida: não há quantidade a devolver.</div> }
       <table class="table table-sm table-bordered">
         <thead><tr><th>Item</th><th>Entregue</th><th>Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
         <tbody>
@@ -37,7 +42,7 @@
                 }
               </td>
             </tr>
-            @if (linha.gerenciadoPorLote && !pendente && !resultado && itens.bloqueios.length === 0) {
+            @if (linha.gerenciadoPorLote && linha.disponivel > 0 && !pendente && !resultado && itens.bloqueios.length === 0) {
               <tr><td colspan="5">
                 <selecao-lote [itemCode]="linha.item" [quantidade]="linha.disponivel" [lotesDisponiveis]="lotesDisponiveis[linha.linha]" (input)="editarLotes(linha.linha)"
                   [parcial]="true" (lotesSelecionados)="selecionarLotes(linha.linha, $event)"></selecao-lote>
@@ -51,7 +56,13 @@
         @if (previa.selecao) {
           <p class="mt-2">Valor estimado da devolução: <b>{{ moeda(previa.selecao.valorDevolucao) }}</b></p>
         }
-        @for (bloqueio of previa.bloqueios; track $index) { <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}</div> }
+        @for (bloqueio of previa.bloqueios; track $index) {
+          <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}
+            @if (naoVerificado(bloqueio)) {
+              <button type="button" class="btn btn-sm btn-light ml-2 conferir-de-novo" [disabled]="executando" (click)="consultarPrevia()">Tentar novamente</button>
+            }
+          </div>
+        }
         @for (aviso of previa.avisos; track $index) { <div class="alert alert-warning mt-2">{{ aviso }}</div> }
         @if (previa.apropriacao; as ap) {
           <div class="card mt-2 apropriacao-desfazer">

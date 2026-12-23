@@ -1,4 +1,10 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
 import { of, throwError } from 'rxjs';
+import { AlertService } from '../../../../shared/service/alert.service';
+import { AuthService } from '../../../../shared/service/auth.service';
+import { DevolucaoEntregaService } from '../../../service/devolucao-entrega.service';
 import { DevolucaoEntregaComponent } from './devolucao-entrega.component';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
@@ -164,6 +170,49 @@ describe('DevolucaoEntregaComponent', () => {
       expect(c.erroPendente).toBeFalse();
       localStorage.removeItem(storageKey);
     }
+  });
+
+  it('limita cada linha ao disponível do servidor e mostra a recusa de quantidade', () => {
+    const erros: string[] = [];
+    const c = criar({ previaSelecao: () => throwError(() => ({ status: 400, error: { message: 'Quantidade maior que a disponível' } })) });
+    (c as any).alertService.error = (m: string) => { erros.push(m); return Promise.resolve(); };
+    c.abrir(658, 270040);
+    c.quantidades[0] = 61; expect(c.quantidadeInvalida(0)).toBeTrue(); expect(c.podeConsultar).toBeFalse();
+    c.quantidades[0] = 60; c.consultarPrevia(); expect(erros).toEqual(['Quantidade maior que a disponível']);
+  });
+
+  it('sabe se há uma devolução a retomar para a nota', () => {
+    const c = criar(); expect(c.temPendente(658, 270040)).toBeFalse();
+    localStorage.setItem(storageKey, '{}');
+    expect(c.temPendente(658, 270040)).toBeTrue(); expect(c.temPendente(658, 1)).toBeFalse();
+  });
+
+  describe('tela', () => {
+    const naoVerificado = { codigo: 'DEVOLVIDO_NAO_VERIFICADO', mensagem: 'Não foi possível conferir quanto desta nota já foi devolvido.' };
+    function tela(service: any) {
+      TestBed.configureTestingModule({ declarations: [DevolucaoEntregaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
+        { provide: DevolucaoEntregaService, useValue: service }, { provide: AlertService, useValue: {} }, { provide: AuthService, useValue: { hasRole: () => true } }] });
+      const f = TestBed.createComponent(DevolucaoEntregaComponent); const c = f.componentInstance;
+      c.modal = { openModal: () => {}, closeModal: () => {} } as any; f.detectChanges();
+      c.abrir(658, 270040); f.detectChanges();
+      return { c, f, el: f.nativeElement as HTMLElement };
+    }
+    it('sem conferir o que já voltou, mostra o motivo e deixa tentar de novo, nos itens e na prévia', () => {
+      const service = { itens: jasmine.createSpy().and.returnValues(of({ ...itens, bloqueios: [naoVerificado] }), of(itens)),
+        previaSelecao: jasmine.createSpy().and.returnValues(of({ ...previa, bloqueios: [naoVerificado] }), of(previa)) };
+      const { c, f, el } = tela(service);
+      const botao = () => el.querySelector<HTMLButtonElement>('.conferir-de-novo');
+      expect(el.textContent).toContain(naoVerificado.mensagem);
+      botao().click(); f.detectChanges(); expect(service.itens).toHaveBeenCalledTimes(2); expect(botao()).toBeNull();
+      c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
+      expect(el.textContent).toContain(naoVerificado.mensagem); expect(c.podeConfirmar).toBeFalse();
+      botao().click(); f.detectChanges(); expect(botao()).toBeNull(); expect(c.podeConfirmar).toBeTrue();
+    });
+    it('sem nada disponível, diz que a nota já foi devolvida e não oferece lotes', () => {
+      const linha = { ...itens.linhas[0], devolvido: 100, disponivel: 0, gerenciadoPorLote: true, lotes: [{ lote: 'L1', entregue: 100, devolvido: 0, disponivel: 100 }] };
+      const { el } = tela({ itens: () => of({ ...itens, linhas: [linha] }) });
+      expect(el.querySelector('.nada-a-devolver')).not.toBeNull(); expect(el.querySelector('selecao-lote')).toBeNull();
+    });
   });
 
   it('allows discard only for an explicit pre-write HTTP refusal', async () => {

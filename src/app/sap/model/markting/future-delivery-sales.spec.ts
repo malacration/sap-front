@@ -69,6 +69,35 @@ describe('DocumentLines - devolucoes na aba Entregas', () => {
   });
 });
 
+describe('DocumentLines - devolvido por nota, do servidor', () => {
+  const nota = (ItemCode: string, Quantity: string, devolvido: any, extra = {}) => Object.assign(new DocumentLines(),
+    { DocObjectCode: 'oInvoices', DocEntry: 58665, ItemCode, Quantity, devolvido, ...extra }) as DocumentLines;
+  const item = (codigo: string, faturado: number, devolvido: number) => ({ item: codigo, faturado, devolvido, disponivel: faturado - devolvido });
+  const acoes = (l: DocumentLines) => l.getActions().map(a => a.label);
+  beforeEach(() => DocumentLines.podeEmitirDevolucao = true);
+  afterEach(() => DocumentLines.podeEmitirDevolucao = false);
+
+  it('nota toda devolvida sem documento base: diz isso, mostra o devolvido e não oferece a devolução', () => {
+    const l = nota('PAC1', '200.0', { itens: [item('PAC1', 200, 200)], completo: true });
+    DocumentLines.anotarDevolucoes([l]);
+    expect(l.tipoDocumentoHtml).toContain('Nota já devolvida'); expect(l.quantidadeHtml).toContain('Devolvido: 200 / Saldo: 0');
+    expect(acoes(l)).toEqual([]);
+    l.devolucaoPendente = true; expect(acoes(l)).toEqual(['Retomar devolução']);
+  });
+  it('parte devolvida ou leitura sem resposta mantém a ação', () => {
+    const parcial = nota('PAC1', '200', { itens: [item('PAC1', 200, 50)], completo: false });
+    const semLeitura = nota('PAC1', '200', null, { DocEntry: 2 });
+    DocumentLines.anotarDevolucoes([parcial, semLeitura]);
+    expect(parcial.quantidadeHtml).toContain('Devolvido: 50 / Saldo: 150'); expect(semLeitura.quantidadeHtml).toBe('200');
+    for (const l of [parcial, semLeitura]) { expect(acoes(l)).toEqual(['Emitir devolução']); expect(l.tipoDocumentoHtml).not.toContain('já devolvida'); }
+  });
+  it('item em duas linhas: não reparte a parte devolvida por conta própria; completa vale para as duas', () => {
+    const linhas = (devolvido: any) => { const ls = [nota('A', '10', devolvido, { LineNum: 0 }), nota('A', '5', devolvido, { LineNum: 1 })]; DocumentLines.anotarDevolucoes(ls); return ls.map(l => l.quantidadeDevolvida); };
+    expect(linhas({ itens: [item('A', 15, 12)], completo: false })).toEqual([0, 0]);
+    expect(linhas({ itens: [item('A', 15, 15)], completo: true })).toEqual([10, 5]);
+  });
+});
+
 describe('Ações e preço de documentos', () => {
   it('oculta ações bloqueadas e não exibe preço zero de devolução', () => {
     const linha = Object.assign(new DocumentLines(), { DocObjectCode: 'oCreditNotes', U_preco_negociado: 0, acoesBloqueadas: true });
