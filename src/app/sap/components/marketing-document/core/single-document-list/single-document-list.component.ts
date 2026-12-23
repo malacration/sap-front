@@ -6,6 +6,7 @@ import { GerarPixComponent } from '../../../../../shared/components/gerar-pix/ge
 import { ModalComponent } from '../../../../../shared/components/modal/modal.component';
 import { ActionReturn } from '../../../../../shared/components/action/action.model';
 import { AlertService } from '../../../../../shared/service/alert.service';
+import { AuthService } from '../../../../../shared/service/auth.service';
 import { PixPagamentoStatus, PixService } from '../../../../service/pix.service';
 import { PixAdiantamento } from '../../../../model/markting/pix-adiantamento';
 import { Page } from '../../../../model/page.model';
@@ -57,10 +58,16 @@ export class DocumentListSingleComponent implements OnInit {
   constructor(
     private pixService: PixService,
     private alertService: AlertService,
-    private salesPersonService: SalesPersonService
+    private salesPersonService: SalesPersonService,
+    private authService: AuthService
   ) {}
 
   linhasLoading = false;
+
+  /** GET /mapa-relacoes nao confere vendedor nem filial: o backend so aceita o admin. */
+  get mostraMapaRelacoes(): boolean {
+    return !!this.mapaRelacoesTipo && this.authService.hasRole('admin');
+  }
 
   ngOnInit(): void {
     this.selectedDocumentList.DocumentLines = (this.selectedDocumentList.DocumentLines ?? []).map(it =>

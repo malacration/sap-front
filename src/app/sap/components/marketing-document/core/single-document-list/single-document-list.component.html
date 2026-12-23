@@ -2,7 +2,7 @@
   <div class="card card-primary">
     <div class="card-header">
       <h3 class="card-title"><b>{{ title }}</b></h3>
-      @if (mapaRelacoesTipo) {
+      @if (mostraMapaRelacoes) {
         <div class="card-tools float-right">
           <app-mapa-relacoes-modal-button
             [tipo]="mapaRelacoesTipo"
