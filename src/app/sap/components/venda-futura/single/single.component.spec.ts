@@ -567,6 +567,18 @@ describe('VendaFuturaSingleComponent - saldo devolvido em contrato concluido', (
     }
   });
 
+  it('devolucao lancada em dobro nao cria saldo: concluido 159 segue bloqueado, com 311 de 311', () => {
+    const c = novo('concluido', 311, 0);
+    c.selected.DocEntry = 159; c.selected.AR_CF_LINHACollection[0].U_itemCode = 'A';
+    const doc = (DocObjectCode: string, DocEntry: number, linha = {}, extra = {}) =>
+      ({ DocObjectCode, DocEntry, ...extra, DocumentLines: [{ ItemCode: 'A', Quantity: '311.0', ...linha }] });
+    c.vendaFuturaService = { getEntregas: () => of([doc('oInvoices', 1, {}, { U_vf_estornada: 1 }), doc('oCreditNotes', 2),
+      doc('oCreditNotes', 3, { BaseType: 13, BaseEntry: 1 }), doc('oInvoices', 4)]) };
+    c.carregarEntregas();
+    expect(c.selected.AR_CF_LINHACollection[0].entregue).toBe(311);
+    expect(c.saldoDevolvido).toBe(0); expect(c.contratoEncerrado).toBeTrue();
+  });
+
   it('nao mostra nada para contrato aberto, entregue por completo ou enquanto carrega', () => {
     expect(novo('aberto', 10, 7).saldoDevolvido).toBe(0);
     expect(novo('concluido', 10, 10).saldoDevolvido).toBe(0);

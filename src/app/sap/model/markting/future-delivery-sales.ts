@@ -173,6 +173,32 @@ export class DocumentLines {
     });
   }
 
+  /**
+   * Quanto cada linha soma no entregue do contrato (devolucao negativa). Mesma regra do Contrato.entregueLiquido: por item, a
+   * devolucao so conta ate a quantidade das notas que voltaram, porque ha devolucao antiga lancada em dobro (contrato 159).
+   * Voltou a nota marcada (U_vf_estornada) e a que e base de uma devolucao. A devolucao sem base conciliada com a nota
+   * (contrato 100) o servidor conhece e nao informa aqui: sem nenhuma nota do item que se saiba devolvida, nao ha limite.
+   */
+  static quantidadesEntregues(linhas: DocumentLines[]): Map<DocumentLines, number> {
+    const temBase = (l: DocumentLines) => l.BaseType == 13 && l.BaseEntry != null;
+    const devolucoes = linhas.filter(l => l.isDevolucao());
+    const bases = new Set(devolucoes.filter(temBase).map(l => Number(l.BaseEntry)));
+    const voltou = new Map<string, number>();
+    linhas.filter(l => l.isVenda() && (Number(l.U_vf_estornada) === 1 || bases.has(Number(l.DocEntry))))
+      .forEach(l => voltou.set(String(l.ItemCode), (voltou.get(String(l.ItemCode)) ?? 0) + l.quantidadeComSinal));
+
+    const quantidades = new Map<DocumentLines, number>(linhas.filter(l => l.isVenda()).map(l => [l, l.quantidadeComSinal]));
+    // a que tem base vem antes: traz o preco da nota, que diz a linha do contrato quando o item se repete
+    [...devolucoes.filter(temBase), ...devolucoes.filter(l => !temBase(l))].forEach(l => {
+      const item = String(l.ItemCode);
+      const limite = voltou.get(item) ?? Infinity;
+      const conta = Math.min(-l.quantidadeComSinal, limite);
+      voltou.set(item, limite - conta);
+      quantidades.set(l, -conta);
+    });
+    return quantidades;
+  }
+
   /** Definido pelo DevolucaoEntregaComponent conforme o papel do usuario (o backend confere de novo). */
   acoesBloqueadas = false;
   static podeEmitirDevolucao = false

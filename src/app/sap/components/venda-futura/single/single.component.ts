@@ -239,7 +239,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       );
       DocumentLines.anotarDevolucoes(this.entregas);
 
-      this.entregas.forEach(item => {
+      DocumentLines.quantidadesEntregues(this.entregas).forEach((quantidade, item) => {
         const candidatos = this.selected?.AR_CF_LINHACollection?.filter(
           it => it.U_itemCode == item.ItemCode?.toString()
         ) ?? [];
@@ -247,7 +247,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           ? candidatos[0]
           : candidatos.find(it => Math.abs(it.U_precoNegociado - (item.U_preco_negociado ?? 0)) < 0.01);
         if (produto)
-          produto.entregue += Number(item.formattedQuantityInvoice) || 0;
+          produto.entregue += quantidade;
       });
 
     }, error: () => { this.erroEntregas = true; this.entregas = []; this.entregasDocs = []; } });
