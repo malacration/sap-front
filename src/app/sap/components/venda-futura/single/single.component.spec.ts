@@ -1190,6 +1190,13 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     retirada.quantity = null; retirada.loadingSalvar = false; expect(await c.podeSair()).toBeTrue();
     expect(alerta.confirm).not.toHaveBeenCalled(); await esperar(900); expect(dialogo()).toBeNull();
   });
+  it('retirada de resultado incerto conta mesmo com o diálogo fechado; indo ao login nada segura', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.retiradaModal = {}; c.trocaModal = {};
+    c.retiradaConteudo = { resultadoIncerto: true, podeSair: jasmine.createSpy('podeSair').and.returnValue(false) };
+    expect(c.podeSair()).toBeFalse(); c.podeSair(true); expect(c.retiradaConteudo.podeSair.calls.allArgs()).toEqual([[false], [true]]);
+    c.retiradaConteudo.resultadoIncerto = false; expect(c.podeSair()).toBeTrue();
+    c.trocaModal.modalRef = {}; c.trocaConteudo = { descartar: jasmine.createSpy('descartar') }; expect(c.podeSair(true)).toBeTrue(); expect(c.trocaConteudo.descartar).not.toHaveBeenCalled();
+  });
   it('com a troca aberta quem responde é a troca', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
     const troca = Object.create(TrocaComponent.prototype) as any; Object.assign(troca, { alertService: alerta, quantity: 1, itensRetirados: [], itensNovos: [] });

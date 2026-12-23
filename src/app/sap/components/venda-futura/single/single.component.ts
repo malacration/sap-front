@@ -928,6 +928,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   openModalRetirada(): void {
     if (this.contratoEncerrado) return;
     this.retiradaModal.classeModal = 'modal-xl';
+    this.retiradaConteudo?.restaurar();
     this.retiradaModal.openModal();
     // o saldo pode ter mudado fora desta tela desde que o contrato foi aberto
     this.carregarSaldo();
@@ -1032,10 +1033,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** O "voltar" do navegador para a lista nao pode jogar fora o que o dialogo esta segurando. */
   get impedeVoltar(): boolean { return this.dialogosBloqueados.length > 0; }
 
-  /** Sair da tela com retirada ou troca aberta faz a pergunta do proprio dialogo; durante o envio, a tela fica. */
-  podeSair(): boolean | Promise<boolean> {
-    if (this.retiradaModal.modalRef) return this.retiradaConteudo.descartar();
-    if (this.trocaModal.modalRef) return this.trocaConteudo.descartar();
+  /**
+   * Sair da tela com retirada ou troca aberta faz a pergunta do proprio dialogo; durante o envio, a tela fica. A retirada de
+   * resultado incerto conta mesmo com o dialogo fechado. `semSessao`: indo ao login, nada segura a saida.
+   */
+  podeSair(semSessao = false): boolean | Promise<boolean> {
+    if (this.retiradaModal.modalRef || this.retiradaConteudo?.resultadoIncerto) return this.retiradaConteudo.podeSair(semSessao);
+    if (this.trocaModal.modalRef) return semSessao || this.trocaConteudo.descartar();
     return true;
   }
 

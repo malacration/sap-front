@@ -5,7 +5,8 @@ import { NEVER, of, throwError } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
-import { BusinessPartner } from '../../../model/business-partner/business-partner';
+import { Option } from '../../../model/form/option';
+import { BPAddress, BusinessPartner } from '../../../model/business-partner/business-partner';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
@@ -171,6 +172,70 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     service.retirar.and.returnValue(throwError(() => ({ status: 401, error: { mensagem: 'x' } })));
     await c.salvarPedido();
     expect(alert.atencao).not.toHaveBeenCalled(); expect(alert.error).not.toHaveBeenCalled(); expect(c.itensRetirados.length).toBe(1);
+  });
+  describe('guardada no navegador', () => {
+    const CHAVE = 'retirada:77';
+    const abrirDeNovo = () => { const t = criar(); t.c.vendaFutura.DocEntry = 77; t.c.selectedItem = null; return t; };
+    const incerta = async () => {
+      const t = abrirDeNovo(); t.c.enderecoEntrega = new BPAddress('Fazenda'); t.c.selectedItem = t.c.vendaFutura.AR_CF_LINHACollection[0]; t.c.quantity = 2; t.c.validateEhAdiciona();
+      t.service.retirar.and.returnValue(throwError(() => ({ status: 504, error: null }))); await t.c.salvarPedido(); return t;
+    };
+    const listaDeEnderecos = (c: RetiradaComponent, ...nomes: string[]) => {
+      (c as any).businessPartnerService = { get: () => of({ getAddressOptions: () => nomes.map(n => new Option(new BPAddress(n) as any, n)) }) };
+      c.vendaFutura.U_cardCode = 'C1'; c.carregaEnderecos();
+    };
+    beforeEach(() => localStorage.removeItem(CHAVE)); afterEach(() => localStorage.removeItem(CHAVE));
+
+    for (const ordem of ['antes', 'depois'])
+      it(`resultado incerto volta em outra abertura e repete com a mesma chave (endereços chegam ${ordem})`, async () => {
+        const a = await incerta(); expect(a.c.podeSair(false)).toBeTrue(); expect(a.alert.confirm).toHaveBeenCalledTimes(1);
+        const b = abrirDeNovo();
+        if (ordem === 'antes') { listaDeEnderecos(b.c, 'Sede', 'Fazenda'); expect(b.c.enderecoEntrega.AddressName).toBe('Sede'); }
+        b.c.restaurar();
+        if (ordem === 'depois') listaDeEnderecos(b.c, 'Sede', 'Fazenda');
+        expect(b.c.resultadoIncerto).toBeTrue(); expect(b.c.enderecoEntrega).toBe(b.c.enderecosEntrega[1].value as any);
+        await b.c.salvarPedido();
+        const [antes, depois] = [a, b].map(t => t.service.retirar.calls.mostRecent().args[0]);
+        expect(depois.chave).toBe(antes.chave); expect(depois.shipToCode).toBe('Fazenda'); expect(JSON.stringify(depois)).toBe(JSON.stringify(antes));
+        expect(localStorage.getItem(CHAVE)).toBeNull(); // criada: nada mais a repetir
+        expect(b.c.enderecoEntrega.AddressName).toBe('Sede');
+      });
+    it('enviada sem endereço continua sem endereço, para a chave valer', async () => {
+      const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();
+      a.service.retirar.and.returnValue(throwError(() => ({ status: 0 }))); await a.c.salvarPedido();
+      const b = abrirDeNovo(); b.c.restaurar(); listaDeEnderecos(b.c, 'Sede'); expect(b.c.enderecoEntrega).toBeNull();
+      await b.c.salvarPedido(); expect(chaves(b.service)).toEqual(chaves(a.service));
+    });
+    it('já está guardada enquanto o envio não responde; mudar os itens depois gera outra chave', async () => {
+      const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();
+      a.service.retirar.and.returnValue(NEVER); await a.c.salvarPedido();
+      expect(a.c.podeSair(false)).not.toBeTrue(); expect(await a.c.podeSair(false)).toBeFalse();
+      const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.resultadoIncerto).toBeTrue();
+      b.c.itensRetirados[0].quantidade = 1; await b.c.salvarPedido(); expect(chaves(b.service)[0]).not.toBe(chaves(a.service)[0]);
+    });
+    it('recusa e descarte apagam; depois de 24 h a chave não vale e nada volta', async () => {
+      const a = await incerta(); expect(localStorage.getItem(CHAVE)).not.toBeNull(); await a.c.descartar(); expect(localStorage.getItem(CHAVE)).toBeNull();
+      const r = abrirDeNovo(); r.c.selectedItem = r.c.vendaFutura.AR_CF_LINHACollection[0]; r.c.quantity = 2; r.c.validateEhAdiciona();
+      r.service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'Disponível: 1' } }))); await r.c.salvarPedido(); expect(localStorage.getItem(CHAVE)).toBeNull();
+      await incerta(); const velha = JSON.parse(localStorage.getItem(CHAVE)); velha.em -= 24 * 3600 * 1000; localStorage.setItem(CHAVE, JSON.stringify(velha));
+      const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse(); expect(localStorage.getItem(CHAVE)).toBeNull();
+      localStorage.setItem(CHAVE, '{'); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse();
+    });
+    it('recusa de uma repetição não apaga o resultado incerto anterior', async () => {
+      const a = await incerta(); a.service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'x' } }))); await a.c.salvarPedido();
+      expect(localStorage.getItem(CHAVE)).not.toBeNull();
+    });
+    it('sem conseguir guardar, o resultado incerto pergunta antes de sair', async () => {
+      const a = await incerta(); spyOn(Storage.prototype, 'setItem').and.throwError('cheio'); a.alert.confirm.calls.reset(); a.alert.confirm.and.resolveTo({ isConfirmed: false });
+      expect(await a.c.podeSair(false)).toBeFalse(); expect(a.alert.confirm).toHaveBeenCalledOnceWith('Descartar os dados desta retirada?');
+    });
+    it('sem sessão sai sem pergunta e os itens voltam depois do login, sem aviso de resultado incerto', async () => {
+      const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();
+      expect(a.c.podeSair(true)).toBeTrue(); expect(a.alert.confirm).not.toHaveBeenCalled();
+      const b = abrirDeNovo(); b.c.restaurar(); expect(JSON.stringify(b.c.itensRetirados)).toBe(JSON.stringify(a.c.itensRetirados)); expect(b.c.resultadoIncerto).toBeFalse();
+      b.service.retirar.and.returnValue(throwError(() => ({ status: 401 }))); await b.c.salvarPedido();
+      const c = abrirDeNovo(); c.c.restaurar(); expect(c.c.itensRetirados.length).toBe(1); expect(c.c.resultadoIncerto).toBeFalse();
+    });
   });
   it('não envia duas vezes enquanto a primeira não responde', async () => {
     const { c, service } = criar(); c.quantity = 2; c.validateEhAdiciona(); service.retirar.and.returnValue(NEVER);

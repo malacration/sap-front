@@ -15,6 +15,15 @@ import { envioIncerto, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 
+interface RascunhoRetirada {
+  itens: Array<ItemRetirada>;
+  dtEntrega?: any;
+  endereco: string | null;
+  envio: { chave: string; assinatura: string; em: number } | null;
+  incerto: boolean;
+  em: number;
+}
+
 @Component({
     selector: 'app-venda-futura-retirada',
     templateUrl: './retirada.component.html',
@@ -66,9 +75,50 @@ export class RetiradaComponent implements OnInit, OnDestroy {
    * Identifica o envio destes dados: repetir os mesmos reusa a chave, e o servidor devolve a cotacao ja criada em vez de
    * criar outra. Mudou algo, a chave e nova.
    */
-  private envio: { chave: string; assinatura: string } | null = null;
+  private envio: { chave: string; assinatura: string; em: number } | null = null;
   /** A ultima tentativa pode ter criado a cotacao. Os itens ficam, com a chave, ate criar ou descartar. */
   resultadoIncerto = false;
+
+  /** O servidor esquece a chave depois disto: o que estava guardado nao serve mais para repetir. */
+  private static readonly VALIDADE_CHAVE_MS = 24 * 60 * 60 * 1000;
+  private get chaveArmazenamento(): string { return `retirada:${this.vendaFutura.DocEntry}`; }
+
+  /** Guarda neste navegador os itens e a chave do envio; false = nao ficou guardado. */
+  private guardar(incerto: boolean): boolean {
+    if (!this.itensRetirados.length) return false;
+    const rascunho: RascunhoRetirada = { itens: this.itensRetirados, dtEntrega: this.dtEntrega, endereco: this.enderecoEntrega?.AddressName ?? null,
+      envio: this.envio, incerto, em: this.envio?.em ?? Date.now() };
+    try { localStorage.setItem(this.chaveArmazenamento, JSON.stringify(rascunho)); return true; } catch { return false; }
+  }
+
+  private esquecerGuardada(): void {
+    try { localStorage.removeItem(this.chaveArmazenamento); } catch { /* sem armazenamento: nada a limpar */ }
+  }
+
+  /** Ao abrir a retirada: traz de volta a que ficou sem confirmacao, ou a que o fim da sessao interrompeu. */
+  restaurar(): void {
+    if (this.temRascunho || this.loadingSalvar) return;
+    let guardada: RascunhoRetirada | null = null;
+    try { guardada = JSON.parse(localStorage.getItem(this.chaveArmazenamento) ?? 'null'); } catch { /* ilegivel: como se nao houvesse */ }
+    if (!guardada?.itens?.length) return;
+    if (!(Date.now() - guardada.em < RetiradaComponent.VALIDADE_CHAVE_MS)) { this.esquecerGuardada(); return; }
+    this.itensRetirados = guardada.itens.map(it => Object.assign(Object.create(ItemRetirada.prototype), it));
+    this.dtEntrega = guardada.dtEntrega ?? undefined;
+    this.envio = guardada.envio;
+    this.resultadoIncerto = guardada.incerto;
+    this.enderecoEntrega = guardada.endereco == null ? null : this.enderecoPorNome(guardada.endereco) ?? new BPAddress(guardada.endereco);
+    this.manterEndereco = true;
+  }
+
+  /**
+   * Sair da tela. O resultado incerto fica guardado com a chave, sem pergunta: descartar aqui deixaria a repeticao criar outra
+   * retirada. `semSessao`: a ida ao login nao pode esperar resposta, entao guarda o que der e sai.
+   */
+  podeSair(semSessao: boolean): boolean | Promise<boolean> {
+    if (semSessao) { this.guardar(this.resultadoIncerto || this.loadingSalvar); return true; }
+    if (this.resultadoIncerto && !this.loadingSalvar && this.guardar(true)) return true;
+    return this.descartar();
+  }
 
   loadingSalvar = false
   confirmando = false
@@ -86,6 +136,8 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   carregandoEnderecos = false;
   /** A leitura falhou: nao quer dizer que o cliente nao tenha endereco. */
   erroEnderecos = false;
+  /** O endereco faz parte do envio guardado: a lista que chega depois nao pode troca-lo pelo padrao. */
+  private manterEndereco = false;
 
   constructor(
     private alertService: AlertService,
@@ -116,13 +168,22 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     this.businessPartnerService.get(cardCode, true).subscribe({
       next : bp => {
         this.enderecosEntrega = bp.getAddressOptions('bo_ShipTo')
-        const enderecos = this.enderecosEntrega.map(it => it.value as unknown as BPAddress)
-        const localidade = this.vendaFutura.U_Localidade
-        this.enderecoEntrega = enderecos.find(it => localidade != null && Number(it.U_Localidade) === Number(localidade)) ?? enderecos[0] ?? null
+        this.enderecoEntrega = this.manterEndereco
+          ? this.enderecoPorNome(this.enderecoEntrega?.AddressName) ?? this.enderecoEntrega
+          : this.enderecoPadrao()
         this.carregandoEnderecos = false
       },
       error : () => { this.carregandoEnderecos = false; this.erroEnderecos = true }
     })
+  }
+
+  private get enderecos(): Array<BPAddress> { return this.enderecosEntrega.map(it => it.value as unknown as BPAddress) }
+
+  private enderecoPorNome(nome: string | undefined): BPAddress | undefined { return this.enderecos.find(it => it.AddressName === nome) }
+
+  private enderecoPadrao(): BPAddress | null {
+    const localidade = this.vendaFutura.U_Localidade
+    return this.enderecos.find(it => localidade != null && Number(it.U_Localidade) === Number(localidade)) ?? this.enderecos[0] ?? null
   }
 
   selecionaEndereco($event){
@@ -196,8 +257,10 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     this.loadingSalvar = true
     const itens = this.itensRetirados
     const pedidoRetirada = this.vendaFutura.getPedidoRetirada(itens, this.dtEntrega, this.enderecoEntrega?.AddressName)
-    if (this.envio?.assinatura !== assinatura) this.envio = { chave: DevolucaoEntregaComponent.novaChave(), assinatura };
+    if (this.envio?.assinatura !== assinatura) this.envio = { chave: DevolucaoEntregaComponent.novaChave(), assinatura, em: Date.now() };
     pedidoRetirada.chave = this.envio.chave
+    // antes de enviar: se a pagina fechar no meio, ninguem sabe se a cotacao foi criada
+    this.guardar(true)
     this.service.retirar(pedidoRetirada).subscribe({
       next : resposta => {
         this.loadingSalvar = false
@@ -219,11 +282,13 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   private tratarErro(e: any, itens: Array<ItemRetirada>): void {
     if (envioIncerto(e)) {
       this.resultadoIncerto = true;
+      this.manterEndereco = true;
       this.alertService.atencao('Resultado desconhecido: confira as cotações do contrato antes de repetir.', 'Resultado não confirmado')
         .then(() => this.fecharERecarregar(itens));
       return;
     }
-    if (semSessao(e)) return; // o interceptor leva ao login
+    if (semSessao(e)) { this.guardar(this.resultadoIncerto); return; } // o interceptor leva ao login
+    if (!this.resultadoIncerto) this.esquecerGuardada(); // recusada: nada a repetir
     const texto = textoDoServidor(e);
     if (e.status >= 500) {
       this.alertService.error(texto, e.error?.traceId ? `Erro - ${e.error.traceId}` : undefined);
@@ -243,6 +308,8 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     this.itensRetirados = [];
     this.envio = null;
     this.resultadoIncerto = false;
+    this.esquecerGuardada();
+    if (this.manterEndereco) { this.manterEndereco = false; this.enderecoEntrega = this.enderecoPadrao(); }
     this.clearForm();
   }
 
