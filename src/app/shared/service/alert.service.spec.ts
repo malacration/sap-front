@@ -42,7 +42,12 @@ describe('AlertService - conferência ao digitar (diálogo real)', () => {
   };
   const erro = () => { const m = Swal.getValidationMessage()!; return getComputedStyle(m).display === 'none' ? '' : m.textContent; };
   const desligado = () => Swal.getConfirmButton()!.disabled;
-  afterEach(() => Swal.close());
+  // o fechamento e animado: ate terminar, o dialogo cobre a pagina do proximo teste (elementFromPoint achava o dialogo)
+  afterEach(async () => {
+    Swal.close();
+    for (let i = 0; i < 100 && document.querySelector('.swal2-container'); i++) await new Promise(r => setTimeout(r, 20));
+    expect(document.querySelector('.swal2-container')).toBeNull();
+  });
 
   it('abre com o botão desligado e sem erro; o erro acompanha o texto e some quando ele serve', async () => {
     const { resposta, digitar } = await aberto();
