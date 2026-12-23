@@ -984,7 +984,14 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** Gravacao sincrona no SAP: sem resposta (limite do proxy) ela pode ter terminado, entao a tela rele o contrato. */
   private falhaNaGravacao(err: any, recusa: string, incerto: string): void {
     if (semSessao(err)) return;
-    if (!envioIncerto(err)) { this.alertService.error(mensagemErroVendaFutura(err, recusa)); return; }
+    if (!envioIncerto(err)) {
+      const motivo = mensagemErroVendaFutura(err, recusa);
+      if (!(err?.status >= 500)) { this.alertService.error(motivo); return; }
+      // sao varios passos no SAP: a falha de um nao desfaz os anteriores
+      this.alertService.error(`${motivo}\nParte da operação pode ter sido gravada. O contrato foi recarregado: confira antes de repetir.`);
+      this.recarregar();
+      return;
+    }
     this.alertService.atencao(`${incerto} O contrato foi recarregado: confira antes de repetir.`, 'Resultado não confirmado');
     this.recarregar();
   }
@@ -1013,7 +1020,17 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     return res.isConfirmed && !this.saiu && this.selected?.DocEntry === id;
   }
 
+  /** Dialogos abertos que recusam fechar: rascunho de retirada ou troca, ou envio em curso. */
+  private get dialogosBloqueados(): ModalComponent[] {
+    return [this.retiradaModal, this.trocaModal, this.devolucaoEntrega?.modal].filter(m => m?.modalRef && m.fechamentoBloqueado);
+  }
+
+  /** O "voltar" do navegador para a lista nao pode jogar fora o que o dialogo esta segurando. */
+  get impedeVoltar(): boolean { return this.dialogosBloqueados.length > 0; }
+
   ngOnDestroy(): void {
+    // sem o contrato por tras, o dialogo ficaria preso na tela
+    this.dialogosBloqueados.forEach(m => m.closeModal());
     // nenhuma pergunta pode abrir, nem ficar aberta, depois de sair do contrato
     this.saiu = true;
     if (this.perguntaAberta) this.alertService.fechar();

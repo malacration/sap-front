@@ -128,6 +128,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.previaSub?.unsubscribe()
+    // a pergunta aberta nao pode ficar na tela depois de sair do contrato
+    if (this.descartando || this.confirmando) this.alertService.fechar()
   }
 
   get temAlteracao() : boolean {
@@ -427,7 +429,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
     //previa nova ja tenha chegado), o aceite nao vale para a nova
     const versao = this.versaoPedido
     const mostrada = this.previa!
+    this.confirmando = true
     this.alertService.confirm(`${aviso} Deseja confirmar mesmo assim?`).then(r => {
+      this.confirmando = false
       if(!r?.isConfirmed)
         return
       if(versao != this.versaoPedido || mostrada !== this.previa || !this.podeConfirmar){
@@ -513,6 +517,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
     return !!this.selectedItem || this.quantity != null || this.itensRetirados.length > 0 || this.itensNovos.length > 0;
   }
 
+  private confirmando = false;
   private descartando = false;
   async descartar(): Promise<void> {
     if (this.loadingSalvar || this.descartando) return;

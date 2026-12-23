@@ -51,6 +51,23 @@ describe('DevolucaoEntregaComponent', () => {
     c.alterar(); expect(c.podeConfirmar).toBeFalse();
   });
 
+  it('leaving with a question open closes it, and a late confirmation sends or discards nothing', async () => {
+    let responder: (r: any) => void;
+    const abrirPergunta = (c: DevolucaoEntregaComponent) => {
+      const alerta = (c as any).alertService; alerta.fechar = jasmine.createSpy('fechar');
+      alerta.confirm = () => new Promise(r => responder = r); return alerta;
+    };
+    const c = criar(); c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); const alerta = abrirPergunta(c); c.confirmar();
+    c.ngOnDestroy(); expect(alerta.fechar).toHaveBeenCalledTimes(1);
+    responder!({ isConfirmed: true }); await Promise.resolve();
+    expect(enviado).toBeNull(); expect(localStorage.getItem(storageKey)).toBeNull();
+
+    const salvo = JSON.stringify({ chave: 'k', linhas: [] }); localStorage.setItem(storageKey, salvo);
+    const d = criar(); d.abrir(658, 270040); d.erroPendente = true; abrirPergunta(d); d.descartarConfirmacao();
+    d.ngOnDestroy(); responder!({ isConfirmed: true }); await Promise.resolve();
+    expect(localStorage.getItem(storageKey)).toBe(salvo);
+  });
+
   it('sends the confirmed preview and clears the saved operation only on success', async () => {
     const c = criar(); c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar();
     await Promise.resolve();

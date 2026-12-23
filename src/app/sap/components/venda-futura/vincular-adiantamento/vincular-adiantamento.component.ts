@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, Output, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AlertService } from '../../../../shared/service/alert.service';
 import {
@@ -19,7 +19,7 @@ import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class VincularAdiantamentoComponent {
+export class VincularAdiantamentoComponent implements OnDestroy {
   @Input() contrato: number;
   @Output() concluido = new EventEmitter<OperacaoContrato>();
 
@@ -34,6 +34,26 @@ export class VincularAdiantamentoComponent {
   private previaEmCurso: Subscription | null = null;
 
   constructor(private service: AdiantamentoContratoService, private alertService: AlertService) {}
+
+  private perguntaAberta = false;
+  private saiu = false;
+
+  /** Sair da tela fecha a pergunta aberta, e a resposta que ainda chegar vale como nao. */
+  ngOnDestroy(): void {
+    this.saiu = true;
+    this.previaEmCurso?.unsubscribe();
+    if (this.perguntaAberta) this.alertService.fechar();
+  }
+
+  private perguntar(texto: string): ReturnType<AlertService['confirm']> {
+    this.perguntaAberta = true;
+    return this.alertService.confirm(texto);
+  }
+
+  private confirmou(res: { isConfirmed: boolean }): boolean {
+    this.perguntaAberta = false;
+    return res.isConfirmed && !this.saiu;
+  }
 
   /** Só a última prévia vale (como um switchMap): marcar/desmarcar rápido cancela a anterior. */
   carregar(): void {
@@ -114,8 +134,8 @@ export class VincularAdiantamentoComponent {
 
   confirmar(): void {
     if (!this.podeConfirmar) return;
-    this.alertService.confirm(this.descricaoConfirmacao()).then(res => {
-      if (!res.isConfirmed) return;
+    this.perguntar(this.descricaoConfirmacao()).then(res => {
+      if (!this.confirmou(res)) return;
       this.executando = true;
       this.service.vincular(this.contrato, {
         novoDocEntry: this.novo,

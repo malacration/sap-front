@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, from, map } from 'rxjs';
 import { ConfigService } from '../../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../../interceptors/error.interceptor';
 import { BusinessPartner } from '../../../sap/model/business-partner/business-partner';
 import { Page } from '../../../sap/model/page.model';
 import { SearchService } from '../../../sap/service/search.service';
@@ -22,12 +23,13 @@ export class BusinessPartnerService implements SearchService<BusinessPartner> {
     this.url = config.getHost()+"/business-partners"
   }
 
-  get(cardCode) : Observable<BusinessPartner>{
+  /** `erroNaTela`: quem chama mostra o erro, sem o alerta global. */
+  get(cardCode, erroNaTela = false) : Observable<BusinessPartner>{
     if(this.offline.shouldUseOfflineData)
       return from(this.catalog.get('businessPartners', String(cardCode)))
         .pipe(map(pn => Object.assign(new BusinessPartner(), pn)))
     return this.hppCliente
-      .get<BusinessPartner>(this.url+"/"+cardCode)
+      .get<BusinessPartner>(this.url+"/"+cardCode, { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, erroNaTela) })
       .pipe(map((pn) => Object.assign(new BusinessPartner(),pn)))
   }
 

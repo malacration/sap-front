@@ -1,5 +1,5 @@
 
-import { AfterViewInit, Component, EventEmitter, Input, OnChanges, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { Column } from '../../../../shared/components/table/column.model';
 import { DownPaymentService } from '../../../service/DownPaymentService';
@@ -22,7 +22,7 @@ import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class RetiradaComponent implements OnInit {
+export class RetiradaComponent implements OnInit, OnDestroy {
   
 
   @Input() 
@@ -95,6 +95,11 @@ export class RetiradaComponent implements OnInit {
     this.carregaEnderecos()
   }
 
+  /** A pergunta aberta nao pode ficar na tela depois de sair do contrato. */
+  ngOnDestroy(): void {
+    if (this.descartando || this.confirmando) this.alertService.fechar();
+  }
+
   /**
    * Enderecos de ENTREGA do cliente do contrato. O default e o da localidade do contrato, como na minuta; sem ele, o
    * primeiro.
@@ -105,7 +110,7 @@ export class RetiradaComponent implements OnInit {
       return
     this.carregandoEnderecos = true
     this.erroEnderecos = false
-    this.businessPartnerService.get(cardCode).subscribe({
+    this.businessPartnerService.get(cardCode, true).subscribe({
       next : bp => {
         this.enderecosEntrega = bp.getAddressOptions('bo_ShipTo')
         const enderecos = this.enderecosEntrega.map(it => it.value as unknown as BPAddress)

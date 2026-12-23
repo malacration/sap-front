@@ -213,6 +213,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: { get } }, { provide: VendaFuturaService, useValue: {} }] });
     const f = TestBed.createComponent(RetiradaComponent); const tela: HTMLElement = f.nativeElement;
     f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { U_cardCode: 'C1' })); f.detectChanges();
+    expect(get).toHaveBeenCalledWith('C1', true); // sem o alerta global: a leitura roda ao abrir o contrato
     expect(tela.textContent).toContain('Não foi possível carregar os endereços'); expect(tela.textContent).not.toContain('não possui endereço');
     tela.querySelector<HTMLButtonElement>('.erro-enderecos button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
     expect(tela.querySelector('.erro-enderecos')).toBeNull(); expect(tela.textContent).toContain('não possui endereço');

@@ -2,9 +2,11 @@ import { VendaFuturaStatementComponent } from './venda-futura-statement.componen
 import { of, Subject, throwError } from 'rxjs';
 import { VendaFutura } from '../../model/venda/venda-futura';
 import { Page } from '../../model/page.model';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { VendaFuturaSingleComponent } from './single/single.component';
 import { Branch } from '../../model/branch';
 import { BranchService } from '../../service/branch.service';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
@@ -156,6 +158,31 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       respostas[2].next({ DocEntry: 2 }); expect(c.selected.DocEntry).toBe(2);
       c.abrirContrato('2'); expect(c.selected.DocEntry).toBe(2);
       c.abrirContrato('1'); expect(c.selected).toBeNull(); expect(c.abrindo).toBeTrue();
+    });
+  });
+
+  describe('voltar do navegador', () => {
+    @Component({ selector: 'app-venda-futura-single', template: '', standalone: false, providers: [{ provide: VendaFuturaSingleComponent, useExisting: ContratoFalsoComponent }] })
+    class ContratoFalsoComponent { static impede = false; @Input() selected: any; get impedeVoltar() { return ContratoFalsoComponent.impede; } }
+    const abrir = async () => {
+      const contrato = Object.assign(new VendaFutura(), { DocEntry: 681 });
+      const service = { getAll: () => of(new Page()), get: jasmine.createSpy('get').and.callFake(() => of(contrato)) };
+      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, ContratoFalsoComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
+        provideRouter([{ path: 'c', component: VendaFuturaStatementComponent }]), { provide: VendaFuturaService, useValue: service },
+        { provide: AuthService, useValue: { getUser: () => '', hasRole: () => false } },
+        ...[FutureDeliverySalesService, AlertService, UsuarioAtualService].map(provide => ({ provide, useValue: {} }))] });
+      const h = await RouterTestingHarness.create('/c?id=681'); const router = TestBed.inject(Router);
+      const naTela = () => { h.detectChanges(); return h.routeNativeElement.querySelector('app-venda-futura-single'); };
+      return { h, router, service, naTela };
+    };
+    it('sem o id na URL o contrato fecha', async () => {
+      ContratoFalsoComponent.impede = false; const { h, naTela } = await abrir(); expect(naTela()).not.toBeNull();
+      await h.navigateByUrl('/c'); expect(naTela()).toBeNull();
+    });
+    it('com um rascunho aberto o contrato fica, com o id de volta na URL e sem reler os itens', async () => {
+      ContratoFalsoComponent.impede = true; const { h, router, service, naTela } = await abrir(); const antes = naTela();
+      await h.navigateByUrl('/c'); await new Promise(r => setTimeout(r, 50));
+      expect(router.url).toBe('/c?id=681'); expect(naTela()).toBe(antes); expect(service.get).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -14,6 +14,7 @@ import { ParameterService } from '../../../shared/service/parameter.service';
 import { AlertService } from '../../../shared/service/alert.service';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { DocumentLines } from '../../model/markting/future-delivery-sales';
+import { VendaFuturaSingleComponent } from './single/single.component';
 import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
 @Component({
@@ -26,6 +27,7 @@ import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuar
 export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   @ViewChild(BranchSelectComponent) filialSelect: BranchSelectComponent;
   @ViewChild(BusinesPartnerSearchComponent) parceiroSearch: BusinesPartnerSearchComponent;
+  @ViewChild(VendaFuturaSingleComponent) contratoAberto: VendaFuturaSingleComponent;
   nomeUsuario: string;
   loading = false;
   /** Ja houve uma busca concluida: so entao a tabela vazia vira a mensagem de "nenhum contrato". */
@@ -109,10 +111,18 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   private abertura: Subscription;
 
   abrirContrato(id: string | null): void {
+    if (!id && this.contratoAberto?.impedeVoltar) {
+      // o dialogo ja pergunta se descarta: ate la o contrato fica, com o id de volta na URL
+      const aberto = String(this.selected.DocEntry);
+      setTimeout(() => this.parameterService.setParam(this.route, 'id', aberto));
+      return;
+    }
+    // ja aberto: reler trocaria as linhas que um rascunho de retirada ou troca esta usando
+    if (id && !this.erroAbertura && String(this.selected?.DocEntry) === id) return;
     // a resposta atrasada de outro contrato nao pode abrir por cima deste
     this.abertura?.unsubscribe();
     this.erroAbertura = null;
-    if (!id) return;
+    if (!id) { this.selected = null; return; }
     const contrato = this.pageContent.content.find((it) => it.DocEntry.toString() == id);
     if (contrato) {
       this.selected = contrato;

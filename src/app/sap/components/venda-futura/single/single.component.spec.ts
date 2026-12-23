@@ -10,6 +10,12 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { defer, of, throwError, Subject } from 'rxjs';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { BsModalService } from 'ngx-bootstrap/modal';
+import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
+import { RetiradaComponent } from '../retirada/retirada.component';
 import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
 import { TableComponent } from '../../../../shared/components/table/table.component';
@@ -856,6 +862,17 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
     erro = { status: 401 }; c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
     expect(c.alertService.atencao).toHaveBeenCalledTimes(2); expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.vinculandoDevolucao).toBeFalse();
   });
+  it('500 com texto: um passo pode ter sido gravado antes da falha, então mostra o erro e relê o contrato', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+    c.selected = { DocEntry: 1, U_status: 'aberto' }; c.vincularDevolucaoDocNum = 40; c.vincularNotaSaidaDocEntry = 50;
+    c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), loading: () => Promise.reject({ status: 500, error: { mensagem: 'Período fechado' } }),
+      error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
+    c.vendaFuturaService = { vincularDevolucao: () => of(null) }; c.recarregar = jasmine.createSpy('recarregar');
+    c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
+    const [texto] = c.alertService.error.calls.mostRecent().args;
+    expect(texto).toContain('Período fechado'); expect(texto).toContain('pode ter sido gravada');
+    expect(c.recarregar).toHaveBeenCalledTimes(1); expect(c.alertService.atencao).not.toHaveBeenCalled(); expect(c.vinculandoDevolucao).toBeFalse();
+  });
   it('gerar PIX: um só alerta; sem resposta, relê os adiantamentos', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };
     c.alertService = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']); c.carregarBoletos = jasmine.createSpy('carregarBoletos');
@@ -1123,5 +1140,34 @@ describe('VendaFuturaSingleComponent - aba Histórico', () => {
     abrir('Entregas'); expect(listar).not.toHaveBeenCalled();
     abrir('Histórico'); expect(listar).toHaveBeenCalledOnceWith(700); expect(f.nativeElement.textContent).toContain('Nenhum evento registrado');
     abrir('Produtos'); abrir('Histórico'); expect(listar).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
+  const dialogo = () => document.querySelector('modal-container');
+  const esperar = (ms: number) => new Promise(r => setTimeout(r, ms));
+  function abrir() {
+    const alerta = jasmine.createSpyObj('AlertService', ['confirm', 'fechar']); alerta.confirm.and.returnValue(new Promise(() => undefined));
+    TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, ModalComponent, RetiradaComponent, SelectComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [BsModalService, { provide: AlertService, useValue: alerta }, { provide: AuthService, useValue: { hasRole: () => true } },
+        { provide: BusinessPartnerService, useValue: { get: () => new Subject() } },
+        ...[DownPaymentService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService].map(provide => ({ provide, useValue: {} }))] });
+    spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+    // o conteudo projetado no dialogo nao aparece na arvore do fixture
+    let retirada: RetiradaComponent;
+    spyOn(RetiradaComponent.prototype, 'ngOnInit').and.callFake(function (this: RetiradaComponent) { retirada = this; });
+    const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); f.detectChanges();
+    c.retiradaModal.openModal(); f.detectChanges();
+    return { f, c, retirada, alerta };
+  }
+  it('com rascunho o voltar do navegador só pergunta; se o contrato fecha mesmo assim, diálogo e pergunta não ficam presos na tela', async () => {
+    const { f, c, retirada, alerta } = abrir(); await esperar(400);
+    expect(c.impedeVoltar).toBeFalse();
+    retirada.quantity = 2; f.changeDetectorRef.markForCheck(); f.detectChanges(); expect(c.impedeVoltar).toBeTrue();
+    window.dispatchEvent(new PopStateEvent('popstate')); await esperar(700);
+    expect(alerta.confirm).toHaveBeenCalledOnceWith('Descartar os dados desta retirada?'); expect(dialogo()).not.toBeNull();
+    f.destroy(); expect(alerta.fechar).toHaveBeenCalled();
+    await esperar(900); expect(dialogo()).toBeNull();
   });
 });

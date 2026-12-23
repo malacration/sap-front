@@ -204,6 +204,10 @@ describe('GerarPdfComponent - dados da negociacao', () => {
 
       expect(component.documentoCliente).toBe('');
       expect(component.cidadeEntrega).toBe('');
+      expect(component.erroCliente).toBeTrue();
+      respostaCliente = () => of({ BPAddresses: [] });
+      abreContrato();
+      expect(component.erroCliente).toBeFalse();
     });
   });
 

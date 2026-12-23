@@ -41,17 +41,20 @@ export class GerarPdfComponent implements OnChanges {
   }
 
   carregandoCliente = false
+  /** O cadastro nao veio: a tela avisa que endereco e CPF/CNPJ saem em branco. */
+  erroCliente = false
 
   private carregaCliente(): void {
     const consulta = ++this.consultaCliente
     //o cliente do contrato anterior nao pode ficar na minuta enquanto (ou se nao) chega o novo
     this.businessPartner = null
     this.carregandoCliente = false
+    this.erroCliente = false
     const cardCode = this.vendaFutura?.U_cardCode
     if (!cardCode)
       return
     this.carregandoCliente = true
-    this.bpService.get(cardCode).subscribe({
+    this.bpService.get(cardCode, true).subscribe({
       next: cliente => {
         if (consulta != this.consultaCliente) return
         this.businessPartner = cliente
@@ -59,7 +62,9 @@ export class GerarPdfComponent implements OnChanges {
       },
       //sem o cadastro a minuta sai com as linhas em branco para preencher a mao
       error: () => {
-        if (consulta == this.consultaCliente) this.carregandoCliente = false
+        if (consulta != this.consultaCliente) return
+        this.carregandoCliente = false
+        this.erroCliente = true
       }
     })
   }

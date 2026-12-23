@@ -25,7 +25,7 @@ describe('VincularAdiantamentoComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj('AdiantamentoContratoService', ['previaVinculo', 'vincular', 'aguardar']);
-    alert = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error', 'atencao']);
+    alert = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error', 'atencao', 'fechar']);
     alert.info.and.resolveTo({});
     alert.error.and.resolveTo({});
     component = new VincularAdiantamentoComponent(service, alert);
@@ -134,6 +134,21 @@ describe('VincularAdiantamentoComponent', () => {
       expect(alert.atencao.calls.mostRecent().args[0]).toContain(texto); expect(alert.error).not.toHaveBeenCalled();
       expect(service.previaVinculo.calls.count()).toBe(antes + leituras); expect(component.executando).toBeFalse();
     }
+  });
+
+  it('sair com a pergunta aberta fecha a pergunta e, mesmo confirmada, nada e enviado', async () => {
+    let responder: (r: any) => void;
+    alert.confirm.and.returnValue(new Promise(r => responder = r));
+    component.escolher(component.previa.candidatos[0]); component.confirmar();
+    component.ngOnDestroy(); expect(alert.fechar).toHaveBeenCalledTimes(1);
+    responder!({ isConfirmed: true }); await Promise.resolve();
+    expect(service.vincular).not.toHaveBeenCalled(); expect(component.executando).toBeFalse();
+  });
+
+  it('sair sem pergunta aberta nao mexe em outro alerta', async () => {
+    alert.confirm.and.resolveTo({ isConfirmed: false });
+    component.escolher(component.previa.candidatos[0]); component.confirmar(); await Promise.resolve();
+    component.ngOnDestroy(); expect(alert.fechar).not.toHaveBeenCalled();
   });
 
   it('cancelar a confirmacao nao envia nada', async () => {

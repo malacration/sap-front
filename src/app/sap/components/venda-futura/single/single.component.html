@@ -626,6 +626,11 @@
           <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoDados ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
           {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoDados ? 'Carregando dados...' : 'Baixar PDF') }}
         </button>
+        @if (gerarPdfComponent?.erroCliente) {
+          <small class="d-block text-danger erro-cliente-minuta" role="status">
+            Não foi possível carregar o cadastro do cliente: endereço e CPF/CNPJ saem em branco na minuta.
+          </small>
+        }
       </div>
       <div class="pdf-preview" style="overflow-y: auto; height: calc(100% - 50px);">
         <div class="pdf-preview-content">

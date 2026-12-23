@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnInit, Output, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
@@ -13,7 +13,7 @@ import { DocumentLines } from '../../../model/markting/future-delivery-sales';
   selector: 'app-devolucao-entrega', templateUrl: './devolucao-entrega.component.html',
   changeDetection: ChangeDetectionStrategy.Eager, standalone: false,
 })
-export class DevolucaoEntregaComponent implements OnInit {
+export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   static readonly PAPEL = 'vf_devolucao_entrega';
   @Output() concluida = new EventEmitter<OperacaoContrato>();
   @ViewChild('modal', { static: true }) modal: ModalComponent;
@@ -36,6 +36,25 @@ export class DevolucaoEntregaComponent implements OnInit {
 
   ngOnInit(): void {
     DocumentLines.podeEmitirDevolucao = this.authService.hasRole('admin') || this.authService.hasRole(DevolucaoEntregaComponent.PAPEL);
+  }
+
+  private perguntaAberta = false;
+  private saiu = false;
+
+  /** Sair da tela fecha a pergunta aberta, e a resposta que ainda chegar vale como nao. */
+  ngOnDestroy(): void {
+    this.saiu = true;
+    if (this.perguntaAberta) this.alertService.fechar();
+  }
+
+  private perguntar(texto: string): ReturnType<AlertService['confirm']> {
+    this.perguntaAberta = true;
+    return this.alertService.confirm(texto);
+  }
+
+  private confirmou(res: { isConfirmed: boolean }): boolean {
+    this.perguntaAberta = false;
+    return res.isConfirmed && !this.saiu;
   }
 
   abrir(contrato: number, nota: number, notaFiscal: string | number | null = null): void {
@@ -131,9 +150,9 @@ export class DevolucaoEntregaComponent implements OnInit {
     const desfazer = ap?.situacao === 'APROPRIADA' && ap.documento
       ? ` A apropriação nº ${ap.documento.docNum ?? ap.documento.docEntry} será cancelada com data de ${this.data(ap.dataLancamentoCancelamento)}.`
       : '';
-    this.alertService.confirm(`Emitir a devolução fiscal estimada em ${this.moeda(pedido.previaEsperada!.valorDevolucao)}?${desfazer}`)
-      .then(result => {
-        if (!result.isConfirmed || revisao !== this.revisao || !this.podeConfirmar) return;
+    this.perguntar(`Emitir a devolução fiscal estimada em ${this.moeda(pedido.previaEsperada!.valorDevolucao)}?${desfazer}`)
+      .then(res => {
+        if (!this.confirmou(res) || revisao !== this.revisao || !this.podeConfirmar) return;
         try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify(pedido)); }
         catch { this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.'); return; }
         this.pendente = pedido;
@@ -143,9 +162,9 @@ export class DevolucaoEntregaComponent implements OnInit {
   /** Only a server-confirmed pre-write refusal allows discarding the retry key. */
   descartarConfirmacao(): void {
     if (!this.pendente || this.executando || !this.erroPendente) return;
-    this.alertService.confirm('Descartar a confirmação pendente e começar de novo? Se a devolução tiver sido gravada, ' +
-      'ela aparece nas devoluções desta nota.').then(result => {
-        if (!result.isConfirmed || this.executando) return;
+    this.perguntar('Descartar a confirmação pendente e começar de novo? Se a devolução tiver sido gravada, ' +
+      'ela aparece nas devoluções desta nota.').then(res => {
+        if (!this.confirmou(res) || this.executando) return;
         this.descartarPendente();
         this.ref.markForCheck();
       });
