@@ -1,13 +1,27 @@
-import { Observable, throwError, timer } from 'rxjs';
-import { exhaustMap, filter, retry, take, timeout } from 'rxjs/operators';
+import { computed, signal } from '@angular/core';
+import { defer, Observable, throwError, timer } from 'rxjs';
+import { exhaustMap, filter, finalize, retry, take, timeout } from 'rxjs/operators';
 import { OperacaoContrato } from './adiantamento-contrato.service';
 
 /** O servidor respondeu antes do limite do proxy e continua lendo o SAP. */
 export const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO';
 
+const repetindo = signal(0);
+/** Alguma leitura ja recebeu EM_ANDAMENTO e ainda repete: a area de carregamento explica a demora (app-sap-lento). */
+export const sapLento = computed(() => repetindo() > 0);
+
 /** Repetir o mesmo pedido espera pela mesma leitura; so EM_ANDAMENTO repete, qualquer outro erro segue para a tela. */
-export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => consulta.pipe(
-  retry({ count: 5, delay: err => emAndamento(err) ? timer(2000) : throwError(() => err) }));
+export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => defer(() => {
+  let contada = false;
+  return consulta.pipe(
+    retry({ count: 5, delay: err => {
+      if (!emAndamento(err)) return throwError(() => err);
+      if (!contada) { contada = true; repetindo.update(n => n + 1); }
+      return timer(2000);
+    } }),
+    // resposta, erro ou cancelamento
+    finalize(() => { if (contada) repetindo.update(n => n - 1); }));
+});
 
 /**
  * Consulta a operacao ate ela terminar (CONCLUIDO ou ERRO); desiste com erro depois de `limiteMs`.

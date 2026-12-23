@@ -129,6 +129,7 @@
               <button type="button" class="btn btn-sm btn-light" (click)="loadInicial()">Tentar novamente</button>
             </div>
           }
+          @if (carregandoEntregas) { <app-sap-lento></app-sap-lento> }
           @if (erroEntregas) {
             <div class="alert alert-danger erro-entregas" role="alert">Não foi possível carregar o valor entregue do contrato {{ erroEntregas.DocEntry }}.
               <button type="button" class="btn btn-sm btn-light" (click)="carregaEntregas(erroEntregas)">Tentar novamente</button>
@@ -153,8 +154,11 @@
           }
         </div>
         @if (loading || abrindo) {
-          <div class="overlay">
-            <i class="fas fa-2x fa-sync-alt fa-spin"></i>
+          <div class="overlay overlay-spinner-visivel">
+            <div class="carregando text-center">
+              <i class="fas fa-2x fa-sync-alt fa-spin"></i>
+              <app-sap-lento></app-sap-lento>
+            </div>
           </div>
         }
       </div>

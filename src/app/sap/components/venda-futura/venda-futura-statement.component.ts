@@ -241,6 +241,10 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     return this.idContrato != null && String(this.idContrato).trim() !== '';
   }
 
+  get carregandoEntregas(): boolean {
+    return !!this.pageContent?.content?.some(it => it.entregaLoading);
+  }
+
   get semResultado(): boolean {
     return this.carregado && !this.erroBusca && !this.loading && !(this.pageContent?.content?.length > 0);
   }

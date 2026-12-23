@@ -1,9 +1,11 @@
 import { VendaFuturaStatementComponent } from './venda-futura-statement.component';
-import { of, Subject, throwError } from 'rxjs';
+import { defer, of, Subject, throwError } from 'rxjs';
+import { aguardarPrevia } from '../../service/aguardar-operacao';
+import { SapLentoComponent } from '../../../shared/components/sap-lento/sap-lento.component';
 import { VendaFutura } from '../../model/venda/venda-futura';
 import { Page } from '../../model/page.model';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { VendaFuturaSingleComponent } from './single/single.component';
@@ -84,7 +86,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     /** Tela real com o seletor real; o /branch devolve as filiais 1, 2 e 3. */
     const montar = (papeis: string[], me: any) => {
       const get = jasmine.createSpy('me').and.returnValue(me);
-      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
+      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent, SapLentoComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
         { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
         { provide: UsuarioAtualService, useValue: { get } },
         { provide: BranchService, useValue: { get: () => of([1, 2, 3].map(id => Object.assign(new Branch(), { Bplid: String(id), Bplname: `Filial ${id}` }))) } },
@@ -138,6 +140,17 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       c.carregaEntregas(c.pageContent.content[1]); ver(); expect(tela.querySelector('.erro-entregas').textContent).toContain('contrato 2'); expect(c.pageContent.content[1].entregaLoading).toBeFalse();
       tela.querySelector<HTMLButtonElement>('.erro-entregas button').click(); ver(); expect(tela.querySelector('.erro-entregas')).toBeNull(); expect(c.pageContent.content[1].entregas).toEqual([]);
     });
+    it('SAP lento: a área de carregamento explica a demora, só depois da primeira resposta EM_ANDAMENTO', fakeAsync(() => {
+      const { f } = montar(['admin'], of({})); const c = f.componentInstance; const service: any = TestBed.inject(VendaFuturaService); const TEXTO = 'O SAP está lento; tentando de novo...';
+      const ver = (): string => { f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.textContent; };
+      const lenta = (fim: any) => { const respostas = [new Subject<any>(), of(fim)]; const primeira = respostas[0] as Subject<any>;
+        return { leitura: aguardarPrevia(defer(() => respostas.shift())), demora: () => primeira.error({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }) }; };
+      const contrato = Object.assign(new VendaFutura(), { DocEntry: 1 }); const lista = lenta(Object.assign(new Page<any>(), { content: [contrato] })); const entregas = lenta([]);
+      service.getAll = () => lista.leitura; c.loadInicial(); expect(ver()).not.toContain(TEXTO);
+      lista.demora(); ver(); expect(f.nativeElement.querySelector('.overlay').textContent).toContain(TEXTO); tick(2000); expect(ver()).not.toContain(TEXTO);
+      service.getEntregas = () => entregas.leitura; c.carregaEntregas(contrato); expect(ver()).not.toContain(TEXTO);
+      entregas.demora(); expect(ver()).toContain(TEXTO); tick(2000); expect(ver()).not.toContain(TEXTO);
+    }));
     it('id inválido na URL: mostra o motivo, sem oferecer nova tentativa', () => {
       const { f } = montar(['admin'], of({})); const service: any = TestBed.inject(VendaFuturaService);
       const abrir = (status: number) => { service.get = () => throwError(() => ({ status, error: { mensagem: 'Motivo do servidor' } })); f.componentInstance.abrirContrato('abc'); f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.querySelector('.erro-abertura'); };

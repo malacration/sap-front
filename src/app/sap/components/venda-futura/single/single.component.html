@@ -247,6 +247,7 @@
           <dd class="col-sm-9">
             @if (selected.itensLoading) {
               <i class="fas fa-sync-alt fa-spin text-secondary mr-1"></i>
+              <app-sap-lento class="text-left"></app-sap-lento>
             }
             @if (!selected.itensLoading) {
               <span>{{ selected.totalCurrency }}</span>
@@ -264,6 +265,7 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando produtos...</p>
+                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
                 @if (!loadingSaldo && !erroSaldo) {
@@ -281,6 +283,7 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando pedidos...</p>
+                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
                 @if (!loadingPedidos && !erroPedidos) {
@@ -298,6 +301,7 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando adiantamentos...</p>
+                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
 
@@ -438,6 +442,7 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando entregas...</p>
+                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
                 @if (!loadingEntregas && !erroEntregas) {
@@ -457,6 +462,7 @@
                     <div class="tab-loading">
                       <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                       <p class="mt-2 text-muted small">Carregando pendências...</p>
+                      <app-sap-lento></app-sap-lento>
                     </div>
                   }
                   @if (!loadingPendentes && !erroPendentes) {

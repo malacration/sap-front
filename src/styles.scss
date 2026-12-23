@@ -181,7 +181,8 @@ blockquote.quote-info
 .card > .overlay.overlay-spinner-visivel {
   align-items: flex-start;
 
-  > .fa-spin {
+  > .fa-spin,
+  > .carregando {
     position: sticky;
     top: 40vh;
   }

@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
 import { ErrorInterceptor } from '../../interceptors/error.interceptor';
 import { AlertService } from '../../shared/service/alert.service';
+import { sapLento } from './aguardar-operacao';
 import { DownPaymentService } from './DownPaymentService';
 import { FutureDeliverySalesService } from './FutureDeliverySales.service';
 import { VendaFuturaService } from './venda-futura.service';
@@ -34,22 +35,29 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
   });
   afterEach(() => http.verify());
 
+  it('com duas leituras lentas, o aviso fica até a última responder', fakeAsync(() => {
+    vf().get('7').subscribe(); vf().getAllItens(7).subscribe();
+    for (const url of [`${VF}/7`, `${VF}/7/produtos`]) http.expectOne(url).flush(LENTO, { status: 409, statusText: 'Conflict' });
+    tick(2000); http.expectOne(`${VF}/7`).flush({}); expect(sapLento()).toBeTrue();
+    http.expectOne(`${VF}/7/produtos`).flush([]); expect(sapLento()).toBeFalse();
+  }));
+
   leituras.forEach(([nome, ler, url, resposta]) => {
     const lento = () => { const r = http.expectOne(url); r.flush(LENTO, { status: 409, statusText: 'Conflict' }); return r.request; };
     it(`${nome}: repete o mesmo pedido a cada 2 s até a resposta, sem alerta`, fakeAsync(() => {
       const next = jasmine.createSpy('next'); const error = jasmine.createSpy('error'); ler().subscribe({ next, error });
-      const primeiro = lento(); tick(1999); http.expectNone(url); tick(1);
+      expect(sapLento()).toBeFalse(); const primeiro = lento(); expect(sapLento()).toBeTrue(); tick(1999); http.expectNone(url); tick(1);
       const segundo = http.expectOne(url); expect([segundo.request.method, segundo.request.body]).toEqual([primeiro.method, primeiro.body]);
-      expect(next).not.toHaveBeenCalled(); segundo.flush(resposta); tick(10000);
+      expect(next).not.toHaveBeenCalled(); segundo.flush(resposta); expect(sapLento()).toBeFalse(); tick(10000);
       expect(next).toHaveBeenCalledTimes(1); expect(error).not.toHaveBeenCalled(); expect(alerta.error).not.toHaveBeenCalled();
     }));
     it(`${nome}: desiste depois de cinco repetições; outro erro não repete; sair cancela`, fakeAsync(() => {
       const error = jasmine.createSpy('error'); ler().subscribe({ error });
       for (let i = 0; i < 5; i++) { lento(); expect(error).not.toHaveBeenCalled(); tick(2000); }
-      lento(); expect(error).toHaveBeenCalledTimes(1); tick(10000);
+      expect(sapLento()).toBeTrue(); lento(); expect(error).toHaveBeenCalledTimes(1); expect(sapLento()).toBeFalse(); tick(10000);
       ler().subscribe({ error }); http.expectOne(url).flush({ mensagem: 'x', codigo: 'OUTRO' }, { status: 409, statusText: 'Conflict' }); tick(10000);
       expect(error).toHaveBeenCalledTimes(2); expect(alerta.error).not.toHaveBeenCalled();
-      const s = ler().subscribe({ error }); lento(); s.unsubscribe(); tick(10000); expect(error).toHaveBeenCalledTimes(2);
+      const s = ler().subscribe({ error }); lento(); expect(sapLento()).toBeTrue(); s.unsubscribe(); expect(sapLento()).toBeFalse(); tick(10000); expect(error).toHaveBeenCalledTimes(2);
     }));
   });
 });
