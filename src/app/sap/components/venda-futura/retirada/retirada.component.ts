@@ -62,10 +62,17 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   }
 
   private async perguntarDescarte(): Promise<boolean> {
-    const pergunta = this.resultadoIncerto
-      ? 'Ainda não se sabe se esta retirada foi criada: confira as cotações do contrato antes. Descartar os dados desta retirada?'
-      : 'Descartar os dados desta retirada?';
-    if ((this.temRascunho || this.resultadoIncerto) && !(await this.alertService.confirm(pergunta)).isConfirmed) return false;
+    const incerta = 'Ainda não se sabe se esta retirada foi criada: confira as cotações do contrato antes de descartar.';
+    if (this.resultadoIncerto && this.guardarTudo()) {
+      // manter e o caminho seguro: fica com o foco, e fechar a pergunta nao escolhe nada
+      const escolha = await this.alertService.escolher(`${incerta} Se fechar e manter, os dados voltam ao abrir a retirada, por até 24 horas.`,
+        'Descartar', 'Fechar e manter', 'Resultado não confirmado');
+      if (escolha.isDenied && !this.loadingSalvar) { this.fecharSemSalvar.emit(); return true; }
+      if (!escolha.isConfirmed) return false;
+    } else if (this.temRascunho || this.resultadoIncerto) {
+      const pergunta = 'Descartar os dados desta retirada?';
+      if (!(await this.alertService.confirm(this.resultadoIncerto ? `${incerta} ${pergunta}` : pergunta)).isConfirmed) return false;
+    }
     if (this.loadingSalvar) return false;
     this.enviadas.forEach(it => this.apagar(this.nomeDoEnvio(it)));
     this.enviadas = [];
@@ -110,6 +117,11 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  /** Os envios sem confirmacao, como foram enviados, e o que mudou depois; false = algo nao ficou guardado. */
+  private guardarTudo(): boolean {
+    return this.enviadas.every(it => venceu(it.em) || this.gravar(this.nomeDoEnvio(it), it)) && this.guardarRascunho();
+  }
+
   /** Ao abrir a retirada: traz de volta o que o usuario estava montando ou, sem isso, o envio que ficou sem confirmacao. */
   restaurar(): void {
     if (this.loadingSalvar) return;
@@ -139,7 +151,7 @@ export class RetiradaComponent implements OnInit, OnDestroy {
    */
   podeSair(semSessao: boolean): boolean | Promise<boolean> {
     if (semSessao) { if (!this.loadingSalvar) this.guardarRascunho(); return true; }
-    if (this.resultadoIncerto && !this.loadingSalvar && this.enviadas.every(it => this.gravar(this.nomeDoEnvio(it), it)) && this.guardarRascunho()) return true;
+    if (this.resultadoIncerto && !this.loadingSalvar && this.guardarTudo()) return true;
     return this.descartar();
   }
 

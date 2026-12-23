@@ -22,7 +22,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   }
   function criar() {
     const alert = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy().and.resolveTo({}),
-      atencao: jasmine.createSpy().and.resolveTo({}), error: jasmine.createSpy().and.resolveTo({}) };
+      atencao: jasmine.createSpy().and.resolveTo({}), error: jasmine.createSpy().and.resolveTo({}), escolher: jasmine.createSpy().and.resolveTo({ isConfirmed: true }) };
     const service = { retirar: jasmine.createSpy().and.returnValue(of({})) };
     const c = new RetiradaComponent(alert as any, {} as any, service as any);
     c.vendaFutura = contrato([10], 3);
@@ -227,11 +227,19 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       expect(envios()).toEqual([]); expect(rascunhos()).toEqual([]);
     });
     it('sem nenhum item, "Fechar" ainda pergunta antes de descartar; sair só deixa guardado', async () => {
-      const a = await incerta(); a.c.removerItem(0); a.alert.confirm.calls.reset(); a.alert.confirm.and.resolveTo({ isConfirmed: false });
-      expect(await a.c.descartar()).toBeFalse(); expect(a.alert.confirm.calls.mostRecent().args[0]).toContain('confira as cotações'); expect(envios().length).toBe(1);
+      const a = await incerta(); a.c.removerItem(0); a.alert.escolher.and.resolveTo({ isConfirmed: false, isDismissed: true }); const fechou = spyOn(a.c.fecharSemSalvar, 'emit');
+      expect(await a.c.descartar()).toBeFalse(); expect(a.alert.escolher.calls.mostRecent().args[0]).toContain('confira as cotações'); expect(envios().length).toBe(1); expect(fechou).not.toHaveBeenCalled();
       expect(a.c.podeSair(false)).toBeTrue(); expect(envios()[0].valor.itens.length).toBe(1);
       a.c.restaurar(); expect(a.c.itensRetirados.length).toBe(1);
-      a.alert.confirm.and.resolveTo({ isConfirmed: true }); expect(await a.c.descartar()).toBeTrue(); expect(envios()).toEqual([]); expect(a.c.resultadoIncerto).toBeFalse();
+      a.alert.escolher.and.resolveTo({ isConfirmed: true }); expect(await a.c.descartar()).toBeTrue(); expect(envios()).toEqual([]); expect(a.c.resultadoIncerto).toBeFalse();
+    });
+    it('"Fechar e manter" fecha sem perder o envio, a chave nem a edição', async () => {
+      const a = await incerta(); const enviado = localStorage.getItem(envios()[0].entrada); a.c.itensRetirados[0].quantidade = 1;
+      a.alert.escolher.and.resolveTo({ isConfirmed: false, isDenied: true }); const fechou = spyOn(a.c.fecharSemSalvar, 'emit');
+      expect(await a.c.descartar()).toBeTrue(); expect(fechou).toHaveBeenCalledTimes(1); expect(a.alert.escolher.calls.mostRecent().args.slice(1, 3)).toEqual(['Descartar', 'Fechar e manter']);
+      expect(localStorage.getItem(envios()[0].entrada)).toBe(enviado); expect(a.c.resultadoIncerto).toBeTrue(); expect(a.c.itensRetirados[0].quantidade).toBe(1);
+      const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.itensRetirados[0].quantidade).toBe(1); b.c.voltarAoEnviado();
+      await b.c.salvarPedido(); expect(chaves(b.service)).toEqual(chaves(a.service));
     });
     it('aba aberta além de 24 h: não repete com a chave que o servidor esqueceu', async () => {
       const a = await incerta(); a.service.retirar.calls.reset(); const depois = Date.now() + 24 * 3600 * 1000; spyOn(Date, 'now').and.returnValue(depois);
@@ -261,7 +269,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     });
     it('sem conseguir guardar, o resultado incerto pergunta antes de sair', async () => {
       const a = await incerta(); spyOn(Storage.prototype, 'setItem').and.throwError('cheio'); a.alert.confirm.calls.reset(); a.alert.confirm.and.resolveTo({ isConfirmed: false });
-      expect(await a.c.podeSair(false)).toBeFalse(); expect(a.alert.confirm).toHaveBeenCalledTimes(1);
+      expect(await a.c.podeSair(false)).toBeFalse(); expect(a.alert.confirm).toHaveBeenCalledTimes(1); expect(a.alert.escolher).not.toHaveBeenCalled(); // sem guardar, manter seria mentira
     });
     it('sem sessão sai sem pergunta e os itens voltam depois do login, sem aviso de resultado incerto', async () => {
       const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();
