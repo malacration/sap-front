@@ -15,7 +15,7 @@ import { ActionReturn } from '../../../../shared/components/action/action.model'
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
-import { chaveGuardada, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
+import { chaveGuardada, entradaVenceu, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { RetiradaComponent } from '../retirada/retirada.component';
 import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
@@ -33,7 +33,7 @@ const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO'
 const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => consulta.pipe(
   retry({ count: 5, delay: err => emAndamento(err) ? timer(INTERVALO_PREVIA_MS) : throwError(() => err) }));
 
-interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; }
+interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; incerto?: true; }
 
 
 
@@ -219,7 +219,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.loadingPedidos = true;
     this.autorizadoPixSemJuros = this.authService.podePixSemJuros;
 
-    this.lerRetiradaVencida();
+    this.lerVencidos();
     this.carregarUsuario();
     this.carregarBoletos();
 
@@ -233,14 +233,25 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       this.loadingPendentes = false;
   }
 
-  /** Quando foi enviada a retirada sem confirmacao que venceu neste navegador; fica na tela ate o usuario dizer que viu. */
-  retiradaVencida: number | null = null;
-  private vencidas() { return guardadasCom(this.dono, `retirada:${this.selected.DocEntry}:`).filter(it => venceu(it.valor.em)); }
-  private lerRetiradaVencida(): void { this.retiradaVencida = this.vencidas()[0]?.valor.em ?? null; }
+  /** Envios sem confirmacao que venceram neste navegador; cada aviso fica na tela ate o usuario dizer que viu. */
+  vencidos: { nome: string; texto: string }[] = [];
+  private entradasVencidas(nome: string) { return guardadasCom(this.dono, nome).filter(it => venceu(it.valor.em)); }
 
-  cienteRetiradaVencida(): void {
-    try { this.vencidas().forEach(it => localStorage.removeItem(it.entrada)); } catch { /* sem armazenamento: nada a apagar */ }
-    this.retiradaVencida = null;
+  private lerVencidos(): void {
+    const id = this.selected.DocEntry;
+    this.vencidos = [
+      { nome: `retirada:${id}:`, envio: 'A retirada enviada', fazer: 'Verifique as cotações deste contrato antes de criar de novo.' },
+      { nome: `devolucao-entrega:${id}:`, envio: 'A devolução de entrega enviada', fazer: 'Verifique as devoluções deste contrato antes de emitir de novo.' },
+      { nome: this.nomeEmissao(id), envio: 'A geração de adiantamentos enviada', fazer: 'Verifique os adiantamentos deste contrato antes de gerar de novo.' },
+    ].flatMap(({ nome, envio, fazer }) => this.entradasVencidas(nome).slice(0, 1).map(it => {
+      const quando = new Date(it.valor.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      return { nome, texto: `${envio} em ${quando} ficou sem confirmação e já não pode ser repetida. ${fazer}` };
+    }));
+  }
+
+  cienteDoVencido(nome: string): void {
+    try { this.entradasVencidas(nome).forEach(it => localStorage.removeItem(it.entrada)); } catch { /* sem armazenamento: nada a apagar */ }
+    this.lerVencidos();
   }
 
   private leituraSaldo: Subscription;
@@ -465,11 +476,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   private consultaEmissao: Subscription;
   get temEmissaoPendente(): boolean {
     if (this.selected?.DocEntry == null) return false;
-    try { return localStorage.getItem(this.chaveEmissao(this.selected.DocEntry)) !== null; }
+    const entrada = this.chaveEmissao(this.selected.DocEntry);
+    try { return localStorage.getItem(entrada) !== null && !entradaVenceu(entrada); }
     catch { return true; }
   }
   private readonly dono = usuarioDoToken();
-  private chaveEmissao(id: number): string { return chaveGuardada(this.dono, `emissao-adiantamentos:${id}`); }
+  private nomeEmissao(id: number): string { return `emissao-adiantamentos:${id}:`; }
+  private chaveEmissao(id: number): string { return chaveGuardada(this.dono, this.nomeEmissao(id)); }
 
   confirmEmitirBoletos(): void {
     if (this.loadingCriaBoletos) return;
@@ -480,6 +493,15 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     try { salvo = localStorage.getItem(this.chaveEmissao(id)); }
     catch {
       this.alertService.error('Não foi possível consultar a confirmação salva. Verifique o armazenamento do navegador.');
+      return;
+    }
+    this.lerVencidos();
+    const vencida = this.vencidos.find(it => it.nome === this.nomeEmissao(id));
+    if (vencida) {
+      // nada e enviado: a proxima vez comeca de uma previa nova
+      Promise.resolve(this.alertService.atencao(vencida.texto, 'Resultado não confirmado')).then(() => {
+        if (!this.saiu && this.selected?.DocEntry === id) this.cienteDoVencido(vencida.nome);
+      });
       return;
     }
     if (salvo !== null) {
@@ -526,7 +548,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
           const cryptoApi: any = globalThis.crypto;
           const chave = cryptoApi?.randomUUID ? cryptoApi.randomUUID() :
             'emissao-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-          const pedido: EmissaoPendente = { chave, valorConferido: Number(previa.saldo), tentativas: 0, em: Date.now() };
+          const pedido: EmissaoPendente = { chave, valorConferido: Number(previa.saldo), tentativas: 0, em: Date.now(), incerto: true };
           try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
           catch {
             this.loadingCriaBoletos = false;
@@ -907,6 +929,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   action(event: ActionReturn): void {
     if (this.contratoEncerrado) return;
     if (event.type === 'emitirDevolucao') {
+      this.lerVencidos();
       this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry, event.data.SequenceSerial ?? event.data.DocNum);
     }
     if (event.type === 'baixarSpread') {
@@ -941,7 +964,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   openModalRetirada(): void {
     if (this.contratoEncerrado) return;
     this.retiradaModal.classeModal = 'modal-xl';
-    this.lerRetiradaVencida();
+    this.lerVencidos();
     this.retiradaConteudo?.restaurar();
     this.retiradaModal.openModal();
     // o saldo pode ter mudado fora desta tela desde que o contrato foi aberto

@@ -52,6 +52,22 @@ describe('DevolucaoEntregaComponent', () => {
     c.alterar(); expect(c.podeConfirmar).toBeFalse();
   });
 
+  it('a confirmation older than the server remembers is not resumed: warns and starts over with another key', async () => {
+    const dia = 24 * 3600 * 1000; const agora = Date.now(); let leituras = 0; const itensLidos = { itens: () => { leituras++; return of(itens); } };
+    for (const salva of [{ chave: 'velha', linhas: [], em: agora - dia, incerto: true }, { em: agora - dia, incerto: true }]) {
+      localStorage.setItem(storageKey, JSON.stringify(salva));
+      const c = criar(itensLidos); expect(c.temPendente(658, 270040)).toBeFalse();
+      c.abrir(658, 270040); expect(c.pendente).toBeNull(); expect(c.vencida).toBe(agora - dia); expect(localStorage.getItem(storageKey)).not.toBeNull();
+      c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+      expect(enviado.chave).not.toBe('velha'); expect(c.vencida).toBeNull(); enviado = null;
+    }
+    // aba aberta: valia ao abrir a nota, venceu antes de retomar
+    localStorage.setItem(storageKey, JSON.stringify({ chave: 'velha', linhas: [], em: agora, incerto: true })); leituras = 0;
+    const c = criar(itensLidos); c.abrir(658, 270040); expect(c.pendente).toEqual({ chave: 'velha', linhas: [] });
+    spyOn(Date, 'now').and.returnValue(agora + dia); c.enviarPendente();
+    expect(enviado).toBeNull(); expect(c.pendente).toBeNull(); expect(c.vencida).toBe(agora); expect(leituras).toBe(2); expect(localStorage.getItem(storageKey)).not.toBeNull();
+  });
+
   it('a pending return of another user is not seen nor resumed', () => {
     const token = (jti: string) => localStorage.setItem('token', `x.${btoa(JSON.stringify({ jti }))}.y`);
     try {

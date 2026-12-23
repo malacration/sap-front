@@ -148,11 +148,10 @@
         </div>
       </div>
       <div class="card-body">
-        @if (retiradaVencida) {
-          <div class="alert alert-warning retirada-vencida" role="alert">
-            A retirada enviada em {{ retiradaVencida | date:'dd/MM/yyyy HH:mm' }} ficou sem confirmação e já não pode ser repetida.
-            Verifique as cotações deste contrato antes de criar de novo.
-            <button type="button" class="btn btn-sm btn-light ml-2" (click)="cienteRetiradaVencida()">Entendi</button>
+        @for (aviso of vencidos; track aviso.nome) {
+          <div class="alert alert-warning envio-vencido" role="alert">
+            {{ aviso.texto }}
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="cienteDoVencido(aviso.nome)">Entendi</button>
           </div>
         }
         @if (emissaoDemorou) {

@@ -53,6 +53,9 @@ export function apagarGuardadosVencidos(): void {
   } catch { /* sem armazenamento: nada a apagar */ }
 }
 
+/** A entrada existe e passou do prazo; ilegivel ou sem data nao conta como vencida. */
+export function entradaVenceu(entrada: string): boolean { return venceu(Number(ler(entrada)?.em ?? NaN)); }
+
 function ler(entrada: string): any {
   try { return JSON.parse(localStorage.getItem(entrada)); } catch { return null; }
 }

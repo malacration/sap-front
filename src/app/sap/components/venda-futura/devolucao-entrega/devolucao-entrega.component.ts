@@ -5,7 +5,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
-import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
+import { chaveGuardada, entradaVenceu, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
@@ -29,6 +29,9 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   pendente: PedidoDevolucaoV2 | null = null;
   /** A última tentativa da operação pendente terminou em erro: oferece descartar. */
   erroPendente = false;
+  /** Quando foi enviada a confirmacao que venceu sem resultado: o servidor esqueceu a chave, e repetir emitiria outra. */
+  vencida: number | null = null;
+  private pendenteEm: number | undefined;
   private chave = '';
   private revisao = 0;
 
@@ -62,11 +65,14 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     if (this.executando || this.carregando) return;
     this.contrato = contrato; this.nota = nota; this.notaFiscal = notaFiscal; this.itens = null; this.previa = null;
     this.quantidades = {}; this.lotesSelecionados = {}; this.lotesDisponiveis = {};
-    this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.revisao++;
+    this.resultado = null; this.erroPrevia = null; this.erroPendente = false; this.vencida = null; this.revisao++;
     try {
       const gravado = localStorage.getItem(this.chaveArmazenamento());
-      this.pendente = gravado ? JSON.parse(gravado) : null;
-      if (this.pendente) delete (this.pendente as { em?: number }).em; // a data e so do navegador, nao vai no pedido
+      const salva: (PedidoDevolucaoV2 & { em?: number; incerto?: true }) | null = gravado ? JSON.parse(gravado) : null;
+      this.pendenteEm = salva?.em;
+      if (salva) { delete salva.em; delete salva.incerto; } // sao so do navegador, nao vao no pedido
+      if (venceu(this.pendenteEm)) this.vencida = this.pendenteEm;
+      this.pendente = this.vencida ? null : salva;
     } catch {
       this.pendente = null;
       this.erroPrevia = 'Não foi possível consultar a confirmação salva neste navegador.';
@@ -78,7 +84,10 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
 
   /** Ha confirmacao guardada neste navegador para a nota: a operacao ainda precisa ser retomada. */
   temPendente(contrato: number, nota: number): boolean {
-    try { return !!localStorage.getItem(this.chaveArmazenamento(contrato, nota)); } catch { return false; }
+    try {
+      const entrada = this.chaveArmazenamento(contrato, nota);
+      return !!localStorage.getItem(entrada) && !entradaVenceu(entrada);
+    } catch { return false; }
   }
 
   /** O servidor nao conseguiu ler o que ja voltou: bloqueia, mas consultar de novo pode resolver. */
@@ -155,9 +164,10 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     this.perguntar(`Emitir a devolução fiscal estimada em ${this.moeda(pedido.previaEsperada!.valorDevolucao)}?${desfazer}`)
       .then(res => {
         if (!this.confirmou(res) || revisao !== this.revisao || !this.podeConfirmar) return;
-        try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify({ ...pedido, em: Date.now() })); }
+        this.pendenteEm = Date.now();
+        try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify({ ...pedido, em: this.pendenteEm, incerto: true })); }
         catch { this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.'); return; }
-        this.pendente = pedido;
+        this.pendente = pedido; this.vencida = null;
         this.enviarPendente();
       });
   }
@@ -173,6 +183,11 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
   enviarPendente(): void {
     if (!this.pendente || this.executando) return;
+    if (venceu(this.pendenteEm)) {
+      // aba aberta alem do prazo: a entrada fica, para o aviso do contrato
+      this.vencida = this.pendenteEm; this.recomecar();
+      return;
+    }
     this.erroPendente = false;
     this.executando = true;
     this.service.devolverV2(this.contrato, this.nota, this.pendente).subscribe({
@@ -213,6 +228,9 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
   private descartarPendente(): void {
     try { localStorage.removeItem(this.chaveArmazenamento()); } catch { /* sem armazenamento: nada a limpar */ }
+    this.recomecar();
+  }
+  private recomecar(): void {
     this.pendente = null; this.previa = null; this.erroPendente = false;
     this.chave = DevolucaoEntregaComponent.novaChave(); this.carregar();
   }

@@ -283,7 +283,7 @@ describe('VendaFuturaSingleComponent - aviso da emissao', () => {
 });
 
 describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
-  const chave = chaveGuardada(null, 'emissao-adiantamentos:77');
+  const chave = chaveGuardada(null, 'emissao-adiantamentos:77:');
   let c: any, service: any, alerts: any;
   beforeEach(() => {
     localStorage.removeItem(chave);
@@ -303,6 +303,18 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(localStorage.getItem(chave)).toBeNull(); expect(c.recarregar).toHaveBeenCalled();
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(service.iniciarEmissao.calls.argsFor(0)[1].chave).not.toBe(service.iniciarEmissao.calls.argsFor(1)[1].chave);
+  });
+  it('does not retry a confirmation the server already forgot: tells the user what to check and starts over next time', async () => {
+    const em = Date.now() - 24 * 3600 * 1000;
+    for (const salvo of [{ chave: 'velha', valorConferido: 80, tentativas: 1, em, incerto: true }, { em, incerto: true }]) {
+      localStorage.setItem(chave, JSON.stringify(salvo)); expect(c.temEmissaoPendente).toBeFalse();
+      let ok: () => void; alerts.atencao.and.returnValue(new Promise<void>(r => ok = r)); c.confirmEmitirBoletos();
+      expect(alerts.atencao.calls.mostRecent().args[0]).toContain('Verifique os adiantamentos deste contrato antes de gerar de novo');
+      expect(localStorage.getItem(chave)).not.toBeNull(); expect(c.vencidos.length).toBe(1);
+      ok!(); await Promise.resolve(); await Promise.resolve(); expect(localStorage.getItem(chave)).toBeNull(); expect(c.vencidos).toEqual([]);
+    }
+    expect(service.iniciarEmissao).not.toHaveBeenCalled(); expect(alerts.confirm).not.toHaveBeenCalled();
+    c.confirmEmitirBoletos(); await Promise.resolve(); expect(service.iniciarEmissao.calls.mostRecent().args[1].chave).not.toBe('velha');
   });
   it('says it is generating only after the confirmation', async () => {
     const previa = new Subject<any>(); const envio = new Subject<any>(); let responder: (r: any) => void;
@@ -1211,17 +1223,19 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
       f.destroy(); expect(avisa()).toBeFalse();
     } finally { window.onbeforeunload = doKarma; }
   });
-  it('retirada sem confirmação que venceu: o contrato avisa até o usuário dizer que viu, e só então a entrada sai', () => {
-    const [vencida, valida, outra] = ['retirada:1:a', 'retirada:1:b', 'retirada:11:c'].map(it => chaveGuardada(null, it));
+  it('envio sem confirmação que venceu: o contrato avisa até o usuário dizer que viu, e só então a entrada sai', () => {
+    const [vencida, devolucao, emissao, valida, outra] = ['retirada:1:a', 'devolucao-entrega:1:9', 'emissao-adiantamentos:1:', 'retirada:1:b', 'emissao-adiantamentos:11:'].map(it => chaveGuardada(null, it));
     const em = Date.now() - 25 * 3600 * 1000;
     try {
-      for (const [k, quando] of [[vencida, em], [valida, Date.now()], [outra, em]] as const) localStorage.setItem(k, JSON.stringify({ em: quando, incerto: true }));
+      for (const [k, quando] of [[vencida, em], [devolucao, em], [emissao, em], [valida, Date.now()], [outra, em]] as const) localStorage.setItem(k, JSON.stringify({ em: quando, incerto: true }));
       const { f, c } = abrir(); (c as any).vendaFuturaService = { getSaldo: () => new Subject() }; c.openModalRetirada(); f.changeDetectorRef.markForCheck(); f.detectChanges();
-      const aviso = () => f.nativeElement.querySelector('.retirada-vencida') as HTMLElement;
-      expect(aviso().textContent).toContain('Verifique as cotações deste contrato antes de criar de novo'); expect(localStorage.getItem(vencida)).not.toBeNull();
+      const avisos = () => Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.envio-vencido')); const aviso = () => avisos()[0];
+      expect(avisos().map(it => /Verifique [^.]*/.exec(it.textContent)[0])).toEqual(['Verifique as cotações deste contrato antes de criar de novo',
+        'Verifique as devoluções deste contrato antes de emitir de novo', 'Verifique os adiantamentos deste contrato antes de gerar de novo']);
+      expect(localStorage.getItem(vencida)).not.toBeNull();
       aviso().querySelector('button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
-      expect(aviso()).toBeNull(); expect([vencida, valida, outra].map(k => !!localStorage.getItem(k))).toEqual([false, true, true]);
-    } finally { [vencida, valida, outra].forEach(it => localStorage.removeItem(it)); }
+      expect(avisos().length).toBe(2); expect([vencida, devolucao, emissao, valida, outra].map(k => !!localStorage.getItem(k))).toEqual([false, true, true, true, true]);
+    } finally { [vencida, devolucao, emissao, valida, outra].forEach(it => localStorage.removeItem(it)); }
   });
   it('com a troca aberta quem responde é a troca', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
