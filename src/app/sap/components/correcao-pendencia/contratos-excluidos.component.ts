@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { AlertService } from '../../../shared/service/alert.service';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
@@ -15,6 +15,8 @@ type SituacaoExcluido = 'AGUARDANDO' | 'DECIDIDO' | 'LIBERADO';
 export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   /** Muda quando uma correção foi aplicada na tela: as correções que faltam a cada contrato podem ter mudado. */
   @Input() atualizacao = 0;
+  /** Correções aceitas como feitas à mão: a situação delas na lista de pendências mudou. */
+  @Output() aceitou = new EventEmitter<void>();
   contratos: ContratoExcluido[] = null;
   carregando = false;
   /** Contrato com o diálogo aberto ou a decisão sendo gravada. */
@@ -26,6 +28,9 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   /** O que foi digitado e não gravou volta no campo na tentativa seguinte. */
   private rascunhos: Record<number, string> = {};
   private destruido = new Subject<void>();
+  /** Não dá para usar destruido.closed: no RxJS 7 ele continua false depois do complete(). */
+  private saiu = false;
+  private dialogoAberto = false;
 
   readonly situacoes: Record<SituacaoExcluido, { texto: string; classe: string }> = {
     AGUARDANDO: { texto: 'Aguardando decisão', classe: 'badge-warning' },
@@ -40,7 +45,12 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   ngOnChanges(mudancas: SimpleChanges): void {
     if (mudancas['atualizacao'] && !mudancas['atualizacao'].firstChange && this.contratos) this.carregar();
   }
-  ngOnDestroy(): void { this.destruido.next(); this.destruido.complete(); }
+  ngOnDestroy(): void {
+    this.saiu = true;
+    // o diálogo ficaria sobre a outra tela, e confirmar nele não faria nada
+    if (this.dialogoAberto) this.alert.fechar();
+    this.destruido.next(); this.destruido.complete();
+  }
 
   get ocupado(): boolean { return this.carregando || this.registrando != null; }
   situacao(c: ContratoExcluido): SituacaoExcluido { return c.liberado ? 'LIBERADO' : c.decisao ? 'DECIDIDO' : 'AGUARDANDO'; }
@@ -88,6 +98,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
       const pendentes = c.correcoesPendentes.filter(id => !aceitas.includes(id));
       const faltam = pendentes.length ? `\nAs rotinas só voltam a mexer nele depois destas correções: ${pendentes.join(', ')}.` : '';
       const feitas = aceitas.length ? `\nVocê confirma que conferiu e que foram feitas à mão no SAP: ${aceitas.join(', ')}.` : '';
+      this.dialogoAberto = true;
       const resposta = await this.alert.confirmWithInput(
         (c.decisao ? `Aceitar as correções marcadas do contrato ${c.contrato}?`
           : `Registrar a decisão e devolver o contrato ${c.contrato} às rotinas automáticas?`) + ` Não há como desfazer.${feitas}${faltam}\n\n` +
@@ -99,11 +110,12 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
           customClass: { htmlContainer: 'alert-preserve-lines' }, preConfirm: undefined,
           inputValidator: (valor: string) => this.validar(valor, maximo),
         });
-      if (!resposta.isConfirmed || this.destruido.closed) return;
+      this.dialogoAberto = false;
+      if (!resposta.isConfirmed || this.saiu) return;
       const motivo = this.limpar(resposta.value);
       this.rascunhos[c.contrato] = motivo;
       await this.gravar(c, motivo, aceitas);
-    } finally { this.registrando = null; }
+    } finally { this.registrando = null; this.dialogoAberto = false; }
   }
 
   private async gravar(c: ContratoExcluido, motivo: string, aceitas: string[]): Promise<void> {
@@ -117,7 +129,10 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
       delete this.resultados[c.contrato];
       aceitas.forEach(id => this.marcadas.delete(id));
       // o motivo delas vai para o histórico, não para a linha: sem o aviso, nada mostraria que gravou
-      if (aceitas.length) this.resultados[c.contrato] = { classe: 'alert-success', mensagem: `Aceitas como feitas à mão no SAP: ${aceitas.join(', ')}.` };
+      if (aceitas.length) {
+        this.resultados[c.contrato] = { classe: 'alert-success', mensagem: `Aceitas como feitas à mão no SAP: ${aceitas.join(', ')}.` };
+        this.aceitou.emit();
+      }
     } catch (e) {
       const recusa = this.recusa(e);
       const incerto = !recusa || (e as any)?.error?.codigo === 'RESULTADO_INCERTO';

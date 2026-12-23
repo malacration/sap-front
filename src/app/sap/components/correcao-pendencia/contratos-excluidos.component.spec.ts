@@ -21,7 +21,7 @@ describe('ContratosExcluidosComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj('CorrecaoPendenciaService', ['contratosExcluidos', 'liberarContrato']);
-    alert = jasmine.createSpyObj('AlertService', ['confirmWithInput']);
+    alert = jasmine.createSpyObj('AlertService', ['confirmWithInput', 'fechar']);
     TestBed.configureTestingModule({ declarations: [ContratosExcluidosComponent],
       providers: [{ provide: CorrecaoPendenciaService, useValue: service }, { provide: AlertService, useValue: alert }] });
     fixture = TestBed.createComponent(ContratosExcluidosComponent);
@@ -61,6 +61,22 @@ describe('ContratosExcluidosComponent', () => {
     expect(alert.confirmWithInput).toHaveBeenCalledTimes(1); expect(service.liberarContrato).not.toHaveBeenCalled(); expect(c.ocupado).toBeFalse();
   });
 
+  it('sair da tela fecha o diálogo, e confirmar depois não envia', async () => {
+    let responder: (r: any) => void;
+    alert.confirmWithInput.and.returnValue(new Promise(r => responder = r));
+    await c.consultar();
+    const registro = c.registrar(c.contratos[0]);
+    fixture.destroy();
+    expect(alert.fechar).toHaveBeenCalledTimes(1);
+    responder!({ isConfirmed: true, value: 'Sobra devolvida ao cliente' }); await registro;
+    expect(service.liberarContrato).not.toHaveBeenCalled();
+  });
+
+  it('sair sem diálogo aberto não fecha o de outra tela', async () => {
+    await c.consultar(); fixture.destroy();
+    expect(alert.fechar).not.toHaveBeenCalled();
+  });
+
   it('diz antes que faltam correções para o contrato voltar às rotinas', async () => {
     service.contratosExcluidos.and.returnValue(of([excluido(1, { correcoesPendentes: ['C12-177'] })]));
     alert.confirmWithInput.and.resolveTo({ isConfirmed: false } as any);
@@ -87,6 +103,7 @@ describe('ContratosExcluidosComponent', () => {
     });
 
     it('envia só as marcadas, com limite de 200, e avisa o que ainda falta', async () => {
+      const aceitou = jasmine.createSpy('aceitou'); c.aceitou.subscribe(aceitou);
       await abrir(divergente());
       caixas()[1].click();
       service.liberarContrato.and.returnValue(of(divergente({ decisao: decisao(1), correcoesPendentes: ['C2-1', 'C3-9'], correcoesDivergentes: ['C2-1'] })));
@@ -97,6 +114,7 @@ describe('ContratosExcluidosComponent', () => {
       expect((opcoes!.inputAttributes as any).maxlength).toBe('200');
       expect((opcoes!.inputValidator as any)('x'.repeat(200))).toBeNull(); expect((opcoes!.inputValidator as any)('x'.repeat(201))).toContain('10 a 200');
       expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', ['C2-2']);
+      expect(aceitou).toHaveBeenCalledTimes(1);
       expect(linha(1).querySelector('.alert-success')!.textContent).toContain('C2-2');
       expect(caixas().map(x => x.checked)).toEqual([false]);
     });
@@ -115,13 +133,14 @@ describe('ContratosExcluidosComponent', () => {
     });
 
     it('sem decisão e sem marcar, quem decide é o servidor; a recusa aparece e o que foi marcado depois não se perde', async () => {
+      const aceitou = jasmine.createSpy('aceitou'); c.aceitou.subscribe(aceitou);
       await abrir(divergente());
       service.liberarContrato.and.returnValue(throwError(() => ({ status: 400, error: { message: 'Confirme quais: C2-1, C2-2' } })));
       await c.registrar(c.contratos[0]);
       expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', []);
       expect(linha(1).querySelector('.alert-danger')!.textContent).toContain('Confirme quais: C2-1, C2-2');
       caixas()[0].click(); await c.registrar(c.contratos[0]);
-      expect(caixas().map(x => x.checked)).toEqual([true, false]);
+      expect(caixas().map(x => x.checked)).toEqual([true, false]); expect(aceitou).not.toHaveBeenCalled();
     });
 
     it('consultar de novo desmarca tudo', async () => {

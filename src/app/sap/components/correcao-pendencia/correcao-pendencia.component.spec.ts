@@ -1,9 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { of, Subject, throwError } from 'rxjs';
 import { CorrecaoPendenciaComponent } from './correcao-pendencia.component';
-import { CorrecaoPendencia, CorrecaoPendenciaService, SituacaoCorrecao } from '../../service/correcao-pendencia.service';
+import { CorrecaoPendencia, CorrecaoPendenciaService, PreviaCorrecoes, SituacaoCorrecao } from '../../service/correcao-pendencia.service';
 import { AlertService } from '../../../shared/service/alert.service';
 
 describe('CorrecaoPendenciaComponent', () => {
@@ -19,7 +20,7 @@ describe('CorrecaoPendenciaComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj('CorrecaoPendenciaService', ['previa', 'aplicar', 'aguardar']);
-    alert = jasmine.createSpyObj('AlertService', ['confirm']);
+    alert = jasmine.createSpyObj('AlertService', ['confirm', 'fechar']);
     component = new CorrecaoPendenciaComponent(service, alert);
     service.previa.and.returnValue(previa([item('A'), item('B', 'DIVERGENTE'), item('C', 'INCOMPLETA'), item('D', 'APLICADA')]));
     service.aplicar.and.returnValue(of(operacao('EXECUTANDO')));
@@ -60,6 +61,53 @@ describe('CorrecaoPendenciaComponent', () => {
     await component.aplicar(component.previa.itens[0]);
     expect(service.aplicar).not.toHaveBeenCalled();
     expect(component.ocupado).toBeFalse();
+  });
+
+  it('sair da tela fecha o diálogo, e confirmar depois não envia', async () => {
+    let responder: (r: any) => void;
+    alert.confirm.and.returnValue(new Promise(r => responder = r));
+    await component.verificar();
+    const aplicacao = component.aplicar(component.previa.itens[0]);
+    component.ngOnDestroy();
+    expect(alert.fechar).toHaveBeenCalledTimes(1);
+    responder!({ isConfirmed: true }); await aplicacao;
+    expect(service.aplicar).not.toHaveBeenCalled(); expect(service.previa).toHaveBeenCalledTimes(1);
+  });
+
+  it('sair durante a gravação não consulta de novo', async () => {
+    const resposta = new Subject<any>(); service.aplicar.and.returnValue(resposta);
+    await component.verificar();
+    const aplicacao = component.aplicar(component.previa.itens[0]);
+    await new Promise(r => setTimeout(r));
+    expect(service.aplicar).toHaveBeenCalledTimes(1);
+    component.ngOnDestroy(); await aplicacao;
+    expect(alert.fechar).not.toHaveBeenCalled(); expect(service.previa).toHaveBeenCalledTimes(1);
+  });
+
+  it('aceitar correção feita à mão na lista de baixo atualiza esta, só se ela já foi pedida', async () => {
+    TestBed.configureTestingModule({
+      declarations: [CorrecaoPendenciaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [{ provide: CorrecaoPendenciaService, useValue: service }, { provide: AlertService, useValue: alert }] });
+    const fixture = TestBed.createComponent(CorrecaoPendenciaComponent);
+    component = fixture.componentInstance; fixture.detectChanges();
+    const aceitou = async () => {
+      fixture.debugElement.query(By.css('app-contratos-excluidos')).triggerEventHandler('aceitou'); await fixture.whenStable(); };
+    await aceitou(); expect(service.previa).not.toHaveBeenCalled();
+    await component.verificar(); expect(component.pendentes).toBe(3);
+    service.previa.and.returnValue(previa([item('A'), item('B', 'APLICADA'), item('C', 'INCOMPLETA'), item('D', 'APLICADA')]));
+    await aceitou();
+    expect(component.pendentes).toBe(2); expect(component.visiveis.map(i => i.id)).toEqual(['A', 'C']);
+  });
+
+  it('com uma consulta em andamento, vale a feita depois de aceitar, chegue em que ordem chegar', async () => {
+    const [antes, depois] = [new Subject<PreviaCorrecoes>(), new Subject<PreviaCorrecoes>()];
+    const lista = (it: CorrecaoPendencia) => ({ habilitada: true, data: '2026-12-22', impedimento: null, itens: [it] });
+    service.previa.and.returnValues(antes, depois);
+    const consulta = component.verificar(); const atualizacao = component.atualizarLista();
+    depois.next(lista(item('B', 'APLICADA'))); await atualizacao;
+    expect(component.carregando).toBeFalse();
+    antes.next(lista(item('B', 'DIVERGENTE'))); await consulta;
+    expect(component.previa.itens[0].situacao).toBe('APLICADA'); expect(component.carregando).toBeFalse();
   });
 
   it('erro da operação e resposta perdida não viram sucesso', async () => {

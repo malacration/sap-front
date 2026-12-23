@@ -31,6 +31,11 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   /** Quantas vezes algo foi aplicado aqui: a lista de contratos excluídos se atualiza junto. */
   aplicadas = 0;
   private destruido = new Subject<void>();
+  /** Não dá para usar destruido.closed: no RxJS 7 ele continua false depois do complete(). */
+  private saiu = false;
+  private dialogoAberto = false;
+  /** Só a consulta mais nova vale: a anterior pode ter lido o SAP antes da última gravação. */
+  private consulta = 0;
 
   readonly situacoes: Record<SituacaoCorrecao, { texto: string; classe: string }> = {
     PRONTA: { texto: 'Pronta para aplicar', classe: 'badge-primary' },
@@ -42,7 +47,12 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   readonly ordem: SituacaoCorrecao[] = ['PRONTA', 'AGUARDANDO', 'INCOMPLETA', 'DIVERGENTE', 'APLICADA'];
 
   constructor(private service: CorrecaoPendenciaService, private alert: AlertService) {}
-  ngOnDestroy(): void { this.destruido.next(); this.destruido.complete(); }
+  ngOnDestroy(): void {
+    this.saiu = true;
+    // o diálogo ficaria sobre a outra tela, e confirmar nele não faria nada
+    if (this.dialogoAberto) this.alert.fechar();
+    this.destruido.next(); this.destruido.complete();
+  }
 
   get ocupado(): boolean { return this.carregando || this.confirmando || !!this.aplicando; }
   get visiveis(): CorrecaoPendencia[] {
@@ -70,30 +80,42 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
     await this.carregar();
   }
 
+  /** Correções aceitas na lista de contratos excluídos: relê a situação, se a lista já foi pedida. */
+  async atualizarLista(): Promise<void> {
+    if (this.previa || this.carregando) await this.carregar();
+  }
+
   private async carregar(): Promise<void> {
+    const consulta = ++this.consulta;
     this.carregando = true;
     this.erro = '';
-    try { this.previa = await firstValueFrom(this.service.previa().pipe(takeUntil(this.destruido)), { defaultValue: this.previa }); }
-    catch (e) { this.previa = null; this.erro = this.mensagemErro(e, 'Não foi possível consultar as pendências.'); }
-    finally { this.carregando = false; }
+    try {
+      const previa = await firstValueFrom(this.service.previa().pipe(takeUntil(this.destruido)), { defaultValue: this.previa });
+      if (consulta === this.consulta) this.previa = previa;
+    } catch (e) {
+      if (consulta === this.consulta) { this.previa = null; this.erro = this.mensagemErro(e, 'Não foi possível consultar as pendências.'); }
+    } finally { if (consulta === this.consulta) this.carregando = false; }
   }
 
   async aplicar(item: CorrecaoPendencia): Promise<void> {
     if (!this.podeAplicar(item)) return;
     this.confirmando = true;
     try {
+      this.dialogoAberto = true;
       const resposta = await this.alert.confirm(
         `${item.situacao === 'INCOMPLETA' ? 'Concluir' : 'Aplicar'} a correção do contrato ${item.contrato} (${item.documento})?\n\n` +
         item.passos.map(p => `• ${p}`).join('\n') + '\n\nOs lançamentos são gravados no SAP com a data de hoje.', 'Aplicar');
-      if (!resposta.isConfirmed || this.destruido.closed) return;
+      this.dialogoAberto = false;
+      if (!resposta.isConfirmed || this.saiu) return;
       this.aplicando = item.id;
       this.resultados[item.id] = await this.executar(item.id);
     } finally {
+      this.dialogoAberto = false;
       this.aplicando = null;
       this.confirmando = false;
     }
     // a situação que vale é a do SAP, não a resposta da operação
-    if (this.destruido.closed) return;
+    if (this.saiu) return;
     this.aplicadas++;
     await this.carregar();
   }

@@ -113,6 +113,9 @@ export class AlertService {
         });
     }
 
+    /** Fecha o diálogo aberto, como quem desiste. */
+    fechar() : void { Swal.close(); }
+
     error(text : string, titulo : string = 'Erro!') : Promise<any> {
         return Swal.fire({
             title: titulo,
