@@ -1043,6 +1043,11 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  /** Recarregar, fechar a aba ou sair do sistema nao passa pela rota: quem avisa e o navegador, com o texto dele. */
+  @HostListener('window:beforeunload', ['$event']) avisarAntesDeFechar(evento: Event): void {
+    if ([this.retiradaConteudo, this.trocaConteudo].some(it => it?.temRascunho || it?.loadingSalvar)) evento.preventDefault();
+  }
+
   ngOnDestroy(): void {
     // sem o contrato por tras, o dialogo ficaria preso na tela
     this.dialogosBloqueados.forEach(m => m.closeModal());

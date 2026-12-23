@@ -1197,6 +1197,18 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     c.retiradaConteudo.resultadoIncerto = false; expect(c.podeSair()).toBeTrue();
     c.trocaModal.modalRef = {}; c.trocaConteudo = { descartar: jasmine.createSpy('descartar') }; expect(c.podeSair(true)).toBeTrue(); expect(c.trocaConteudo.descartar).not.toHaveBeenCalled();
   });
+  it('F5 ou fechar a aba avisa só com rascunho ou envio em curso, e nunca depois de sair da tela', () => {
+    const doKarma = window.onbeforeunload; window.onbeforeunload = null; // o do Karma acusa recarga da pagina
+    try {
+      const { f, c, retirada } = abrir(); const troca = c.trocaConteudo = {} as any;
+      const avisa = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(avisa()).toBeFalse();
+      retirada.quantity = 2; expect(avisa()).toBeTrue(); retirada.quantity = null; expect(avisa()).toBeFalse();
+      retirada.loadingSalvar = true; expect(avisa()).toBeTrue(); retirada.loadingSalvar = false;
+      troca.temRascunho = true; expect(avisa()).toBeTrue();
+      f.destroy(); expect(avisa()).toBeFalse();
+    } finally { window.onbeforeunload = doKarma; }
+  });
   it('com a troca aberta quem responde é a troca', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
     const troca = Object.create(TrocaComponent.prototype) as any; Object.assign(troca, { alertService: alerta, quantity: 1, itensRetirados: [], itensNovos: [] });
