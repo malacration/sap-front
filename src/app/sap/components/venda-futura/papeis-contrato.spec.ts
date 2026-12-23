@@ -11,7 +11,7 @@ import { DownPaymentService } from '../../service/DownPaymentService';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { PixService } from '../../service/pix.service';
 import { VendaFuturaService } from '../../service/venda-futura.service';
-import { respondePeloContrato } from './papeis-contrato';
+import { podeEmitirAdiantamentos, respondePeloContrato } from './papeis-contrato';
 import { VendaFuturaSingleComponent } from './single/single.component';
 
 describe('Ações do contrato por papel (tela renderizada)', () => {
@@ -75,18 +75,21 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     expect(acoes('admin').visiveis).toEqual(ACOES.filter(a => a !== 'Gerar PIX'));
   });
 
-  it('cancelar, retirar e trocar: esperam o /me; se ele falhar vale o papel e o backend decide', () => {
+  it('emitir, cancelar, retirar e trocar: esperam o /me; se ele falhar vale o papel e o backend decide', () => {
     me = NEVER;
-    expect(acoes('vendedor')).toEqual({ visiveis: ['Gerar adiantamentos'], menus: ['Financeiro'] });
+    expect(acoes('vendedor')).toEqual({ visiveis: [], menus: [] });
+    expect(acoes('vf_adiantamento').visiveis).toEqual(['Vincular / substituir']);
     me = throwError(() => ({ status: 403 }));
     expect(acoes('vendedor').visiveis).toEqual(['Gerar adiantamentos', 'Retirar', 'Troca', 'Cancelar Contrato']);
+    expect(acoes('vf_adiantamento').visiveis).toEqual(['Gerar adiantamentos', 'Vincular / substituir']);
     expect(acoes('cobranca').visiveis).toEqual([]);
   });
 
-  it('cancelar, retirar e trocar: somem para o vendedor de outro contrato e para o vendedor_admin de outra filial', () => {
+  it('emitir, cancelar, retirar e trocar: somem para o vendedor de outro contrato e para o vendedor_admin de outra filial', () => {
     me = of({ id: '99', origin: 'EmployeesInfo', bussinesPlace: [1], salesPersonCode: 8 });
     for (const papel of ['vendedor', 'vendedor_admin'])
-      expect(acoes(papel)).toEqual({ visiveis: ['Gerar adiantamentos'], menus: ['Financeiro'] });
+      expect(acoes(papel)).toEqual({ visiveis: [], menus: [] });
+    expect(acoes('vf_adiantamento').visiveis).toEqual(['Vincular / substituir']);
     me = of({ id: '99', origin: 'EmployeesInfo', bussinesPlace: [1], salesPersonCode: 7 });
     expect(acoes('vendedor').menus).toEqual(['Financeiro', 'Produtos', 'Reversões']);
   });
@@ -110,5 +113,16 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     expect(pode(['vendedor_admin'], vendedor('8', 1))).toBeFalse();
     expect(pode(['vendedor_admin'], vendedor('7', 1))).toBeTrue();
     for (const papel of ['vf_adiantamento', 'cobranca', 'pix']) expect(pode([papel], vendedor('7', 2))).toBeFalse();
+  });
+
+  it('emite: a mesma regra, mais vf_adiantamento só na própria filial', () => {
+    const pode = (papel: string, id: string, ...bussinesPlace: number[]) =>
+      podeEmitirAdiantamentos({ U_vendedor: 7, U_filial: '2' }, { id, origin: 'SalePerson', bussinesPlace }, p => p === papel);
+    expect(pode('admin', '8')).toBeTrue();
+    expect(pode('vendedor', '7')).toBeTrue(); expect(pode('vendedor', '8', 2)).toBeFalse();
+    expect(pode('vendedor_admin', '7', 1)).toBeTrue(); expect(pode('vendedor_admin', '8', 2)).toBeTrue(); expect(pode('vendedor_admin', '8', 1)).toBeFalse();
+    // vf_adiantamento nao e vendedor: o codigo igual ao do contrato nao faz dele o dono
+    expect(pode('vf_adiantamento', '8', 2)).toBeTrue(); expect(pode('vf_adiantamento', '7', 1)).toBeFalse();
+    expect(pode('cobranca', '7', 2)).toBeFalse();
   });
 });

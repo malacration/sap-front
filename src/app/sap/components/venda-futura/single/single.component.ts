@@ -19,7 +19,7 @@ import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-import { AcaoContrato, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
+import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
@@ -71,16 +71,20 @@ export class VendaFuturaSingleComponent implements OnInit {
     return respondePeloContrato(this.selected, this.usuario, papel => this.authService.hasRole(papel));
   }
 
-  /** Filial e codigo de vendedor nao vem no token do SSO; admin e quem nao tem papel de vendedor nao precisam. */
+  get podeEmitirAdiantamentos(): boolean {
+    return podeEmitirAdiantamentos(this.selected, this.usuario, papel => this.authService.hasRole(papel));
+  }
+
+  /** Filial e codigo de vendedor nao vem no token do SSO; admin e quem nao tem papel que dependa deles nao precisam. */
   private carregarUsuario(): void {
     if (this.usuario || this.authService.hasRole('admin')) return;
-    if (!this.authService.hasRole('vendedor') && !this.authService.hasRole('vendedor_admin')) return;
+    if (!['vendedor', 'vendedor_admin', 'vf_adiantamento'].some(papel => this.authService.hasRole(papel))) return;
     this.usuarioAtualService.get(true).subscribe({ next: it => this.usuario = it, error: () => this.usuario = null });
   }
 
   /** Sem nenhuma acao dentro, o menu nem aparece. */
   get temMenuFinanceiro(): boolean {
-    return this.pode('emitirAdiantamentos') || this.podeGerirAdiantamentos || this.podeVerPendentesBaixa ||
+    return this.podeEmitirAdiantamentos || this.podeGerirAdiantamentos || this.podeVerPendentesBaixa ||
       (this.podeGerarPix && this.pode('gerarPix'));
   }
 
