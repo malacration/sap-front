@@ -114,6 +114,15 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const depois = abrir(2); expect(depois.length).toBe(1); expect(depois[0]).not.toBe(primeira); expect(depois[0].selected.DocEntry).toBe(2);
       c.selected = null; f.detectChanges(); expect(f.nativeElement.querySelector('app-venda-futura-single')).toBeNull();
     });
+    it('lista que não carrega: avisa na tela e tenta de novo', () => {
+      const { f } = montar(['admin'], of({})); const tela: HTMLElement = f.nativeElement; const busca = TestBed.inject(VendaFuturaService);
+      const getAll = spyOn(busca, 'getAll').and.returnValue(throwError(() => ({ status: 504, error: null })));
+      f.componentInstance.loadInicial(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+      expect(tela.querySelector('.erro-busca').textContent).toContain('Não foi possível carregar os contratos.'); expect(tela.querySelector('.sem-resultado')).toBeNull();
+      getAll.and.returnValue(of(new Page<any>()));
+      tela.querySelector<HTMLButtonElement>('.erro-busca button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+      expect(getAll).toHaveBeenCalledTimes(2); expect(tela.querySelector('.erro-busca')).toBeNull();
+    });
     it('sair da tela cancela a consulta', () => {
       const me = new Subject<any>(); const { f } = montar(['vendedor_admin'], me);
       expect(me.observed).toBeTrue(); f.destroy(); expect(me.observed).toBeFalse();

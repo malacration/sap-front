@@ -9,6 +9,8 @@ export const PAPEIS_CONTRATO = {
   gerarPix: ['pix', 'pix_admin'],
   /** GET /pix/checar-chave e /pix/transaction */
   consultarPix: ['admin', 'pix', 'pix_admin'],
+  /** GET /mapa-relacoes: sem regra no rules.yml, so o admin passa. */
+  mapaRelacoes: ['admin'],
 } as const;
 
 /** O que GET /me diz de quem esta logado. */
@@ -41,7 +43,18 @@ function acessaContrato(contrato: Contrato, usuario: QuemUsa | null | undefined,
   // so e codigo de vendedor quando a origem e SalePerson (senao e o codigo de colaborador, que pode coincidir).
   const vendedor = usuario.salesPersonCode ?? (usuario.origin === 'SalePerson' ? usuario.id : null);
   const dono = papelDeVendedor && vendedor != null && Number(vendedor) === Number(contrato.U_vendedor);
-  return dono || (papelDaFilial && (usuario.bussinesPlace ?? []).some(f => Number(f) === Number(contrato.U_filial)));
+  return dono || (papelDaFilial && daFilial(contrato, usuario));
+}
+
+function daFilial(contrato: Contrato, usuario: QuemUsa): boolean {
+  return (usuario.bussinesPlace ?? []).some(f => Number(f) === Number(contrato.U_filial));
+}
+
+/** Vincular, substituir e devolver adiantamento (VinculoAdiantamentoController.exigirAcesso): o vendedor dono nao entra. */
+export function podeVincularAdiantamentos(contrato: Contrato, usuario: QuemUsa | null | undefined, temPapel: TemPapel): boolean {
+  if (temPapel('admin')) return true;
+  if (!temPapel('vf_adiantamento') || !contrato || usuario === undefined) return false;
+  return usuario === null || daFilial(contrato, usuario);
 }
 
 export type AcaoContrato = keyof typeof PAPEIS_CONTRATO;

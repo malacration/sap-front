@@ -20,7 +20,13 @@
                 <i class="fas fa-sync fa-spin"></i> Carregando endereços...
               </small>
             }
-            @if (!carregandoEnderecos && enderecosEntrega.length == 0) {
+            @if (erroEnderecos) {
+              <div class="alert alert-danger erro-enderecos" role="alert">
+                Não foi possível carregar os endereços do cliente. Sem escolher um, a retirada usa o endereço padrão.
+                <button type="button" class="btn btn-sm btn-light" (click)="carregaEnderecos()">Tentar novamente</button>
+              </div>
+            }
+            @if (!carregandoEnderecos && !erroEnderecos && enderecosEntrega.length == 0) {
               <small class="text-danger d-block">
                 O cliente não possui endereço de entrega cadastrado.
               </small>

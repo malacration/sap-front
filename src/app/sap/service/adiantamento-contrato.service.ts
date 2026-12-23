@@ -115,7 +115,7 @@ export class AdiantamentoContratoService {
   }
 
   previaEqualizacao(contrato: number): Observable<PreviaEqualizacao> {
-    return this.http.get<PreviaEqualizacao>(`${this.url}/${contrato}/adiantamentos/equalizacao/previa`);
+    return this.http.get<PreviaEqualizacao>(`${this.url}/${contrato}/adiantamentos/equalizacao/previa`, this.erroNaTela());
   }
 
   equalizar(contrato: number, assinatura?: string | null): Observable<OperacaoContrato> {

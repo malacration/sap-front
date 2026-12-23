@@ -17,10 +17,10 @@ import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
-import { avisarFalhaNoEnvio, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
+import { avisarFalhaNoEnvio, envioIncerto, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
+import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
 /** Espera entre as consultas de uma previa (cancelamento ou emissao), enquanto o servidor ainda le o SAP. */
@@ -62,9 +62,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     return this.authService.hasRole('admin');
   }
 
-  /** Vincular/substituir e devolver adiantamento: financeiro (vf_adiantamento) ou admin; o backend confere de novo. */
+  /** Vincular/substituir e devolver adiantamento: financeiro (vf_adiantamento) da filial do contrato, ou admin. */
   get podeGerirAdiantamentos(): boolean {
-    return this.authService.hasRole('admin') || this.authService.hasRole('vf_adiantamento');
+    return podeVincularAdiantamentos(this.selected, this.usuario, papel => this.authService.hasRole(papel));
   }
 
   /** So esconde o que o papel nao pode fazer; o 403 do backend continua tratado. */
@@ -325,9 +325,15 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.gerarPixLoading = true;
     this.downPaymentService.gerarPixContrato(this.selected.DocEntry, comJuros).subscribe({
       next: (boletos) => { this.boletos = boletos; },
-      error: () => {
-        this.alertService.info('Erro ao gerar PIX. Tente novamente.');
+      error: err => {
         this.gerarPixLoading = false;
+        if (semSessao(err)) return;
+        if (!envioIncerto(err)) {
+          this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível gerar o PIX. Tente novamente.'));
+          return;
+        }
+        this.alertService.atencao('Não foi possível confirmar a geração do PIX. Os adiantamentos foram recarregados: confira antes de repetir.', 'Resultado não confirmado');
+        this.carregarBoletos();
       },
       complete: () => { this.gerarPixLoading = false; }
     });
@@ -496,10 +502,10 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         const retomada = previa.retomada ? '\nUma emissão anterior foi interrompida. Confirmar gera só o que falta; os adiantamentos já gerados são mantidos.' : '';
         const plano = retomada + (parcelas && `\nParcelas a gerar:\n${parcelas}`);
         this.faseEmissao = 'CONFIRMANDO';
-        this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
+        this.perguntar(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
           'Gerar adiantamentos')
       .then(it => {
-        if (it.isConfirmed) {
+        if (this.confirmou(it, id)) {
           const cryptoApi: any = globalThis.crypto;
           const chave = cryptoApi?.randomUUID ? cryptoApi.randomUUID() :
             'emissao-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -549,11 +555,11 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** Saida manual quando repetir a mesma confirmacao nao resolve: so descarta depois que o usuario diz que conferiu. */
   private oferecerDescarte(id: number, motivo: string): void {
     this.loadingCriaBoletos = false;
-    this.alertService.confirm(
+    this.perguntar(
       `${motivo}\nConfira na aba Adiantamentos e com o financeiro o que já foi gerado para este contrato. ` +
       'Depois de conferir, descarte a confirmação salva para abrir uma nova prévia.', 'Já conferi, descartar', true
     ).then(res => {
-      if (!res.isConfirmed || this.loadingCriaBoletos || !this.limparEmissao(id)) return;
+      if (!this.confirmou(res, id) || this.loadingCriaBoletos || !this.limparEmissao(id)) return;
       if (this.selected?.DocEntry === id) this.recarregar();
       this.reabrirPrevia(id);
     });
@@ -702,16 +708,22 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   // ── Equalizar títulos financeiros (só admin) ─────────────────────────────
 
   equalizando = false;
+  /** A previa nao veio: a tela diz o motivo e oferece consultar de novo. */
+  erroEqualizacao: string | null = null;
+  private consultaEqualizacao: Subscription;
 
   /** Cancela os adiantamentos sem pagamento e emite o que falta em cada parcela da condição. */
   equalizarTitulos(): void {
-    if (this.contratoEncerrado) return;
+    if (this.contratoEncerrado || this.equalizando) return;
+    const id = this.selected.DocEntry;
     const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const data = (valor: string | number[]) => this.dataCurta(valor);
     const linha = (t: { docNum: number; vencimento: string; valor: number }) => `Nº ${t.docNum} · venc. ${data(t.vencimento)} · ${moeda(t.valor)}`;
     this.equalizando = true;
-    this.adiantamentoContratoService.previaEqualizacao(this.selected.DocEntry).subscribe({
+    this.erroEqualizacao = null;
+    this.consultaEqualizacao = this.adiantamentoContratoService.previaEqualizacao(id).subscribe({
       next: previa => {
+        if (this.selected?.DocEntry !== id) { this.equalizando = false; return; }
         if (previa.bloqueios.length) {
           this.equalizando = false;
           this.alertService.atencao(previa.bloqueios.map(b => `• ${b}`).join('\n'), 'Não é possível equalizar os títulos');
@@ -725,18 +737,18 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         try {
         const texto = [
           previa.retomada && 'Uma equalização anterior foi interrompida. Confirmar conclui o que faltou.',
-          `Total do contrato: ${moeda(previa.total)}`,
+          `Total do contrato ${id}: ${moeda(previa.total)}`,
           `Mantidos (com pagamento):\n${previa.mantidos.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
           `Cancelados (sem pagamento):\n${previa.cancelar.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
           `Novos:\n${previa.novos.map(n => `• venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('\n') || 'nenhum'}`,
           'Confirmar a equalização?',
         ].filter(Boolean).join('\n');
-        this.alertService.confirm(texto, 'Equalizar títulos').then(res => {
-          if (!res.isConfirmed) { this.equalizando = false; return; }
-          this.adiantamentoContratoService.equalizar(this.selected.DocEntry, previa.assinatura).subscribe({
+        this.perguntar(texto, 'Equalizar títulos').then(res => {
+          if (!this.confirmou(res, id)) { this.equalizando = false; return; }
+          this.adiantamentoContratoService.equalizar(id, previa.assinatura).subscribe({
             next: op => {
               if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { this.terminarEqualizacao(op); return; }
-              this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
+              this.adiantamentoContratoService.aguardar(id, op).subscribe({
                 next: fim => this.terminarEqualizacao(fim),
                 error: () => {
                   this.equalizando = false;
@@ -755,7 +767,11 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
           this.alertService.error('Não foi possível apresentar a prévia da equalização. Tente novamente.');
         }
       },
-      error: () => { this.equalizando = false; },
+      error: err => {
+        this.equalizando = false;
+        if (this.selected?.DocEntry !== id || semSessao(err)) return;
+        this.erroEqualizacao = mensagemErroVendaFutura(err, 'Não foi possível consultar a prévia da equalização.');
+      },
     });
   }
 
@@ -768,7 +784,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (op.codigo === 'PREVIA_DIVERGENTE') {
       const id = this.selected.DocEntry;
       Promise.resolve(this.alertService.atencao(this.mensagemOperacao(op, 'Os títulos mudaram desde a prévia. Confira a nova prévia.')))
-        .then(() => { if (this.selected?.DocEntry === id) this.equalizarTitulos(); });
+        .then(() => { if (!this.saiu && this.selected?.DocEntry === id) this.equalizarTitulos(); });
     } else if (op.codigo === 'GRAVADO_PARCIAL') {
       const feitos = (op.documentos ?? []).map(d => `• ${d.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Adiantamento'} Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
       this.alertService.atencao([
@@ -814,12 +830,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   devolverAdiantamento(boleto: BoletoVf): void {
     if (this.contratoEncerrado) return;
-    this.alertService.confirm(
+    const id = this.selected.DocEntry;
+    this.perguntar(
       `Devolver o adiantamento Nº ${boleto.DocNum} (DocEntry ${boleto.DocEntry})? Ele será desvinculado do contrato ` +
       'e receberá uma nota de crédito na sequência Cancelado. Isso não gera um novo adiantamento: ' +
       'para cobrar o saldo use "Gerar adiantamentos".'
     ).then(res => {
-      if (!res.isConfirmed) return;
+      if (!this.confirmou(res, id)) return;
       this.devolvendoAdiantamento = boleto.DocEntry;
       const terminar = (op: OperacaoContrato) => {
         this.devolvendoAdiantamento = null;
@@ -832,10 +849,10 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         }
         this.carregarBoletos();
       };
-      this.adiantamentoContratoService.devolver(this.selected.DocEntry, boleto.DocEntry).subscribe({
+      this.adiantamentoContratoService.devolver(id, boleto.DocEntry).subscribe({
         next: op => {
           if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { terminar(op); return; }
-          this.adiantamentoContratoService.aguardar(this.selected.DocEntry, op).subscribe({
+          this.adiantamentoContratoService.aguardar(id, op).subscribe({
             next: terminar,
             error: () => {
               this.devolvendoAdiantamento = null;
@@ -882,12 +899,14 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   baixarComSpread(docEntry: number, docNum: number): void {
     if (this.contratoEncerrado) return;
+    const id = this.selected.DocEntry;
+    this.perguntaAberta = true;
     this.alertService.confirmWithInput(
       `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (ex.: 0.10).`,
       'number',
       { inputValue: '0.10', inputAttributes: { step: '0.01', min: '0.01', max: '1.00' } }
     ).then(res => {
-      if (!res.isConfirmed) return;
+      if (!this.confirmou(res, id)) return;
       const spread = Number(String(res.value).replace(',', '.'));
       if (!Number.isFinite(spread) || spread <= 0) {
         this.alertService.info('Spread inválido.');
@@ -898,7 +917,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
           this.alertService.info('Nota baixada com sucesso.');
           this.recarregar();
         })
-        .catch(err => this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível baixar a nota.')));
+        .catch(err => this.falhaNaGravacao(err, 'Não foi possível baixar a nota.', 'Não foi possível confirmar se a nota foi baixada.'));
     });
   }
 
@@ -935,16 +954,17 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       this.alertService.info('Informe o número da devolução e selecione a nota de saída.');
       return;
     }
-    this.alertService.confirm(
+    const id = this.selected.DocEntry;
+    this.perguntar(
       'Vincular a devolução Nº ' + this.vincularDevolucaoDocNum + ' a este contrato? ' +
       'Serão feitos o cancelamento da conciliação da reclassificação, a conciliação do cliente ' +
       'e a reversão da reclassificação. Essa ação faz lançamentos no SAP.'
     ).then(res => {
-      if (!res.isConfirmed) return;
+      if (!this.confirmou(res, id)) return;
       this.vinculandoDevolucao = true;
       this.alertService.loading(
         this.vendaFuturaService.vincularDevolucao(
-          this.selected.DocEntry,
+          id,
           this.vincularDevolucaoDocNum,
           this.vincularNotaSaidaDocEntry,
         )
@@ -955,9 +975,18 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         this.recarregar();
       }).catch(err => {
         this.vinculandoDevolucao = false;
-        this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível vincular a devolução.'));
+        if (envioIncerto(err)) this.vincularDevolucaoModal.closeModal();
+        this.falhaNaGravacao(err, 'Não foi possível vincular a devolução.', 'Não foi possível confirmar se a devolução foi vinculada.');
       });
     });
+  }
+
+  /** Gravacao sincrona no SAP: sem resposta (limite do proxy) ela pode ter terminado, entao a tela rele o contrato. */
+  private falhaNaGravacao(err: any, recusa: string, incerto: string): void {
+    if (semSessao(err)) return;
+    if (!envioIncerto(err)) { this.alertService.error(mensagemErroVendaFutura(err, recusa)); return; }
+    this.alertService.atencao(`${incerto} O contrato foi recarregado: confira antes de repetir.`, 'Resultado não confirmado');
+    this.recarregar();
   }
 
   closeModal($event): void {
@@ -971,10 +1000,24 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   encerramentoDemorou = false;
   private consultaEncerramento: Subscription;
   private saiu = false;
+  private perguntaAberta = false;
+
+  /** Pergunta que so vale neste contrato: sair dele fecha o dialogo. A resposta passa por `confirmou`. */
+  private perguntar(...args: Parameters<AlertService['confirm']>): ReturnType<AlertService['confirm']> {
+    this.perguntaAberta = true;
+    return this.alertService.confirm(...args);
+  }
+
+  private confirmou(res: { isConfirmed: boolean }, id: number): boolean {
+    this.perguntaAberta = false;
+    return res.isConfirmed && !this.saiu && this.selected?.DocEntry === id;
+  }
 
   ngOnDestroy(): void {
-    // a pergunta de cancelar ou de gerar nao pode abrir depois de sair do contrato
+    // nenhuma pergunta pode abrir, nem ficar aberta, depois de sair do contrato
     this.saiu = true;
+    if (this.perguntaAberta) this.alertService.fechar();
+    this.consultaEqualizacao?.unsubscribe();
     this.consultaEncerramento?.unsubscribe();
     this.consultaEmissao?.unsubscribe();
   }
@@ -998,9 +1041,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         }
         const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const devolver = (previa.devolver ?? []).map(a => `• Nº ${a.docNum} · venc. ${this.dataCurta(a.vencimento)} · ${moeda(a.valor)}`).join('\n');
-        this.alertService.confirm('Deseja cancelar este contrato? Essa ação é irreversível.' +
+        this.perguntar('Deseja cancelar este contrato? Essa ação é irreversível.' +
           (devolver && `\nOs adiantamentos sem pagamento abaixo serão devolvidos (nota de crédito):\n${devolver}`), 'Cancelar contrato', true, 'Voltar')
-          .then(res => { if (res.isConfirmed) this.enviarEncerramento(id); else this.encerrando = false; });
+          .then(res => { if (this.confirmou(res, id)) this.enviarEncerramento(id); else this.encerrando = false; });
       },
       error: err => {
         this.encerrando = false;

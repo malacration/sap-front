@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
 export interface BoletoVf {
   DocEntry: number;
@@ -48,7 +49,9 @@ export class DownPaymentService {
   gerarPixContrato(contratoId: number, comJuros: boolean = true): Observable<BoletoVf[]> {
     return this.hppCliente.post<BoletoVf[]>(
       `${this.url}/contrato-venda-futura/${contratoId}/pix?juros=${comJuros}`,
-      {}
+      {},
+      // a tela do contrato mostra o proprio erro
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }
     );
   }
 }

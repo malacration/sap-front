@@ -5,6 +5,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { BusinessPartner } from '../../../model/business-partner/business-partner';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
@@ -194,5 +195,32 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     await c.salvarPedido();
     expect(alert.confirm.calls.mostRecent().args[0]).toContain('saldo restante: 1');
     expect(service.retirar).toHaveBeenCalled();
+  });
+  it('endereço: começa no da localidade do contrato; sem ele, no primeiro', () => {
+    const escolhido = (U_Localidade: any) => {
+      const bp = Object.assign(new BusinessPartner(), { BPAddresses: [
+        { AddressName: 'COBRANCA', AddressType: 'bo_BillTo', U_Localidade: 5 }, { AddressName: 'MATRIZ', AddressType: 'bo_ShipTo', U_Localidade: 4 },
+        { AddressName: 'FAZENDA', AddressType: 'bo_ShipTo', U_Localidade: 5 }] });
+      const c = new RetiradaComponent({} as any, { get: () => of(bp) } as any, {} as any);
+      c.vendaFutura = Object.assign(new VendaFutura(), { U_cardCode: 'C1', U_Localidade }); c.ngOnInit();
+      return c.enderecoEntrega.AddressName;
+    };
+    expect(escolhido(5)).toBe('FAZENDA'); expect(escolhido('5')).toBe('FAZENDA'); expect(escolhido(9)).toBe('MATRIZ'); expect(escolhido(null)).toBe('MATRIZ');
+  });
+  it('endereços que não carregam: diz que falhou, sem dizer que o cliente não tem, e tenta de novo', () => {
+    const get = jasmine.createSpy('get').and.returnValues(throwError(() => ({ status: 504 })), of(new BusinessPartner()));
+    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
+      providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: { get } }, { provide: VendaFuturaService, useValue: {} }] });
+    const f = TestBed.createComponent(RetiradaComponent); const tela: HTMLElement = f.nativeElement;
+    f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { U_cardCode: 'C1' })); f.detectChanges();
+    expect(tela.textContent).toContain('Não foi possível carregar os endereços'); expect(tela.textContent).not.toContain('não possui endereço');
+    tela.querySelector<HTMLButtonElement>('.erro-enderecos button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+    expect(tela.querySelector('.erro-enderecos')).toBeNull(); expect(tela.textContent).toContain('não possui endereço');
+  });
+  it('retirada segura por uma regra de autorização não é anunciada como criada', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    service.retirar.and.returnValue(of({ pendente: true, motivo: 'Desconto acima do limite' }));
+    await c.salvarPedido();
+    expect(alert.info).not.toHaveBeenCalled(); expect(alert.atencao.calls.mostRecent().args[0]).toContain('Desconto acima do limite'); expect(c.itensRetirados).toEqual([]);
   });
 });

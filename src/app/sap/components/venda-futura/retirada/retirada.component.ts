@@ -11,7 +11,7 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
-import { semSessao, textoDoServidor } from '../mensagem-erro';
+import { envioIncerto, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 
@@ -81,6 +81,8 @@ export class RetiradaComponent implements OnInit {
   enderecosEntrega: Array<Option> = new Array();
   enderecoEntrega: BPAddress = null;
   carregandoEnderecos = false;
+  /** A leitura falhou: nao quer dizer que o cliente nao tenha endereco. */
+  erroEnderecos = false;
 
   constructor(
     private alertService: AlertService,
@@ -94,21 +96,24 @@ export class RetiradaComponent implements OnInit {
   }
 
   /**
-   * Enderecos de ENTREGA do cliente do contrato. O default e o primeiro, que era o
-   * comportamento antigo - antes a tela nao escolhia nada e o SAP aplicava o endereco padrao.
+   * Enderecos de ENTREGA do cliente do contrato. O default e o da localidade do contrato, como na minuta; sem ele, o
+   * primeiro.
    */
-  private carregaEnderecos(){
+  carregaEnderecos(){
     const cardCode = this.vendaFutura?.U_cardCode
     if(!cardCode)
       return
     this.carregandoEnderecos = true
+    this.erroEnderecos = false
     this.businessPartnerService.get(cardCode).subscribe({
       next : bp => {
         this.enderecosEntrega = bp.getAddressOptions('bo_ShipTo')
-        this.enderecoEntrega = (this.enderecosEntrega[0]?.value as unknown as BPAddress) ?? null
+        const enderecos = this.enderecosEntrega.map(it => it.value as unknown as BPAddress)
+        const localidade = this.vendaFutura.U_Localidade
+        this.enderecoEntrega = enderecos.find(it => localidade != null && Number(it.U_Localidade) === Number(localidade)) ?? enderecos[0] ?? null
         this.carregandoEnderecos = false
       },
-      error : () => { this.carregandoEnderecos = false }
+      error : () => { this.carregandoEnderecos = false; this.erroEnderecos = true }
     })
   }
 
@@ -186,11 +191,15 @@ export class RetiradaComponent implements OnInit {
     if (this.envio?.assinatura !== assinatura) this.envio = { chave: DevolucaoEntregaComponent.novaChave(), assinatura };
     pedidoRetirada.chave = this.envio.chave
     this.service.retirar(pedidoRetirada).subscribe({
-      next : () => {
+      next : resposta => {
         this.loadingSalvar = false
         // ja aqui: a tela continua viva com o modal fechado, e o que ficasse seria reenviado ao reabrir
         this.esquecerRetirada()
-        this.alertService.info("Retirada registrada com sucesso.").then(() => this.fecharERecarregar(itens))
+        // 202 {pendente, motivo}: uma regra de autorizacao segurou a retirada, e nada foi criado ainda
+        const aviso = resposta?.pendente
+          ? this.alertService.atencao(['A retirada só será criada depois de autorizada.', resposta.motivo].filter(Boolean).join('\n'), 'Aguardando autorização')
+          : this.alertService.info("Retirada registrada com sucesso.")
+        aviso.then(() => this.fecharERecarregar(itens))
       },
       error : e => {
         this.loadingSalvar = false
@@ -200,7 +209,7 @@ export class RetiradaComponent implements OnInit {
   }
 
   private tratarErro(e: any, itens: Array<ItemRetirada>): void {
-    if (RetiradaComponent.resultadoDesconhecido(e)) {
+    if (envioIncerto(e)) {
       this.resultadoIncerto = true;
       this.alertService.atencao('Resultado desconhecido: confira as cotações do contrato antes de repetir.', 'Resultado não confirmado')
         .then(() => this.fecharERecarregar(itens));
@@ -215,18 +224,6 @@ export class RetiradaComponent implements OnInit {
     this.alertService.error(texto ?? (e.status === 403 ? 'Você não tem permissão para criar retirada neste contrato.' : 'A retirada foi recusada.'),
       // depois de um resultado incerto, a recusa desta tentativa nada diz sobre a anterior
       this.resultadoIncerto ? undefined : 'Retirada não criada');
-  }
-
-  /**
-   * Sem resposta do servidor (queda, limite do proxy) a cotacao pode ter sido criada. Um 500 com texto e mostrado como erro:
-   * e assim que chega a recusa do proprio SAP.
-   */
-  static resultadoDesconhecido(e: any): boolean {
-    const codigo = e?.error?.codigo;
-    if (codigo === 'NADA_GRAVADO') return false;
-    const status = e?.status;
-    return codigo === 'RESULTADO_INCERTO' || codigo === 'RESULTADO_DESCONHECIDO' || !status || status === 502 || status === 504 ||
-      (status >= 500 && !e?.error?.mensagem);
   }
 
   private fecharERecarregar(itens: Array<ItemRetirada>): void {

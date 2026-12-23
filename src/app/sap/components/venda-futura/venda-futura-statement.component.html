@@ -122,6 +122,11 @@
             [definition]="definition"
             (actionOutput)="action($event)">
           </app-table>
+          @if (erroBusca && !loading) {
+            <div class="alert alert-danger erro-busca" role="alert">Não foi possível carregar os contratos.
+              <button type="button" class="btn btn-sm btn-light" (click)="loadInicial()">Tentar novamente</button>
+            </div>
+          }
           @if (semResultado) {
             <div class="text-center text-muted py-4 sem-resultado">
               <i class="fas fa-search fa-2x mb-2"></i>

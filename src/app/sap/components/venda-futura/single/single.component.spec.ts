@@ -513,6 +513,7 @@ describe('VendaFuturaSingleComponent - vincular adiantamento', () => {
     const comPapeis = (papeis: string[]) => ({ hasRole: (r: string) => papeis.includes(r) });
     c.authService = comPapeis(['vendedor']);
     expect(c.podeGerirAdiantamentos).toBe(false);
+    c.selected = { U_filial: 2 }; c.usuario = { id: '9', origin: 'EmployeesInfo', bussinesPlace: [2] };
     c.authService = comPapeis(['vf_adiantamento']);
     expect(c.podeGerirAdiantamentos).toBe(true);
     c.authService = comPapeis(['admin']);
@@ -762,6 +763,35 @@ describe('Equalização - resultado do servidor', () => {
       expect(c.carregarBoletos).toHaveBeenCalledTimes(releituras); expect(c.equalizando).toBeFalse();
     }
   });
+  it('sair do contrato: a prévia atrasada não pergunta; a pergunta aberta fecha e, mesmo confirmada, nada é enviado', async () => {
+    const chegando = new Subject<any>(); const c = montar({}, {}); await new Promise(r => setTimeout(r));
+    c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'fechar', 'error', 'atencao']); c.adiantamentoContratoService.equalizar.calls.reset();
+    c.adiantamentoContratoService.previaEqualizacao.and.returnValue(chegando); c.equalizando = false;
+    c.equalizarTitulos(); c.ngOnDestroy(); expect(chegando.observed).toBeFalse();
+    chegando.next(previa); expect(c.alertService.confirm).not.toHaveBeenCalled(); expect(c.alertService.fechar).not.toHaveBeenCalled();
+
+    for (const sair of [(d: any) => d.ngOnDestroy(), (d: any) => d.selected = { DocEntry: 2 }]) {
+      let responder: (r: any) => void;
+      const d = Object.create(VendaFuturaSingleComponent.prototype) as any; d.selected = { DocEntry: 1 };
+      d.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'fechar']); d.alertService.confirm.and.returnValue(new Promise(r => responder = r));
+      d.adiantamentoContratoService = { previaEqualizacao: () => of(previa), equalizar: jasmine.createSpy('equalizar') };
+      d.equalizarTitulos(); expect(d.alertService.confirm.calls.mostRecent().args[0]).toContain('Total do contrato 1:');
+      sair(d); responder!({ isConfirmed: true }); await Promise.resolve();
+      expect(d.adiantamentoContratoService.equalizar).not.toHaveBeenCalled(); expect(d.equalizando).toBeFalse();
+      expect(d.alertService.fechar).toHaveBeenCalledTimes(d.saiu ? 1 : 0);
+    }
+  });
+  it('prévia que falha fica escrita na tela, com o motivo quando ele vem; 401 é do interceptor', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1 };
+    c.alertService = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']);
+    c.adiantamentoContratoService = { previaEqualizacao: jasmine.createSpy('previa') };
+    const falhar = (erro: any) => { c.adiantamentoContratoService.previaEqualizacao.and.returnValue(throwError(() => erro)); c.equalizarTitulos(); expect(c.equalizando).toBeFalse(); return c.erroEqualizacao; };
+    expect(falhar({ status: 504, error: null })).toBe('Não foi possível consultar a prévia da equalização.');
+    expect(falhar({ status: 409, error: { message: 'Contrato ocupado.' } })).toBe('Contrato ocupado.');
+    expect(falhar({ status: 401 })).toBeNull();
+    falhar({ status: 504 }); c.adiantamentoContratoService.previaEqualizacao.and.returnValue(new Subject()); c.equalizarTitulos(); expect(c.erroEqualizacao).toBeNull();
+    for (const alerta of ['error', 'atencao', 'info']) expect(c.alertService[alerta]).not.toHaveBeenCalled();
+  });
   it('retomada avisa e permite concluir mesmo sem títulos novos ou a cancelar', async () => {
     const c = montar({ retomada: true, novos: [], assinatura: 'r' }, { situacao: 'CONCLUIDO' });
     c.alertService.info = jasmine.createSpy('info');
@@ -811,6 +841,31 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.vinculandoDevolucao).toBeFalse();
     });
   }
+  it('sem resposta do servidor a gravação pode ter terminado: avisa e relê o contrato; 401 é do interceptor', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let erro: any = { status: 504, error: null };
+    c.selected = { DocEntry: 1, U_status: 'aberto' }; c.vincularDevolucaoDocNum = 40; c.vincularNotaSaidaDocEntry = 50;
+    c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), confirmWithInput: () => Promise.resolve({ isConfirmed: true, value: '1' }),
+      loading: () => Promise.reject(erro), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
+    c.vendaFuturaService = { baixarComSpread: () => of(null), vincularDevolucao: () => of(null) };
+    c.recarregar = jasmine.createSpy('recarregar'); c.vincularDevolucaoModal = { closeModal: jasmine.createSpy('fechar') };
+    c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r));
+    c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
+    const textos = c.alertService.atencao.calls.allArgs().map((a: any[]) => a[0]);
+    expect(textos[0]).toContain('se a nota foi baixada'); expect(textos[1]).toContain('se a devolução foi vinculada');
+    expect(c.recarregar).toHaveBeenCalledTimes(2); expect(c.vincularDevolucaoModal.closeModal).toHaveBeenCalledTimes(1);
+    erro = { status: 401 }; c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
+    expect(c.alertService.atencao).toHaveBeenCalledTimes(2); expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.vinculandoDevolucao).toBeFalse();
+  });
+  it('gerar PIX: um só alerta; sem resposta, relê os adiantamentos', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };
+    c.alertService = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']); c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    const falhar = (erro: any) => { c.downPaymentService = { gerarPixContrato: () => throwError(() => erro) }; c.gerarPixContrato(); expect(c.gerarPixLoading).toBeFalse(); };
+    falhar({ status: 400, error: { mensagem: 'Banco recusou.' } });
+    expect(c.alertService.error).toHaveBeenCalledOnceWith('Banco recusou.'); expect(c.carregarBoletos).not.toHaveBeenCalled();
+    falhar({ status: 504, error: null });
+    expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('confira antes de repetir'); expect(c.carregarBoletos).toHaveBeenCalledTimes(1);
+    falhar({ status: 401 }); expect(c.alertService.error).toHaveBeenCalledTimes(1); expect(c.alertService.atencao).toHaveBeenCalledTimes(1); expect(c.alertService.info).not.toHaveBeenCalled();
+  });
 });
 
 describe('VendaFuturaSingleComponent - falhas por aba', () => {
@@ -931,6 +986,9 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
       c.consultandoEncerramento = c.encerrando = false; c.encerramentoDemorou = true; f.detectChanges();
       expect(tela.querySelector('.consulta-encerramento')).toBeNull();
       tela.querySelector<HTMLButtonElement>('.encerramento-demorou button').click(); expect(encerrar).toHaveBeenCalledTimes(1);
+      const equalizar = spyOn(c, 'equalizarTitulos'); expect(tela.querySelector('.erro-equalizacao')).toBeNull();
+      c.erroEqualizacao = 'Contrato ocupado.'; f.detectChanges(); expect(tela.querySelector('.erro-equalizacao').textContent).toContain('Contrato ocupado.');
+      tela.querySelector<HTMLButtonElement>('.erro-equalizacao button').click(); expect(equalizar).toHaveBeenCalledTimes(1);
       const emitir = spyOn(c, 'confirmEmitirBoletos'); expect(tela.querySelector('.emissao-demorou')).toBeNull();
       c.emissaoDemorou = true; f.detectChanges();
       tela.querySelector<HTMLButtonElement>('.emissao-demorou button').click(); expect(emitir).toHaveBeenCalledTimes(1);

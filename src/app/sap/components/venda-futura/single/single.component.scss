@@ -108,7 +108,9 @@
   
   @media (max-width: 768px) {
     .pdf-preview-content {
-      transform: scale(0.6); 
+      transform: scale(0.6);
+      // sem isto a folha encolhe para o centro e sai da area visivel
+      transform-origin: top left;
     }
   }
 

@@ -35,3 +35,15 @@ export function avisarFalhaNoEnvio(alerta: Pick<AlertService, 'atencao'>, err: a
   alerta.atencao('A operação pode ter sido enfileirada: confira os adiantamentos do contrato antes de repetir.', 'Resultado não confirmado');
   return true;
 }
+
+/**
+ * Gravacao que respondeu erro sem dizer se terminou: queda ou limite do proxy. Um 500 com `mensagem` nao e incerto, e
+ * assim que chega a recusa do proprio SAP.
+ */
+export function envioIncerto(err: any): boolean {
+  const codigo = err?.error?.codigo;
+  if (codigo === 'NADA_GRAVADO') return false;
+  const status = err?.status;
+  return codigo === 'RESULTADO_INCERTO' || codigo === 'RESULTADO_DESCONHECIDO' || !status || status === 502 || status === 504 ||
+    (status >= 500 && !err?.error?.mensagem);
+}

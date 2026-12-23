@@ -21,12 +21,14 @@
           }
         </h3>
         <div class="card-tools float-right d-flex flex-wrap align-items-center">
+          @if (pode('mapaRelacoes')) {
           <app-mapa-relacoes-modal-button
             [tipo]="'contrato'"
             [docEntry]="$safeNavigationMigration(selected?.DocEntry)"
             [buttonClass]="'btn-light'"
             [label]="'Mapa de Relações'">
           </app-mapa-relacoes-modal-button>
+          }
           <!-- Financeiro -->
           @if (temMenuFinanceiro) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
@@ -150,6 +152,12 @@
           <div class="alert alert-warning emissao-demorou" role="alert">
             A consulta dos adiantamentos está demorando mais que o normal. Nenhuma emissão foi iniciada agora.
             <button type="button" class="btn btn-sm btn-light ml-2" (click)="confirmEmitirBoletos()">Tentar de novo</button>
+          </div>
+        }
+        @if (erroEqualizacao) {
+          <div class="alert alert-danger erro-equalizacao" role="alert">
+            {{ erroEqualizacao }}
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="equalizarTitulos()">Tentar de novo</button>
           </div>
         }
         @if (consultandoEncerramento) {

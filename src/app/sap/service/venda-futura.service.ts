@@ -123,7 +123,7 @@ export class VendaFuturaService{
     }
 
     baixarComSpread(docEntry: number, spread: number): Observable<any> {
-      return this.http.post<any>(this.url + "/baixar-com-spread/" + docEntry, { spread })
+      return this.http.post<any>(this.url + "/baixar-com-spread/" + docEntry, { spread }, this.erroNaTela())
     }
 
     listarPendentesBaixa(docEntryContrato: number): Observable<EntregaPendenteBaixa[]> {
@@ -190,7 +190,7 @@ export class VendaFuturaService{
       return this.http.post<any>(this.url+"/"+docEntryContrato+"/vincular-devolucao", {
         devolucaoDocNum,
         notaSaidaDocEntry,
-      })
+      }, this.erroNaTela())
     }
 
 }
