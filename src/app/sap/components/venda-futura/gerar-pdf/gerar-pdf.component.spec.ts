@@ -113,12 +113,12 @@ describe('GerarPdfComponent - dados da negociacao', () => {
 
     it('baixa com o numero do contrato e o nome do cliente', async () => {
       abre(1234);
-      component.vendaFutura.U_cardName = 'JOAO DA SILVA';
+      component.vendaFutura.U_cardName = 'CLIENTE DE TESTE';
       component.pdfContent = { nativeElement: document.createElement('div') } as any;
 
       await component.baixarPdf();
 
-      expect(baixados).toEqual(['Minuta de contrato 1234 - JOAO DA SILVA.pdf']);
+      expect(baixados).toEqual(['Minuta de contrato 1234 - CLIENTE DE TESTE.pdf']);
       expect(paginaUnica).toEqual([true]);
       expect(component.gerandoPdf).toBeFalse();
     });
@@ -167,8 +167,9 @@ describe('GerarPdfComponent - dados da negociacao', () => {
   });
 
   describe('dados do cliente na minuta', () => {
-    const entrega = { logradouro: 'RUA FLORIANO PEIXOTO', numero: '10', bairro: 'CENTRO', cidade: 'PORTO VELHO', estado: 'RO' };
-    const cliente = { codigo: 'CLI0001', nome: 'JOAO', cpfCnpj: '039.989.282-60', enderecoEntrega: entrega };
+    // dados inventados: nunca copiar os de um cliente
+    const entrega = { logradouro: 'RUA EXEMPLO', numero: '100', bairro: 'BAIRRO EXEMPLO', cidade: 'CIDADE EXEMPLO', estado: 'RO' };
+    const cliente = { codigo: 'CLI0001', nome: 'CLIENTE DE TESTE', cpfCnpj: '123.456.789-09', enderecoEntrega: entrega };
 
     /** Texto das linhas do cliente na minuta montada: os quatro campos do endereco e o documento. */
     function minuta(dados: any): string[] {
@@ -176,14 +177,14 @@ describe('GerarPdfComponent - dados da negociacao', () => {
       TestBed.resetTestingModule().configureTestingModule({ declarations: [GerarPdfComponent], imports: [CommonModule],
         providers: [{ provide: VendaFuturaService, useValue: { negociacao: () => of(dados) } }, { provide: PdfService, useValue: {} }, { provide: AlertService, useValue: {} }] });
       const f = TestBed.createComponent(GerarPdfComponent);
-      f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { DocEntry: 1, U_cardName: 'JOAO', AR_CF_LINHACollection: [] })); f.detectChanges();
+      f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { DocEntry: 1, U_cardName: 'CLIENTE DE TESTE', AR_CF_LINHACollection: [] })); f.detectChanges();
       component = f.componentInstance;
       return [...f.nativeElement.querySelectorAll('.preenchido'), f.nativeElement.querySelector('.footer-left p')].map(e => e.textContent.trim());
     }
     const branco = (textos: string[]) => textos.map(t => /^(CNPJ\/CPF: )?_+$/.test(t));
 
     it('preenche endereco de entrega e documento com o que veio na negociacao', () => {
-      expect(minuta({ formaPagamento: 'BOLETO', cliente })).toEqual(['RUA FLORIANO PEIXOTO', '10', 'CENTRO', 'PORTO VELHO/RO', 'CNPJ/CPF: 039.989.282-60']);
+      expect(minuta({ formaPagamento: 'BOLETO', cliente })).toEqual(['RUA EXEMPLO', '100', 'BAIRRO EXEMPLO', 'CIDADE EXEMPLO/RO', 'CNPJ/CPF: 123.456.789-09']);
       expect(component.erroCliente).toBeFalse();
     });
 
@@ -191,7 +192,7 @@ describe('GerarPdfComponent - dados da negociacao', () => {
       expect(branco(minuta({ cliente: { ...cliente, cpfCnpj: null, enderecoEntrega: null } }))).toEqual([true, true, true, true, true]);
       expect(component.erroCliente).toBeFalse();
       const semNumero = minuta({ cliente: { ...cliente, enderecoEntrega: { ...entrega, numero: null, bairro: null, estado: null } } });
-      expect(branco(semNumero)).toEqual([false, true, true, false, false]); expect(semNumero[3]).toBe('PORTO VELHO');
+      expect(branco(semNumero)).toEqual([false, true, true, false, false]); expect(semNumero[3]).toBe('CIDADE EXEMPLO');
     });
 
     it('cadastro que nao pode ser lido avisa e deixa em branco, mas o pagamento continua valendo', () => {

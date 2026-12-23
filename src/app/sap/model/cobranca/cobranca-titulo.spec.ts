@@ -42,7 +42,7 @@ describe('CobrancaTitulo', () => {
     });
 
     it('formata fixo de 10 digitos', () => {
-      expect(titulo({ Telefone: '6634211234' }).telefoneFormatado).toBe('(66) 3421-1234');
+      expect(titulo({ Telefone: '6630000001' }).telefoneFormatado).toBe('(66) 3000-0001');
     });
 
     it('mostra o valor cru quando nao tem a quantidade de digitos esperada', () => {
