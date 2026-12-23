@@ -62,7 +62,9 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   }
 
   private async perguntarDescarte(): Promise<boolean> {
-    const incerta = 'Ainda não se sabe se esta retirada foi criada: confira as cotações do contrato antes de descartar.';
+    const mostrada = this.mostrada;
+    const incerta = [mostrada ? 'Ainda não se sabe se esta retirada foi criada: confira as cotações do contrato antes de descartar.'
+      : 'Só os dados que estão na tela serão descartados.', this.avisoOutras].filter(Boolean).join(' ');
     if (this.resultadoIncerto && this.guardarTudo()) {
       // manter e o caminho seguro: fica com o foco, e fechar a pergunta nao escolhe nada
       const escolha = await this.alertService.escolher(`${incerta} Se fechar e manter, os dados voltam ao abrir a retirada, por até 24 horas.`,
@@ -74,8 +76,10 @@ export class RetiradaComponent implements OnInit, OnDestroy {
       if (!(await this.alertService.confirm(this.resultadoIncerto ? `${incerta} ${pergunta}` : pergunta)).isConfirmed) return false;
     }
     if (this.loadingSalvar) return false;
-    this.enviadas.forEach(it => this.apagar(this.nomeDoEnvio(it)));
-    this.enviadas = [];
+    if (mostrada) {
+      this.apagar(this.nomeDoEnvio(mostrada));
+      this.enviadas = this.enviadas.filter(it => it !== mostrada);
+    }
     this.limparFormulario(); this.fecharSemSalvar.emit();
     return true;
   }
@@ -87,6 +91,16 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   get resultadoIncerto(): boolean { return this.enviadas.length > 0; }
   /** O formulario ja nao e o que foi enviado: criar agora faz outra retirada. */
   get diferenteDoEnviado(): boolean { return this.resultadoIncerto && !this.jaEnviado(this.assinatura()); }
+
+  /** O envio que esta na tela. Com um so, a edicao e dele; com varios, uma edicao nao diz de qual, e descarta-la nao apaga nenhum. */
+  get mostrada(): EnvioRetirada | undefined {
+    return this.jaEnviado(this.assinatura()) ?? (this.enviadas.length === 1 ? this.enviadas[0] : undefined);
+  }
+  /** Os outros envios sem confirmacao do contrato: descartar o da tela nao mexe neles. */
+  get avisoOutras(): string {
+    const outras = this.enviadas.length - (this.mostrada ? 1 : 0);
+    return outras ? `Há ${this.mostrada ? 'mais ' : ''}${outras} ${outras === 1 ? 'retirada' : 'retiradas'} sem confirmação neste contrato.` : '';
+  }
 
   private readonly dono = usuarioDoToken();
   private get nomeDosEnvios(): string { return `retirada:${this.vendaFutura.DocEntry}:`; }

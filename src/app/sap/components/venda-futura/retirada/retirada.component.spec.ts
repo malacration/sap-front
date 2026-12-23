@@ -119,6 +119,9 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(alert.info).not.toHaveBeenCalled(); expect(retirou).not.toHaveBeenCalled();
     expect(alert.error).toHaveBeenCalledOnceWith('Disponível: 1', 'Retirada não criada'); expect(alert.atencao).not.toHaveBeenCalled(); expect(c.resultadoIncerto).toBeFalse();
   });
+  // um teste que termina sem confirmacao nao pode deixar a retirada para o proximo
+  const limpar = () => Object.keys(localStorage).filter(it => it.startsWith('vf:')).forEach(it => localStorage.removeItem(it));
+  beforeEach(limpar); afterEach(limpar);
   const chaves = (service: any) => service.retirar.calls.allArgs().map(([p]: any) => p.chave);
   it('depois de criada nada fica para reenviar, e a próxima retirada leva outra chave', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
@@ -143,6 +146,8 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       expect(c.resultadoIncerto).toBeTrue();
       await c.salvarPedido(); c.itensRetirados[0].quantidade = 1; await c.salvarPedido();
       const [a, b, outra] = chaves(service); expect(b).toBe(a); expect(outra).not.toBe(a);
+      await c.descartar(); expect(c.itensRetirados).toEqual([]); expect(c.resultadoIncerto).toBeTrue(); // a primeira continua sem confirmação
+      c.restaurar(); expect(c.itensRetirados[0].quantidade).toBe(2);
       await c.descartar(); expect(c.resultadoIncerto).toBeFalse(); expect(c.itensRetirados).toEqual([]);
     });
   }
@@ -176,7 +181,6 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   });
   describe('guardada no navegador', () => {
     const envios = () => guardadasCom<any>(null, 'retirada:77:'); const rascunhos = () => guardadasCom<any>(null, 'retirada-rascunho:77:');
-    const limpar = () => Object.keys(localStorage).filter(it => it.startsWith('vf:')).forEach(it => localStorage.removeItem(it));
     const abrirDeNovo = () => { const t = criar(); t.c.vendaFutura.DocEntry = 77; t.c.selectedItem = null; return t; };
     const incerta = async () => {
       const t = abrirDeNovo(); t.c.enderecoEntrega = new BPAddress('Fazenda'); t.c.selectedItem = t.c.vendaFutura.AR_CF_LINHACollection[0]; t.c.quantity = 2; t.c.validateEhAdiciona();
@@ -186,7 +190,6 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       (c as any).businessPartnerService = { get: () => of({ getAddressOptions: () => nomes.map(n => new Option(new BPAddress(n) as any, n)) }) };
       c.vendaFutura.U_cardCode = 'C1'; c.carregaEnderecos();
     };
-    beforeEach(limpar); afterEach(limpar);
 
     for (const ordem of ['antes', 'depois'])
       it(`resultado incerto volta em outra abertura e repete com a mesma chave (endereços chegam ${ordem})`, async () => {
@@ -240,6 +243,25 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       expect(localStorage.getItem(envios()[0].entrada)).toBe(enviado); expect(a.c.resultadoIncerto).toBeTrue(); expect(a.c.itensRetirados[0].quantidade).toBe(1);
       const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.itensRetirados[0].quantidade).toBe(1); b.c.voltarAoEnviado();
       await b.c.salvarPedido(); expect(chaves(b.service)).toEqual(chaves(a.service));
+    });
+    describe('duas sem confirmação no mesmo contrato', () => {
+      const duas = async () => { const t = await incerta(); t.c.itensRetirados[0].quantidade = 1; await t.c.salvarPedido(); expect(envios().length).toBe(2); return t; };
+      const qtds = () => envios().map(it => it.valor.itens[0].quantidade).sort();
+      it('descartar apaga só a que está na tela, e a outra aparece na próxima abertura', async () => {
+        const a = await duas(); expect(a.c.mostrada.itens[0].quantidade).toBe(1); expect(a.c.avisoOutras).toBe('Há mais 1 retirada sem confirmação neste contrato.');
+        expect(await a.c.descartar()).toBeTrue(); expect(a.alert.escolher.calls.mostRecent().args[0]).toContain('Há mais 1 retirada sem confirmação'); expect(qtds()).toEqual([2]);
+        a.c.restaurar(); expect(a.c.itensRetirados[0].quantidade).toBe(2); expect(a.c.diferenteDoEnviado).toBeFalse(); expect(a.c.avisoOutras).toBe('');
+        const [chave] = chaves(a.service); await a.c.salvarPedido(); expect(a.service.retirar.calls.mostRecent().args[0].chave).toBe(chave);
+      });
+      it('em outra abertura mostra a mais antiga, e é ela que o descarte apaga', async () => {
+        await duas(); const maisAntiga = envios()[0]; const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.mostrada.chave).toBe(maisAntiga.valor.chave);
+        await b.c.descartar(); expect(envios().length).toBe(1); expect(envios()[0].entrada).not.toBe(maisAntiga.entrada);
+      });
+      it('com a tela editada, descartar apaga só a edição: não dá para saber de qual ela é', async () => {
+        const a = await duas(); a.c.itensRetirados[0].quantidade = 3; expect(a.c.mostrada).toBeUndefined(); expect(a.c.avisoOutras).toBe('Há 2 retiradas sem confirmação neste contrato.');
+        await a.c.descartar(); expect(a.alert.escolher.calls.mostRecent().args[0]).toContain('Só os dados que estão na tela serão descartados. Há 2 retiradas'); expect(qtds()).toEqual([1, 2]);
+        expect(a.c.itensRetirados).toEqual([]); expect(rascunhos()).toEqual([]); a.c.restaurar(); expect(a.c.mostrada).toBeDefined();
+      });
     });
     it('aba aberta além de 24 h: não repete com a chave que o servidor esqueceu', async () => {
       const a = await incerta(); a.service.retirar.calls.reset(); const depois = Date.now() + 24 * 3600 * 1000; spyOn(Date, 'now').and.returnValue(depois);

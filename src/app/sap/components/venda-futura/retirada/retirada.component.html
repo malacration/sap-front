@@ -86,8 +86,11 @@
     <hr>
       @if (resultadoIncerto) {
         <div class="alert alert-warning resultado-incerto" role="status">
-          Não foi possível confirmar se esta retirada foi criada. Confira as cotações do contrato: se ela já estiver lá,
-          feche e descarte estes dados. Para conferir antes, use “Fechar” e escolha “Fechar e manter”.
+          @if (mostrada) {
+            Não foi possível confirmar se esta retirada foi criada. Confira as cotações do contrato: se ela já estiver lá,
+            feche e descarte estes dados. Para conferir antes, use “Fechar” e escolha “Fechar e manter”.
+          }
+          @if (avisoOutras) { <div class="outras-incertas">{{ avisoOutras }} Confira também as cotações.</div> }
           @if (diferenteDoEnviado) {
             <div class="mt-2 diferente-do-enviado">
               Os itens ou o endereço acima não são os que foram enviados: criar agora faz <b>outra</b> retirada.
