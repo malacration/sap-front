@@ -20,42 +20,44 @@
   </div>
 }
 @if (!loading && eventos.length > 0) {
-  <table class="table table-sm table-bordered mt-2">
-    <thead>
-      <tr>
-        <th>Quando</th>
-        <th>Evento</th>
-        <th>Quem</th>
-        @if (mostraUsuario) { <th>Usuário</th> }
-        <th>Documento</th>
-        <th class="text-right">Valor</th>
-        <th>Detalhe</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (evento of eventos; track $index) {
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered mt-2">
+      <thead>
         <tr>
-          <td class="text-nowrap">{{ quando(evento) }}</td>
-          <td>{{ evento.descricao }}</td>
-          <td>
-            {{ evento.nome }}
-            @if (evento.email) { <div class="text-muted small">{{ evento.email }}</div> }
-          </td>
-          @if (mostraUsuario) { <td>{{ evento.usuario }}</td> }
-          <td class="text-nowrap">{{ documento(evento) }}</td>
-          <td class="text-right text-nowrap">
-            @if (evento.valor != null) { {{ evento.valor | currency:'BRL' }} }
-          </td>
-          <td>
-            {{ evento.detalhe }}
-            @if (temFrete(evento)) {
-              <div class="text-muted small">
-                Frete: {{ evento.freteAntes | currency:'BRL' }} → {{ evento.freteDepois | currency:'BRL' }}
-              </div>
-            }
-          </td>
+          <th>Quando</th>
+          <th>Evento</th>
+          <th>Quem</th>
+          @if (mostraUsuario) { <th>Usuário</th> }
+          <th>Documento</th>
+          <th class="text-right">Valor</th>
+          <th>Detalhe</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (evento of eventos; track $index) {
+          <tr>
+            <td class="text-nowrap">{{ quando(evento) }}</td>
+            <td>{{ evento.descricao }}</td>
+            <td>
+              {{ evento.nome }}
+              @if (evento.email) { <div class="text-muted small">{{ evento.email }}</div> }
+            </td>
+            @if (mostraUsuario) { <td>{{ evento.usuario }}</td> }
+            <td class="text-nowrap">{{ documento(evento) }}</td>
+            <td class="text-right text-nowrap">
+              @if (evento.valor != null) { {{ evento.valor | currency:'BRL' }} }
+            </td>
+            <td>
+              {{ evento.detalhe }}
+              @if (temFrete(evento)) {
+                <div class="text-muted small">
+                  Frete: {{ evento.freteAntes | currency:'BRL' }} → {{ evento.freteDepois | currency:'BRL' }}
+                </div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 }

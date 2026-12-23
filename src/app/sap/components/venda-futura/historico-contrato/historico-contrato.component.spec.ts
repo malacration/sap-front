@@ -79,4 +79,18 @@ describe('HistoricoContratoComponent', () => {
     new HistoricoContratoService({ getHost: () => '' } as any, http as any).listar(700);
     expect(http.get.calls.mostRecent().args[1].context.get(SCREEN_SHOWS_ERRORS)).toBeTrue();
   });
+
+  it('em tela estreita a tabela rola dentro da aba, sem alargar a página', () => {
+    const evento = { ...eventos[1], usuario: 'usuario.exemplo', valor: 1234567.89, detalhe: 'Saldo da NF 105 depois da devolução 9' };
+    TestBed.configureTestingModule({ declarations: [HistoricoContratoComponent],
+      providers: [{ provide: HistoricoContratoService, useValue: { listar: () => of([evento]) } }] });
+    const f = TestBed.createComponent(HistoricoContratoComponent);
+    f.componentRef.setInput('idContrato', 700);
+    f.detectChanges();
+    const tela: HTMLElement = f.nativeElement;
+    tela.style.display = 'block';
+    tela.style.width = '300px';
+    expect(tela.querySelector('table').offsetWidth).toBeGreaterThan(300);
+    expect(tela.scrollWidth).toBeLessThanOrEqual(300);
+  });
 });
