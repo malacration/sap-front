@@ -19,7 +19,7 @@ import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-import { AcaoContrato, podeCancelarContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
+import { AcaoContrato, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
@@ -66,11 +66,12 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private usuario: QuemUsa | null | undefined;
 
-  get podeCancelar(): boolean {
-    return podeCancelarContrato(this.selected, this.usuario, papel => this.authService.hasRole(papel));
+  /** Cancelar, retirar e trocar. */
+  get respondePeloContrato(): boolean {
+    return respondePeloContrato(this.selected, this.usuario, papel => this.authService.hasRole(papel));
   }
 
-  /** Filial e codigo de vendedor nao vem no token do SSO; admin e quem nao cancela de jeito nenhum nao precisam. */
+  /** Filial e codigo de vendedor nao vem no token do SSO; admin e quem nao tem papel de vendedor nao precisam. */
   private carregarUsuario(): void {
     if (this.usuario || this.authService.hasRole('admin')) return;
     if (!this.authService.hasRole('vendedor') && !this.authService.hasRole('vendedor_admin')) return;

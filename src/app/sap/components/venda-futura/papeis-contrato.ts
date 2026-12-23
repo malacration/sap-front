@@ -5,10 +5,6 @@
 export const PAPEIS_CONTRATO = {
   /** POST {id}/emissao-adiantamentos. vf_adiantamento so na propria filial: a tela nao sabe a filial, o 403 explica. */
   emitirAdiantamentos: ['admin', 'vendedor', 'vendedor_admin', 'vf_adiantamento'],
-  /** POST pedido-retirada */
-  retirar: ['admin', 'vendedor', 'vendedor_admin'],
-  /** POST troca */
-  trocar: ['admin', 'vendedor', 'vendedor_admin'],
   /** POST {id}/vincular-devolucao */
   vincularDevolucao: ['admin'],
   /** POST /down-payment/contrato-venda-futura/{id}/pix: o controller exige User.isAllCreatePix, que nao inclui admin. */
@@ -21,10 +17,10 @@ export const PAPEIS_CONTRATO = {
 export interface QuemUsa { id: string; origin: string; bussinesPlace: number[]; salesPersonCode?: number | null; }
 
 /**
- * POST {id}/encerrar: admin, o vendedor dono do contrato e vendedor_admin na propria filial.
+ * Cancelar (POST {id}/encerrar), retirar (POST pedido-retirada) e trocar (POST troca): admin, o vendedor dono do contrato e vendedor_admin na propria filial.
  * `usuario`: undefined enquanto o /me nao respondeu (nao oferece ainda); null se falhou (vale so o papel, o 403 explica).
  */
-export function podeCancelarContrato(
+export function respondePeloContrato(
   contrato: { U_vendedor: number; U_filial: number | string }, usuario: QuemUsa | null | undefined, temPapel: (papel: string) => boolean,
 ): boolean {
   if (temPapel('admin')) return true;

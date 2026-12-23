@@ -11,7 +11,7 @@ import { DownPaymentService } from '../../service/DownPaymentService';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { PixService } from '../../service/pix.service';
 import { VendaFuturaService } from '../../service/venda-futura.service';
-import { podeCancelarContrato } from './papeis-contrato';
+import { respondePeloContrato } from './papeis-contrato';
 import { VendaFuturaSingleComponent } from './single/single.component';
 
 describe('Ações do contrato por papel (tela renderizada)', () => {
@@ -75,17 +75,25 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     expect(acoes('admin').visiveis).toEqual(ACOES.filter(a => a !== 'Gerar PIX'));
   });
 
-  it('cancelar: espera o /me; se ele falhar vale o papel e o backend decide', () => {
+  it('cancelar, retirar e trocar: esperam o /me; se ele falhar vale o papel e o backend decide', () => {
     me = NEVER;
-    expect(acoes('vendedor').menus).not.toContain('Reversões');
+    expect(acoes('vendedor')).toEqual({ visiveis: ['Gerar adiantamentos'], menus: ['Financeiro'] });
     me = throwError(() => ({ status: 403 }));
-    expect(acoes('vendedor').visiveis).toContain('Cancelar Contrato');
-    expect(acoes('cobranca').visiveis).not.toContain('Cancelar Contrato');
+    expect(acoes('vendedor').visiveis).toEqual(['Gerar adiantamentos', 'Retirar', 'Troca', 'Cancelar Contrato']);
+    expect(acoes('cobranca').visiveis).toEqual([]);
   });
 
-  it('cancelar: só admin, o vendedor dono e vendedor_admin da filial', () => {
+  it('cancelar, retirar e trocar: somem para o vendedor de outro contrato e para o vendedor_admin de outra filial', () => {
+    me = of({ id: '99', origin: 'EmployeesInfo', bussinesPlace: [1], salesPersonCode: 8 });
+    for (const papel of ['vendedor', 'vendedor_admin'])
+      expect(acoes(papel)).toEqual({ visiveis: ['Gerar adiantamentos'], menus: ['Financeiro'] });
+    me = of({ id: '99', origin: 'EmployeesInfo', bussinesPlace: [1], salesPersonCode: 7 });
+    expect(acoes('vendedor').menus).toEqual(['Financeiro', 'Produtos', 'Reversões']);
+  });
+
+  it('responde pelo contrato: só admin, o vendedor dono e vendedor_admin da filial', () => {
     const contrato = { U_vendedor: 7, U_filial: '2' };
-    const pode = (papeis: string[], usuario: any) => podeCancelarContrato(contrato, usuario, p => papeis.includes(p));
+    const pode = (papeis: string[], usuario: any) => respondePeloContrato(contrato, usuario, p => papeis.includes(p));
     const vendedor = (id: string, ...bussinesPlace: number[]) => ({ id, origin: 'SalePerson', bussinesPlace });
     expect(pode(['admin'], undefined)).toBeTrue();
     expect(pode(['vendedor'], vendedor('7'))).toBeTrue();

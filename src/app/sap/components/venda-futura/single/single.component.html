@@ -94,23 +94,19 @@
           }
 
           <!-- Produtos -->
-          @if (pode('retirar') || pode('trocar')) {
+          @if (respondePeloContrato) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
             <button type="button" class="btn btn-light dropdown-toggle"
               [disabled]="loadingEntregas || erroEntregas" [attr.aria-expanded]="menuAberto === 'produtos'" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
-              @if (pode('retirar')) {
               <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalRetirada()">
                 <i class="fa-solid fa-box-open"></i> Retirar
               </button>
-              }
-              @if (pode('trocar')) {
               <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalTroca()">
                 <i class="fa-solid fa-right-left"></i> Troca
               </button>
-              }
             </div>
           </div>
           }
@@ -121,7 +117,7 @@
           </button>
 
           <!-- Reversões -->
-          @if (pode('vincularDevolucao') || podeCancelar) {
+          @if (pode('vincularDevolucao') || respondePeloContrato) {
           <div class="btn-group btn-group-sm acoes-dropdown">
             <button type="button" class="btn btn-danger dropdown-toggle"
               [attr.aria-expanded]="menuAberto === 'reversoes'" (click)="toggleMenu('reversoes')">
@@ -133,7 +129,7 @@
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
               }
-              @if (podeCancelar) {
+              @if (respondePeloContrato) {
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item cancelar-contrato" type="button"
                   [class.text-danger]="!contratoEncerrado"
