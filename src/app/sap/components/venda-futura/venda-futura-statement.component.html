@@ -24,6 +24,9 @@
             <!-- FILIAL -->
             <div class="col-auto">
               <app-branch-select [somente]="filiaisDoFiltro" (selectedOut)="selectBranch($event)"></app-branch-select>
+              @if (semFiliaisDoUsuario) {
+                <small class="text-danger sem-filiais" role="status">Não foi possível carregar suas filiais.</small>
+              }
             </div>
             <!-- PARCEIRO -->
             <div class="col-auto">
@@ -143,10 +146,11 @@
         }
       </div>
     }
-    @if (selected) {
+    <!-- Outro contrato, outra tela: avisos, consultas e abas do anterior nao podem ficar. -->
+    @for (contrato of selected ? [selected] : []; track contrato.DocEntry) {
       <div>
         <app-venda-futura-single
-          [selected]="selected"
+          [selected]="contrato"
           (close)="close()"
           >
         </app-venda-futura-single>

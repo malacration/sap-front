@@ -77,7 +77,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     expect(c.semResultado).toBe(false);
   });
 
-  describe('filiais do filtro', () => {
+  describe('tela', () => {
     /** Tela real com o seletor real; o /branch devolve as filiais 1, 2 e 3. */
     const montar = (papeis: string[], me: any) => {
       const get = jasmine.createSpy('me').and.returnValue(me);
@@ -91,18 +91,29 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const f = TestBed.createComponent(VendaFuturaStatementComponent); f.detectChanges();
       return { f, get, filiais: () => { f.detectChanges(); return f.componentInstance.filialSelect.branches.map(it => it.Bplid); } };
     };
+    const aviso = (f: any): string | null => f.nativeElement.querySelector('.sem-filiais')?.textContent.trim() ?? null;
     it('vendedor_admin vê só as próprias, e nenhuma enquanto o /me não responde', () => {
-      const me = new Subject<any>(); const { filiais, get } = montar(['vendedor_admin', 'vendedor'], me);
-      expect(get).toHaveBeenCalledOnceWith(true); expect(filiais()).toEqual([]);
-      me.next({ bussinesPlace: [1, 3] }); expect(filiais()).toEqual(['1', '3']);
+      const me = new Subject<any>(); const { f, filiais, get } = montar(['vendedor_admin', 'vendedor'], me);
+      expect(get).toHaveBeenCalledOnceWith(true); expect(filiais()).toEqual([]); expect(aviso(f)).toBeNull();
+      me.next({ bussinesPlace: [1, 3] }); expect(filiais()).toEqual(['1', '3']); expect(aviso(f)).toBeNull();
     });
-    it('sem o /me oferece todas: o backend limita o resultado', () => {
-      expect(montar(['vendedor_admin'], throwError(() => ({ status: 500 }))).filiais()).toEqual(['1', '2', '3']);
-    });
-    [['admin'], ['admin', 'vendedor_admin'], ['vendedor']].forEach(papeis => it(`${papeis.join(' + ')}: tudo o que o /branch devolve, sem consultar o /me`, () => {
-      const { filiais, get } = montar(papeis, of({ bussinesPlace: [1] }));
-      expect(filiais()).toEqual(['1', '2', '3']); expect(get).not.toHaveBeenCalled();
+    const semFiliais: [string, any][] = [['o /me falha', throwError(() => ({ status: 500 }))], ['a lista vem vazia', of({ bussinesPlace: [] })], ['a lista não vem', of({})]];
+    semFiliais.forEach(([caso, me]) => it(`${caso}: avisa e oferece todas, o backend limita o resultado`, () => {
+      const { f, filiais } = montar(['vendedor_admin'], me);
+      expect(filiais()).toEqual(['1', '2', '3']); expect(aviso(f)).toBe('Não foi possível carregar suas filiais.');
     }));
+    [['admin'], ['admin', 'vendedor_admin'], ['vendedor']].forEach(papeis => it(`${papeis.join(' + ')}: tudo o que o /branch devolve, sem consultar o /me`, () => {
+      const { f, filiais, get } = montar(papeis, of({ bussinesPlace: [] }));
+      expect(filiais()).toEqual(['1', '2', '3']); expect(aviso(f)).toBeNull(); expect(get).not.toHaveBeenCalled();
+    }));
+    it('trocar o id na URL recria a tela do contrato; recarregar o mesmo contrato não', () => {
+      const { f } = montar(['admin'], of({})); const c = f.componentInstance;
+      const abrir = (id: number) => { c.selected = Object.assign(new VendaFutura(), { DocEntry: id }); f.detectChanges(); return f.nativeElement.querySelectorAll('app-venda-futura-single'); };
+      const [primeira] = abrir(1);
+      expect(abrir(1)[0]).toBe(primeira);
+      const depois = abrir(2); expect(depois.length).toBe(1); expect(depois[0]).not.toBe(primeira); expect(depois[0].selected.DocEntry).toBe(2);
+      c.selected = null; f.detectChanges(); expect(f.nativeElement.querySelector('app-venda-futura-single')).toBeNull();
+    });
     it('sair da tela cancela a consulta', () => {
       const me = new Subject<any>(); const { f } = montar(['vendedor_admin'], me);
       expect(me.observed).toBeTrue(); f.destroy(); expect(me.observed).toBeFalse();
@@ -134,6 +145,8 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       c.abrirContrato('1'); c.abrirContrato('2'); expect(c.abrindo).toBeTrue();
       respostas[1].next({ DocEntry: 1 }); expect(c.selected).toBeNull();
       respostas[2].next({ DocEntry: 2 }); expect(c.selected.DocEntry).toBe(2);
+      c.abrirContrato('2'); expect(c.selected.DocEntry).toBe(2);
+      c.abrirContrato('1'); expect(c.selected).toBeNull(); expect(c.abrindo).toBeTrue();
     });
   });
 });

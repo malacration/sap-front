@@ -38,6 +38,8 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   /** Filiais oferecidas no filtro: null = todas; undefined enquanto o /me nao respondeu. */
   filiaisDoFiltro: number[] | null | undefined = null;
+  /** O /me falhou ou veio sem filial (o backend responde vazio quando a leitura do SAP falha). */
+  semFiliaisDoUsuario = false;
   filialSelecioanda = '-1';
   idContrato = '';
   cardCode = '-1';
@@ -85,15 +87,20 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   /**
    * O backend so lista ao vendedor_admin os contratos das filiais dele e os proprios, mas o /branch devolve todas.
-   * Sem o /me o filtro oferece todas: quem limita o resultado e o backend.
+   * Sem saber quais sao, a tela avisa e o filtro oferece todas: quem limita o resultado e o backend.
    */
   private carregarFiliaisDoFiltro(): void {
     if (this.auth.hasRole('admin') || !this.auth.hasRole('vendedor_admin')) return;
     this.filiaisDoFiltro = undefined;
     this.routeSubscriptions.push(this.usuarioAtual.get(true).subscribe({
-      next: (it) => (this.filiaisDoFiltro = it.bussinesPlace ?? []),
-      error: () => (this.filiaisDoFiltro = null),
+      next: (it) => this.definirFiliaisDoFiltro(it.bussinesPlace),
+      error: () => this.definirFiliaisDoFiltro([]),
     }));
+  }
+
+  private definirFiliaisDoFiltro(filiais: number[]): void {
+    this.semFiliaisDoUsuario = !filiais?.length;
+    this.filiaisDoFiltro = this.semFiliaisDoUsuario ? null : filiais;
   }
 
   /** Contrato que nao abriu, ou abriu sem os itens: a tela diz o que faltou e oferece tentar de novo. */
@@ -118,6 +125,8 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
         });
       return;
     }
+    // enquanto o outro nao abre, o anterior nao pode ficar na tela com o id novo na URL
+    if (String(this.selected?.DocEntry) !== id) this.selected = null;
     this.abrindo = true;
     this.abertura = this.service.get(id).pipe(finalize(() => (this.abrindo = false))).subscribe({
       next: (it) => (this.selected = it),
