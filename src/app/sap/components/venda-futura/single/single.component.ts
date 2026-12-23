@@ -426,6 +426,8 @@ export class VendaFuturaSingleComponent implements OnInit {
   // ── Emitir boletos ───────────────────────────────────────────────────────
 
   loadingCriaBoletos = false;
+  /** Em que ponto esta a emissao enquanto loadingCriaBoletos: so em GERANDO algo foi enviado. */
+  faseEmissao: 'PREVIA' | 'CONFIRMANDO' | 'GERANDO' = 'PREVIA';
   get temEmissaoPendente(): boolean {
     if (this.selected?.DocEntry == null) return false;
     try { return localStorage.getItem(this.chaveEmissao(this.selected.DocEntry)) !== null; }
@@ -451,6 +453,7 @@ export class VendaFuturaSingleComponent implements OnInit {
     }
     if (this.contratoEncerrado) return;
     this.loadingCriaBoletos = true;
+    this.faseEmissao = 'PREVIA';
     this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
       next: previa => {
         const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -477,6 +480,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         const parcelas = (previa.parcelas ?? []).map(p => `• Parcela ${p.parcela} · venc. ${this.dataCurta(p.vencimento)} · ${moeda(p.valor)}`).join('\n');
         const retomada = previa.retomada ? '\nUma emissão anterior foi interrompida. Confirmar gera só o que falta; os adiantamentos já gerados são mantidos.' : '';
         const plano = retomada + (parcelas && `\nParcelas a gerar:\n${parcelas}`);
+        this.faseEmissao = 'CONFIRMANDO';
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
           'Gerar adiantamentos')
       .then(it => {
@@ -576,6 +580,7 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private enviarEmissao(id: number, pedido: EmissaoPendente): void {
     this.loadingCriaBoletos = true;
+    this.faseEmissao = 'GERANDO';
     const primeiraTentativa = pedido.tentativas === 0;
     pedido.tentativas++;
     try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }

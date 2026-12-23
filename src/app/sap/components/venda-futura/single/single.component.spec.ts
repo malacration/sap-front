@@ -285,6 +285,16 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(service.iniciarEmissao.calls.argsFor(0)[1].chave).not.toBe(service.iniciarEmissao.calls.argsFor(1)[1].chave);
   });
+  it('says it is generating only after the confirmation', async () => {
+    const previa = new Subject<any>(); const envio = new Subject<any>(); let responder: (r: any) => void;
+    service.previaAdiantamentos.and.returnValue(previa); service.iniciarEmissao.and.returnValue(envio);
+    alerts.confirm.and.returnValue(new Promise(r => responder = r));
+    const estado = () => [c.loadingCriaBoletos, c.faseEmissao];
+    c.confirmEmitirBoletos(); expect(estado()).toEqual([true, 'PREVIA']);
+    previa.next({ total: 100, saldo: 80, adiantamentos: [] }); expect(estado()).toEqual([true, 'CONFIRMANDO']);
+    responder!({ isConfirmed: true }); await Promise.resolve();
+    expect(estado()).toEqual([true, 'GERANDO']); expect(service.iniciarEmissao).toHaveBeenCalledTimes(1);
+  });
   it('reuses the saved key and balance after an unknown response and reopening', async () => {
     service.iniciarEmissao.and.returnValues(throwError(() => ({ status: 0 })), of({ id: 'op', situacao: 'CONCLUIDO' }));
     c.confirmEmitirBoletos(); await Promise.resolve();

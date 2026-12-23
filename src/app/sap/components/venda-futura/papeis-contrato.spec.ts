@@ -22,6 +22,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
   let me: any;
   beforeEach(() => me = of({ id: '7', origin: 'SalePerson', bussinesPlace: [2] }));
 
+  let tela: any;
   function acoes(...papeis: string[]): { visiveis: string[]; menus: string[] } {
     TestBed.resetTestingModule();
     const provide = (tipo: any, useValue: any) => ({ provide: tipo, useValue });
@@ -42,12 +43,22 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     const f = TestBed.createComponent(VendaFuturaSingleComponent);
     f.componentInstance.selected = Object.assign(new VendaFutura(), { DocEntry: 987654, U_status: 'aberto', U_vendedor: 7, U_filial: 2, AR_CF_LINHACollection: [] });
     f.detectChanges();
+    tela = f;
     const textos = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLElement>).map(b => (b.textContent ?? '').trim());
     return {
       visiveis: ACOES.filter(a => textos.some(t => t.startsWith(a))),
       menus: ['Financeiro', 'Produtos', 'Reversões'].filter(m => textos.includes(m)),
     };
   }
+
+  it('emissão: nada cobre a tela enquanto a confirmação está aberta; "Gerando" só depois dela', () => {
+    acoes('admin');
+    const aviso = (faseEmissao: string) => {
+      Object.assign(tela.componentInstance, { loadingCriaBoletos: true, faseEmissao }); tela.changeDetectorRef.markForCheck(); tela.detectChanges();
+      return tela.nativeElement.querySelector('.overlay-emissao')?.textContent.trim();
+    };
+    expect(aviso('PREVIA')).toContain('Conferindo'); expect(aviso('CONFIRMANDO')).toBeUndefined(); expect(aviso('GERANDO')).toContain('Gerando adiantamentos');
+  });
 
   it('cobrança não vê ação que daria 403, nem menu vazio', () => {
     expect(acoes('cobranca')).toEqual({ visiveis: [], menus: [] });

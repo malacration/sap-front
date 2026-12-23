@@ -47,7 +47,7 @@
                   @if (loadingCriaBoletos) {
                     <i class="fas fa-sync-alt fa-spin"></i>
                   }
-                  {{ loadingCriaBoletos ? 'Gerando...' : temEmissaoPendente ? 'Retomar emissão' : 'Gerar adiantamentos' }}
+                  {{ loadingCriaBoletos ? (faseEmissao === 'GERANDO' ? 'Gerando...' : 'Conferindo...') : temEmissaoPendente ? 'Retomar emissão' : 'Gerar adiantamentos' }}
                 </button>
               </span>
               }
@@ -452,10 +452,10 @@
       <div class="card-footer">
         <button type="button" class="btn btn-secondary" (click)="voltar()">Voltar</button>
       </div>
-      @if (loadingCriaBoletos) {
-        <div class="overlay d-flex align-items-center justify-content-center flex-column">
+      @if (loadingCriaBoletos && faseEmissao !== 'CONFIRMANDO') {
+        <div class="overlay overlay-emissao d-flex align-items-center justify-content-center flex-column">
           <i class="fas fa-3x fa-sync-alt fa-spin"></i>
-          <p class="mt-3">Gerando adiantamentos, aguarde...</p>
+          <p class="mt-3">{{ faseEmissao === 'GERANDO' ? 'Gerando adiantamentos, aguarde...' : 'Conferindo os adiantamentos do contrato...' }}</p>
         </div>
       }
       @if (gerarPixLoading) {
