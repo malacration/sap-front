@@ -725,7 +725,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       const feitos = (op.documentos ?? []).map(d => `• ${d.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Adiantamento'} Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
       this.alertService.atencao([
         this.mensagemOperacao(op, 'A equalização foi interrompida antes de terminar.'),
-        feitos && `Já gravados:\n${feitos}`,
+        feitos && `Documentos gravados nesta tentativa:\n${feitos}`,
         'Execute “Equalizar títulos financeiros” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Equalização incompleta');
     } else if (op.situacao !== 'CONCLUIDO') {
@@ -736,7 +736,8 @@ export class VendaFuturaSingleComponent implements OnInit {
       const semBoleto = de('ADIANTAMENTO_SEM_BOLETO');
       const msg = [`Títulos equalizados.`, de('DEVOLUCAO') && `Devoluções: ${de('DEVOLUCAO')}.`,
         de('ADIANTAMENTO') && `Adiantamentos novos: ${de('ADIANTAMENTO')}.`,
-        semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`].filter(Boolean).join('\n');
+        semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`,
+        op.documentos.length && 'Esses são os documentos desta tentativa. Todos estão na aba Histórico.'].filter(Boolean).join('\n');
       if (semBoleto) this.alertService.atencao(msg); else this.alertService.info(msg);
     }
     this.carregarBoletos();
