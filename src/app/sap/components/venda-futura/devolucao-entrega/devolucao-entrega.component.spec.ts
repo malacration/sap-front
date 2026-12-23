@@ -369,6 +369,12 @@ describe('DevolucaoEntregaComponent', () => {
       el.querySelector<HTMLButtonElement>('.concluir-devolucao').click(); f.detectChanges();
       expect(el.querySelector('.concluir-devolucao')).toBeNull(); expect(el.querySelector('.alert-success').textContent).toContain('Devolução concluída.');
     });
+    it('confirmação guardada sem nada por concluir no SAP: avisa que retomar pode emitir a devolução agora', () => {
+      localStorage.setItem(storageKey, JSON.stringify({ chave: 'k', linhas: [] }));
+      const { el } = tela({ itens: () => of(itens) });
+      expect(el.textContent.replace(/\s+/g, ' ')).toContain('Retome para conferir: se ela não foi gravada, será emitida agora. Ou descarte para começar de novo.');
+      expect(el.querySelector('.descartar-pendente')).not.toBeNull();
+    });
     it('sem nada disponível, diz que a nota já foi devolvida e não oferece lotes', () => {
       const linha = { ...itens.linhas[0], devolvido: 100, disponivel: 0, gerenciadoPorLote: true, lotes: [{ lote: 'L1', entregue: 100, devolvido: 0, disponivel: 100 }] };
       const { el } = tela({ itens: () => of({ ...itens, linhas: [linha] }) });
