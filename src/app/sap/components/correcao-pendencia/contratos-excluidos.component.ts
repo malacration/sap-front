@@ -22,6 +22,8 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   /** Contrato com o diálogo aberto ou a decisão sendo gravada. */
   registrando: number = null;
   erro = '';
+  /** O SAP demorou e a consulta continua no servidor: não é falha, basta consultar de novo. */
+  aviso = '';
   resultados: Record<number, { classe: string; mensagem: string }> = {};
   /** Correções (ids) que o admin marcou como feitas à mão no SAP. */
   marcadas = new Set<string>();
@@ -72,7 +74,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
 
   private async carregar(): Promise<void> {
     this.carregando = true;
-    this.erro = '';
+    this.erro = this.aviso = '';
     try {
       const lista = await firstValueFrom(this.service.contratosExcluidos().pipe(takeUntil(this.destruido)), { defaultValue: this.contratos });
       // a ordem só muda na consulta: a linha que acabou de ser decidida fica onde estava
@@ -80,6 +82,10 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
       // o SAP foi lido de novo: a conferência também precisa ser
       this.marcadas.clear();
     } catch (e) {
+      if ((e as any)?.error?.codigo === 'EM_ANDAMENTO') {
+        this.aviso = this.recusa(e) || 'A consulta está demorando mais que o normal. Consulte de novo em alguns segundos.';
+        return;
+      }
       this.contratos = null;
       this.erro = this.recusa(e) || 'Não foi possível consultar os contratos excluídos.';
     } finally { this.carregando = false; }

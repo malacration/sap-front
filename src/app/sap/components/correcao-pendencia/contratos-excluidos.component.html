@@ -13,6 +13,15 @@
     @if (erro) {
       <div class="alert alert-danger mt-3" role="alert">{{erro}}</div>
     }
+    @if (aviso) {
+      <div class="alert alert-warning mt-3" role="status">
+        {{aviso}}
+        @if (contratos) {
+          A lista abaixo é a da consulta anterior.
+        }
+        <button type="button" class="btn btn-sm btn-outline-dark ml-2" [disabled]="ocupado" (click)="consultar()">Consultar de novo</button>
+      </div>
+    }
     @if (contratos && !contratos.length) {
       <div class="alert alert-success mt-3">Não há contratos excluídos nesta empresa.</div>
     }

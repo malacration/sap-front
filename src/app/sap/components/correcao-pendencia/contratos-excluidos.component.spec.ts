@@ -196,6 +196,21 @@ describe('ContratosExcluidosComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Não há contratos excluídos'); expect(c.erro).toBe('');
   });
 
+  it('SAP lento (EM_ANDAMENTO): avisa sem tratar como falha, mantém a lista anterior e consulta de novo pelo botão', async () => {
+    const lento = throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO', message: 'A consulta está demorando' } }));
+    const aviso = () => { fixture.detectChanges(); return fixture.nativeElement.querySelector('.alert-warning') as HTMLElement; };
+    service.contratosExcluidos.and.returnValue(lento);
+    await c.consultar();
+    expect(aviso().textContent).toContain('A consulta está demorando'); expect(aviso().textContent).not.toContain('consulta anterior');
+    expect(fixture.nativeElement.querySelector('.alert-danger')).toBeNull(); expect(c.ocupado).toBeFalse();
+    service.contratosExcluidos.and.returnValue(of([excluido(1)]));
+    aviso().querySelector('button')!.click(); await fixture.whenStable();
+    expect(aviso()).toBeNull(); expect(linhas().length).toBe(1);
+    service.contratosExcluidos.and.returnValue(lento);
+    await c.consultar();
+    expect(aviso().textContent).toContain('consulta anterior'); expect(linhas().length).toBe(1);
+  });
+
   it('correção aplicada atualiza a lista só se ela já foi consultada', async () => {
     const muda = () => c.ngOnChanges({ atualizacao: new SimpleChange(0, 1, false) });
     muda(); expect(service.contratosExcluidos).not.toHaveBeenCalled();
