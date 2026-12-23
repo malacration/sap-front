@@ -1,3 +1,4 @@
+import { chaveGuardada } from '../../../../core/guardados-por-usuario';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -22,7 +23,7 @@ describe('DevolucaoEntregaComponent', () => {
       adiantamentos: [{ docEntry: 10807, docNum: '501', valorSacado: 5200 }], extras: [],
       valorLiberado: 1250, valorReapropriado: 3950, valorDisponivelOutrasNotas: 1250, dataLancamentoCancelamento: '2026-12-18' },
     bloqueios: [], avisos: [], assinatura: 'hash' };
-  const storageKey = 'devolucao-entrega:658:270040';
+  const storageKey = chaveGuardada(null, 'devolucao-entrega:658:270040');
   let enviado: any;
   function criar(overrides: any = {}) {
     const service = {
@@ -49,6 +50,15 @@ describe('DevolucaoEntregaComponent', () => {
     expect(c.podeConfirmar).toBeFalse();
     c.consultarPrevia(); expect(c.podeConfirmar).toBeTrue();
     c.alterar(); expect(c.podeConfirmar).toBeFalse();
+  });
+
+  it('a pending return of another user is not seen nor resumed', () => {
+    const token = (jti: string) => localStorage.setItem('token', `x.${btoa(JSON.stringify({ jti }))}.y`);
+    try {
+      token('1'); const a = criar(); localStorage.setItem(chaveGuardada('1', 'devolucao-entrega:658:270040'), JSON.stringify({ chave: 'k', linhas: [] }));
+      token('2'); const b = criar(); expect(a.temPendente(658, 270040)).toBeTrue(); expect(b.temPendente(658, 270040)).toBeFalse();
+      b.abrir(658, 270040); expect(b.pendente).toBeNull();
+    } finally { localStorage.removeItem('token'); localStorage.removeItem(chaveGuardada('1', 'devolucao-entrega:658:270040')); }
   });
 
   it('leaving with a question open closes it, and a late confirmation sends or discards nothing', async () => {

@@ -1,3 +1,4 @@
+import { chaveGuardada } from '../../../../core/guardados-por-usuario';
 import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
@@ -282,7 +283,7 @@ describe('VendaFuturaSingleComponent - aviso da emissao', () => {
 });
 
 describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
-  const chave = 'emissao-adiantamentos:77';
+  const chave = chaveGuardada(null, 'emissao-adiantamentos:77');
   let c: any, service: any, alerts: any;
   beforeEach(() => {
     localStorage.removeItem(chave);

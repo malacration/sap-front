@@ -1,3 +1,4 @@
+import { chaveGuardada } from '../../../../core/guardados-por-usuario';
 import { RetiradaComponent } from './retirada.component';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
@@ -174,7 +175,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(alert.atencao).not.toHaveBeenCalled(); expect(alert.error).not.toHaveBeenCalled(); expect(c.itensRetirados.length).toBe(1);
   });
   describe('guardada no navegador', () => {
-    const CHAVE = 'retirada:77';
+    const CHAVE = chaveGuardada(null, 'retirada:77');
     const abrirDeNovo = () => { const t = criar(); t.c.vendaFutura.DocEntry = 77; t.c.selectedItem = null; return t; };
     const incerta = async () => {
       const t = abrirDeNovo(); t.c.enderecoEntrega = new BPAddress('Fazenda'); t.c.selectedItem = t.c.vendaFutura.AR_CF_LINHACollection[0]; t.c.quantity = 2; t.c.validateEhAdiciona();
@@ -224,6 +225,15 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     it('recusa de uma repetição não apaga o resultado incerto anterior', async () => {
       const a = await incerta(); a.service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'x' } }))); await a.c.salvarPedido();
       expect(localStorage.getItem(CHAVE)).not.toBeNull();
+    });
+    it('é de quem enviou: outro login não vê, e o fim da sessão não muda o dono', async () => {
+      const entrar = (jti: string) => localStorage.setItem('token', `x.${btoa(JSON.stringify({ jti }))}.y`); const daMaria = chaveGuardada('1', 'retirada:77');
+      try {
+        entrar('1'); const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();
+        localStorage.removeItem('token'); a.c.podeSair(true); expect(localStorage.getItem(daMaria)).not.toBeNull();
+        entrar('2'); const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse();
+        entrar('1'); const c = abrirDeNovo(); c.c.restaurar(); expect(c.c.temRascunho).toBeTrue();
+      } finally { localStorage.removeItem('token'); localStorage.removeItem(daMaria); }
     });
     it('sem conseguir guardar, o resultado incerto pergunta antes de sair', async () => {
       const a = await incerta(); spyOn(Storage.prototype, 'setItem').and.throwError('cheio'); a.alert.confirm.calls.reset(); a.alert.confirm.and.resolveTo({ isConfirmed: false });

@@ -5,6 +5,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
+import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
@@ -229,7 +230,8 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     } as Record<string, string>)[tipo] ?? tipo;
   }
   moeda(valor: number): string { return (valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
-  private chaveArmazenamento(contrato = this.contrato, nota = this.nota): string { return `devolucao-entrega:${contrato}:${nota}`; }
+  private readonly dono = usuarioDoToken();
+  private chaveArmazenamento(contrato = this.contrato, nota = this.nota): string { return chaveGuardada(this.dono, `devolucao-entrega:${contrato}:${nota}`); }
   /**
    * Mensagem de negocio do back (ex.: "A nota ja foi devolvida") passa; texto tecnico (endpoint, stack,
    * classe Java, SQL) ou sem resposta vira a mensagem amigavel [padrao].

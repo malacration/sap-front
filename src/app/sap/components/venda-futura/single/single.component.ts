@@ -15,6 +15,7 @@ import { ActionReturn } from '../../../../shared/components/action/action.model'
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
+import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { RetiradaComponent } from '../retirada/retirada.component';
 import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
@@ -456,7 +457,8 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     try { return localStorage.getItem(this.chaveEmissao(this.selected.DocEntry)) !== null; }
     catch { return true; }
   }
-  private chaveEmissao(id: number): string { return `emissao-adiantamentos:${id}`; }
+  private readonly dono = usuarioDoToken();
+  private chaveEmissao(id: number): string { return chaveGuardada(this.dono, `emissao-adiantamentos:${id}`); }
 
   confirmEmitirBoletos(): void {
     if (this.loadingCriaBoletos) return;

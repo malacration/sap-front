@@ -11,6 +11,7 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
+import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { envioIncerto, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
@@ -81,7 +82,8 @@ export class RetiradaComponent implements OnInit, OnDestroy {
 
   /** O servidor esquece a chave depois disto: o que estava guardado nao serve mais para repetir. */
   private static readonly VALIDADE_CHAVE_MS = 24 * 60 * 60 * 1000;
-  private get chaveArmazenamento(): string { return `retirada:${this.vendaFutura.DocEntry}`; }
+  private readonly dono = usuarioDoToken();
+  private get chaveArmazenamento(): string { return chaveGuardada(this.dono, `retirada:${this.vendaFutura.DocEntry}`); }
 
   /** Guarda neste navegador os itens e a chave do envio; false = nao ficou guardado. */
   private guardar(incerto: boolean): boolean {
