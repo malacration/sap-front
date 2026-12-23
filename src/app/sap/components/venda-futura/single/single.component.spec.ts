@@ -445,10 +445,10 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       return consultas;
     };
     beforeEach(() => alerts.confirm.and.resolveTo({ isConfirmed: false }));
-    it('repeats every 2 s, five times at most, and then asks once', fakeAsync(() => {
+    it('repeats after 0.5 s and then every 2 s, five times at most, and then asks once', fakeAsync(() => {
       const consultas = lenta(5);
       c.confirmEmitirBoletos(); expect(consultas).toHaveBeenCalledTimes(1); expect([c.loadingCriaBoletos, c.faseEmissao]).toEqual([true, 'PREVIA']);
-      tick(1999); c.confirmEmitirBoletos(); expect(consultas).toHaveBeenCalledTimes(1);
+      tick(499); c.confirmEmitirBoletos(); expect(consultas).toHaveBeenCalledTimes(1);
       tick(1); expect(consultas).toHaveBeenCalledTimes(2);
       tick(8000); expect(consultas).toHaveBeenCalledTimes(6);
       expect(alerts.confirm).toHaveBeenCalledTimes(1); expect(c.emissaoDemorou).toBeFalse(); expect(alerts.error).not.toHaveBeenCalled();
@@ -997,7 +997,7 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
       const c = montar({}, false); const consultas = lenta(c, 5);
       c.encerrarContrato();
       expect(c.consultandoEncerramento).toBeTrue(); expect(c.encerrando).toBeTrue(); expect(consultas).toHaveBeenCalledTimes(1);
-      tick(1999); expect(consultas).toHaveBeenCalledTimes(1);
+      tick(499); expect(consultas).toHaveBeenCalledTimes(1);
       c.encerrarContrato(); // outro clique não abre outra consulta
       tick(1); expect(consultas).toHaveBeenCalledTimes(2);
       tick(8000); expect(consultas).toHaveBeenCalledTimes(6);

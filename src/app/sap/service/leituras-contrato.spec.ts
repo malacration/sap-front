@@ -74,9 +74,10 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
 
   leituras.forEach(([nome, ler, url, resposta]) => {
     const lento = () => { const r = http.expectOne(url); r.flush(LENTO, { status: 409, statusText: 'Conflict' }); return r.request; };
-    it(`${nome}: repete o mesmo pedido a cada 2 s até a resposta, sem alerta`, fakeAsync(() => {
+    it(`${nome}: repete o mesmo pedido em 0,5 s e depois a cada 2 s até a resposta, sem alerta`, fakeAsync(() => {
       const next = jasmine.createSpy('next'); const error = jasmine.createSpy('error'); ler().subscribe({ next, error });
-      expect(sapLento()).toBeFalse(); const primeiro = lento(); expect(sapLento()).toBeTrue(); tick(1999); http.expectNone(url); tick(1);
+      expect(sapLento()).toBeFalse(); const primeiro = lento(); expect(sapLento()).toBeTrue(); tick(499); http.expectNone(url); tick(1);
+      lento(); tick(1999); http.expectNone(url); tick(1);
       const segundo = http.expectOne(url); expect([segundo.request.method, segundo.request.body]).toEqual([primeiro.method, primeiro.body]);
       expect(next).not.toHaveBeenCalled(); segundo.flush(resposta); expect(sapLento()).toBeFalse(); tick(10000);
       expect(next).toHaveBeenCalledTimes(1); expect(error).not.toHaveBeenCalled(); expect(alerta.error).not.toHaveBeenCalled();

@@ -17,10 +17,11 @@ export const copiaDoPedido = <T>(pedido: T): T => JSON.parse(JSON.stringify(pedi
 export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => defer(() => {
   let contada = false;
   return consulta.pipe(
-    retry({ count: 5, delay: err => {
+    retry({ count: 5, delay: (err, vez) => {
       if (!emAndamento(err)) return throwError(() => err);
       if (!contada) { contada = true; repetindo.update(n => n + 1); }
-      return timer(2000);
+      // a maioria das leituras lentas passa pouco do limite: a primeira repeticao vem logo
+      return timer(vez === 1 ? 500 : 2000);
     } }),
     // resposta, erro ou cancelamento
     finalize(() => { if (contada) repetindo.update(n => n - 1); }));
