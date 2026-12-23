@@ -113,7 +113,7 @@ export class GerarPdfComponent implements OnChanges, OnDestroy {
     if (this.gerandoPdf)
       return
     if (!this.pdfContent?.nativeElement) {
-      this.alert.error('A minuta ainda não foi montada na tela. Abra o preview e tente de novo.')
+      this.alert.error('A minuta ainda não foi montada na tela. Abra o preview e tente novamente.')
       return;
     }
     if (this.carregandoNegociacao) {

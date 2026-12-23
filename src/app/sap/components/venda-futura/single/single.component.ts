@@ -943,7 +943,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   gerarPDF(): void {
     if (!this.gerarPdfComponent) {
-      this.alertService.error('A minuta ainda não foi montada na tela. Abra o preview e tente de novo.');
+      this.alertService.error('A minuta ainda não foi montada na tela. Abra o preview e tente novamente.');
       return;
     }
     this.gerarPdfComponent.baixarPdf();
