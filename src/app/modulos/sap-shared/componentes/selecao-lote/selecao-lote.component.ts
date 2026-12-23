@@ -34,7 +34,7 @@ export class SelecaoLoteComponent implements OnChanges, OnInit {
   lotes : Array<BatchStock> = new Array()
 
   definition = [
-    new Column('Numero Lote', 'DistNumber'),
+    new Column('Número do lote', 'DistNumber'),
     new Column('Quantidade disponível', 'Quantity'),
     new Column('Quantidade selecionada', 'quantitySelecionadaEditable'),
     new Column('Data Vencimento', 'ExpDate')
