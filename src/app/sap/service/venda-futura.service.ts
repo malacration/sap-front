@@ -183,7 +183,7 @@ export class VendaFuturaService{
     }
 
     previaAdiantamentos(docEntry: number): Observable<PreviaAdiantamentos> {
-      return this.http.get<PreviaAdiantamentos>(`${this.url}/${docEntry}/previa-emissao-adiantamentos`);
+      return this.http.get<PreviaAdiantamentos>(`${this.url}/${docEntry}/previa-emissao-adiantamentos`, this.erroNaTela());
     }
 
     vincularDevolucao(docEntryContrato : number, devolucaoDocNum : number, notaSaidaDocEntry : number) : Observable<any> {

@@ -146,6 +146,12 @@
         </div>
       </div>
       <div class="card-body">
+        @if (emissaoDemorou) {
+          <div class="alert alert-warning emissao-demorou" role="alert">
+            A consulta dos adiantamentos está demorando mais que o normal. Nenhuma emissão foi iniciada agora.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="confirmEmitirBoletos()">Tentar de novo</button>
+          </div>
+        }
         @if (consultandoEncerramento) {
           <div class="alert alert-info consulta-encerramento" role="status">
             <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando se o contrato pode ser cancelado...

@@ -412,6 +412,46 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
       expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Não foi possível confirmar'); expect(alerts.confirm.calls.mostRecent().args[0]).not.toContain('java');
     });
   }
+  describe('slow preview (409 EM_ANDAMENTO)', () => {
+    const demora = { status: 409, error: { message: 'A consulta está demorando.', codigo: 'EM_ANDAMENTO' } };
+    /** Answers EM_ANDAMENTO to the first `vezes` requests, then `fim`. */
+    const lenta = (vezes: number, fim: () => any = () => of({ total: 100, saldo: 80, adiantamentos: [] })) => {
+      const consultas = jasmine.createSpy('GET');
+      service.previaAdiantamentos.and.returnValue(defer(() => { consultas(); return consultas.calls.count() <= vezes ? throwError(() => demora) : fim(); }));
+      return consultas;
+    };
+    beforeEach(() => alerts.confirm.and.resolveTo({ isConfirmed: false }));
+    it('repeats every 2 s, five times at most, and then asks once', fakeAsync(() => {
+      const consultas = lenta(5);
+      c.confirmEmitirBoletos(); expect(consultas).toHaveBeenCalledTimes(1); expect([c.loadingCriaBoletos, c.faseEmissao]).toEqual([true, 'PREVIA']);
+      tick(1999); c.confirmEmitirBoletos(); expect(consultas).toHaveBeenCalledTimes(1);
+      tick(1); expect(consultas).toHaveBeenCalledTimes(2);
+      tick(8000); expect(consultas).toHaveBeenCalledTimes(6);
+      expect(alerts.confirm).toHaveBeenCalledTimes(1); expect(c.emissaoDemorou).toBeFalse(); expect(alerts.error).not.toHaveBeenCalled();
+      flushMicrotasks(); expect(c.loadingCriaBoletos).toBeFalse(); expect(service.iniciarEmissao).not.toHaveBeenCalled();
+    }));
+    it('gives up without an error alert and offers another try', fakeAsync(() => {
+      const consultas = lenta(6);
+      c.confirmEmitirBoletos(); tick(60000);
+      expect(consultas).toHaveBeenCalledTimes(6); expect([c.emissaoDemorou, c.loadingCriaBoletos]).toEqual([true, false]);
+      expect(alerts.error).not.toHaveBeenCalled(); expect(alerts.confirm).not.toHaveBeenCalled(); expect(c.temEmissaoPendente).toBeFalse();
+      c.confirmEmitirBoletos(); expect(c.emissaoDemorou).toBeFalse(); expect(alerts.confirm).toHaveBeenCalledTimes(1); flushMicrotasks();
+    }));
+    it('a 409 without the code is not repeated and shows the server text', fakeAsync(() => {
+      const consultas = lenta(0, () => throwError(() => ({ status: 409, error: { message: 'Contrato ocupado.' } })));
+      c.confirmEmitirBoletos(); tick(60000);
+      expect(consultas).toHaveBeenCalledTimes(1); expect(alerts.error).toHaveBeenCalledOnceWith('Contrato ocupado.');
+      expect([c.emissaoDemorou, c.loadingCriaBoletos]).toEqual([false, false]);
+    }));
+    it('another contract drops the answer; leaving stops the wait and opens no new preview', fakeAsync(() => {
+      lenta(1); c.confirmEmitirBoletos(); c.selected = { DocEntry: 78 }; tick(60000);
+      expect(alerts.confirm).not.toHaveBeenCalled(); expect(c.loadingCriaBoletos).toBeFalse();
+      c.selected = { DocEntry: 77 }; const consultas = lenta(1);
+      c.confirmEmitirBoletos(); c.ngOnDestroy(); tick(60000);
+      expect(consultas).toHaveBeenCalledTimes(1); expect(alerts.confirm).not.toHaveBeenCalled();
+      c.loadingCriaBoletos = false; c.reabrirPrevia(77); expect(consultas).toHaveBeenCalledTimes(1);
+    }));
+  });
   it('401 is left to the interceptor: no alert of its own; the key is dropped only if nothing had started', async () => {
     const semSessao = () => throwError(() => ({ status: 401, error: { mensagem: 'x' } }));
     const semAlerta = () => { expect(alerts.error).not.toHaveBeenCalled(); expect(alerts.atencao).not.toHaveBeenCalled(); expect(c.loadingCriaBoletos).toBeFalse(); };
@@ -891,6 +931,9 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
       c.consultandoEncerramento = c.encerrando = false; c.encerramentoDemorou = true; f.detectChanges();
       expect(tela.querySelector('.consulta-encerramento')).toBeNull();
       tela.querySelector<HTMLButtonElement>('.encerramento-demorou button').click(); expect(encerrar).toHaveBeenCalledTimes(1);
+      const emitir = spyOn(c, 'confirmEmitirBoletos'); expect(tela.querySelector('.emissao-demorou')).toBeNull();
+      c.emissaoDemorou = true; f.detectChanges();
+      tela.querySelector<HTMLButtonElement>('.emissao-demorou button').click(); expect(emitir).toHaveBeenCalledTimes(1);
     });
   });
   it('401 na prévia, no envio ou no acompanhamento fica com o interceptor: sem outro alerta nem releitura', async () => {

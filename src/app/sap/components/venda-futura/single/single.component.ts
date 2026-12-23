@@ -1,4 +1,4 @@
-import { forkJoin, finalize, retry, Subscription, throwError, timer } from 'rxjs';
+import { forkJoin, finalize, Observable, retry, Subscription, throwError, timer } from 'rxjs';
 import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
@@ -23,8 +23,12 @@ import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
-/** Espera entre as consultas da previa do cancelamento, enquanto o servidor ainda le o SAP. */
-const INTERVALO_PREVIA_ENCERRAMENTO_MS = 2000;
+/** Espera entre as consultas de uma previa (cancelamento ou emissao), enquanto o servidor ainda le o SAP. */
+const INTERVALO_PREVIA_MS = 2000;
+const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO';
+/** Repetir o GET espera pela mesma leitura; so EM_ANDAMENTO repete, as outras recusas nao tem codigo. */
+const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => consulta.pipe(
+  retry({ count: 5, delay: err => emAndamento(err) ? timer(INTERVALO_PREVIA_MS) : throwError(() => err) }));
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
 
@@ -434,6 +438,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   loadingCriaBoletos = false;
   /** Em que ponto esta a emissao enquanto loadingCriaBoletos: so em GERANDO algo foi enviado. */
   faseEmissao: 'PREVIA' | 'CONFIRMANDO' | 'GERANDO' = 'PREVIA';
+  /** O servidor nao terminou a previa a tempo: a tela oferece consultar de novo. */
+  emissaoDemorou = false;
+  private consultaEmissao: Subscription;
   get temEmissaoPendente(): boolean {
     if (this.selected?.DocEntry == null) return false;
     try { return localStorage.getItem(this.chaveEmissao(this.selected.DocEntry)) !== null; }
@@ -445,6 +452,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (this.loadingCriaBoletos) return;
     const id = this.selected?.DocEntry;
     if (id == null) return;
+    this.emissaoDemorou = false;
     let salvo: string | null;
     try { salvo = localStorage.getItem(this.chaveEmissao(id)); }
     catch {
@@ -460,8 +468,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (this.contratoEncerrado) return;
     this.loadingCriaBoletos = true;
     this.faseEmissao = 'PREVIA';
-    this.vendaFuturaService.previaAdiantamentos(this.selected.DocEntry).subscribe({
+    this.consultaEmissao = aguardarPrevia(this.vendaFuturaService.previaAdiantamentos(id)).subscribe({
       next: previa => {
+        if (this.selected?.DocEntry !== id) { this.loadingCriaBoletos = false; return; }
         const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const detalhes = previa.adiantamentos.length
           ? 'Adiantamentos do contrato:\n' + previa.adiantamentos.map(a =>
@@ -507,7 +516,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       },
       error: err => {
         this.loadingCriaBoletos = false;
-        if (!semSessao(err)) this.alertService.error('Não foi possível consultar os adiantamentos. Tente novamente.');
+        if (this.selected?.DocEntry !== id) return;
+        if (emAndamento(err)) { this.emissaoDemorou = true; return; }
+        if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível consultar os adiantamentos. Tente novamente.'));
       }
     });
   }
@@ -549,7 +560,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   }
 
   private reabrirPrevia(id: number): void {
-    if (this.selected?.DocEntry === id) this.confirmEmitirBoletos();
+    if (!this.saiu && this.selected?.DocEntry === id) this.confirmEmitirBoletos();
   }
 
   /** O servidor garantiu que nada foi gravado: a confirmacao antiga nao serve mais, so uma previa nova. */
@@ -959,10 +970,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** O servidor nao terminou a leitura a tempo: a tela oferece consultar de novo. */
   encerramentoDemorou = false;
   private consultaEncerramento: Subscription;
+  private saiu = false;
 
   ngOnDestroy(): void {
-    // a pergunta de cancelar nao pode abrir depois de sair do contrato
+    // a pergunta de cancelar ou de gerar nao pode abrir depois de sair do contrato
+    this.saiu = true;
     this.consultaEncerramento?.unsubscribe();
+    this.consultaEmissao?.unsubscribe();
   }
 
   /** Mostra o que sera devolvido antes de confirmar; o backend confere tudo de novo e a operacao pode ser repetida. */
@@ -971,10 +985,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     const id = this.selected.DocEntry;
     this.encerrando = this.consultandoEncerramento = true;
     this.encerramentoDemorou = false;
-    // repetir o GET espera pela mesma leitura; so EM_ANDAMENTO repete, as outras recusas nao tem codigo
-    const emAndamento = (err: any) => err?.error?.codigo === 'EM_ANDAMENTO';
-    this.consultaEncerramento = this.vendaFuturaService.previaEncerramento(id).pipe(
-      retry({ count: 5, delay: err => emAndamento(err) ? timer(INTERVALO_PREVIA_ENCERRAMENTO_MS) : throwError(() => err) }),
+    this.consultaEncerramento = aguardarPrevia(this.vendaFuturaService.previaEncerramento(id)).pipe(
       finalize(() => this.consultandoEncerramento = false),
     ).subscribe({
       next: previa => {

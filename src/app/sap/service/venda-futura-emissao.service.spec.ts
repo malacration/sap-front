@@ -31,7 +31,7 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     const http: any = { get: (_: string, o: any) => responder(o), post: (_: string, __: any, o: any) => responder(o) };
     const config: any = { getHost: () => '' }; const op: any = { id: 'op' };
     const vf = new VendaFuturaService(config, http); const dev = new DevolucaoEntregaService(config, http); const cor = new CorrecaoPendenciaService(config, http);
-    const pedidos = [vf.iniciarEmissao(1, {} as any), vf.aguardarEmissao(1, op), vf.previaEncerramento(1), vf.encerrarContrato(1), vf.aguardarEncerramento(1, op),
+    const pedidos = [vf.iniciarEmissao(1, {} as any), vf.aguardarEmissao(1, op), vf.previaEncerramento(1), vf.previaAdiantamentos(1), vf.encerrarContrato(1), vf.aguardarEncerramento(1, op),
       dev.itens(1, 2), dev.previaSelecao(1, 2, {} as any), dev.devolverV2(1, 2, {} as any), dev.aguardar(1, op),
       cor.previa(), cor.contratosExcluidos(), cor.liberarContrato(1, 'm'), cor.aguardarDecisao(1, 'op'), cor.aplicar('a'), cor.aguardar('a')];
     pedidos.forEach((p: any) => p.subscribe()); tick(1);
