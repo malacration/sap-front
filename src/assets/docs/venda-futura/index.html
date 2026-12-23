@@ -262,7 +262,7 @@
           </header>
           <div class="step__body">
             <p>
-              Ao abrir o contrato, você vê a tela <strong>Detalhes da Venda Futura</strong>,
+              Ao abrir o contrato, você vê a tela <strong>Detalhe do contrato da venda futura</strong>,
               com os dados principais (número do contrato, filial, número do pedido,
               cliente, vendedor, valor do frete, valor total e data de criação) e
               <strong>as abas</strong> com os documentos ligados a ele:
@@ -270,15 +270,16 @@
             <div class="tabs-demo">
               <div class="tabs-demo__item"><strong>Produtos</strong><span>Itens do contrato: preço negociado, quantidade, já retirada, disponível e total. Se o mesmo produto está em mais de uma linha, a retirada e a disponível aparecem uma vez, na linha “Total do item”.</span></div>
               <div class="tabs-demo__item"><strong>Pedidos</strong><span>Cotações e pedidos de venda gerados pelas retiradas do contrato.</span></div>
-              <div class="tabs-demo__item"><strong>Adiantamentos</strong><span>Parcelas, com vencimento, valor e situação (Aberto, Fechado, Cancelado).</span></div>
+              <div class="tabs-demo__item"><strong>Adiantamentos</strong><span>Parcelas, com vencimento, valor e situação (veja a seção <a href="#boletos">7</a>).</span></div>
               <div class="tabs-demo__item"><strong>Entregas</strong><span>Notas de entrega (saídas) e devoluções já realizadas.</span></div>
-              <div class="tabs-demo__item"><strong>Pendentes de Baixa</strong><span>Só para administradores: entregas cujo adiantamento não fechou por centavos. Veja a seção <a href="#especiais">5</a>.</span></div>
+              <div class="tabs-demo__item"><strong>Pendentes de Baixa</strong><span>Só para administradores: entregas cujo adiantamento não fechou. Veja a seção <a href="#especiais">5</a>.</span></div>
+              <div class="tabs-demo__item"><strong>Histórico</strong><span>O que foi feito no contrato, quando e por quem. Veja <a href="#historico">quem pode ver</a>.</span></div>
             </div>
             <div class="callout callout--note">
               <div class="callout__title">Os números com botãozinho são atalhos</div>
               <p>Nos dados do contrato e nas colunas de <strong>ID</strong> das abas
                 <strong>Pedidos</strong> e <strong>Entregas</strong>, cada número vem com
-                dois botões:</p>
+                até dois botões:</p>
               <ul>
                 <li><strong>Abrir em nova aba</strong> (ícone de seta) — leva direto ao
                   documento: cotação, pedido de venda, nota fiscal de saída, devolução,
@@ -287,7 +288,9 @@
                   no SAP ou numa consulta.</li>
               </ul>
               <p>O <strong>Número do Contrato</strong> tem apenas o <em>copiar</em>: ele é o
-                contrato que você já está vendo, não há para onde abrir.</p>
+                contrato que você já está vendo, não há para onde abrir. O mesmo acontece quando o
+                seu perfil não tem acesso à tela do documento: aparecem só o número e o
+                <em>copiar</em>.</p>
             </div>
             <p>Nas abas <strong>Pedidos</strong> e <strong>Entregas</strong>, as colunas são
               as mesmas e valem estas leituras:</p>
@@ -302,7 +305,7 @@
               </tbody>
             </table>
             <figure class="shot">
-              <img class="shot__img" src="img/detalhe.png" alt="Tela Detalhes da Venda Futura com dados do contrato e abas">
+              <img class="shot__img" src="img/detalhe.png" alt="Tela Detalhe do contrato da venda futura com dados do contrato e abas">
               <figcaption class="shot__cap">Detalhes do contrato: dados principais, botões de ação e as abas (Produtos, Pedidos, Adiantamentos, Entregas e Histórico). As ações variam conforme o perfil.</figcaption>
             </figure>
             <div class="callout callout--note">
@@ -316,17 +319,18 @@
                   tem autorização para dispensar o juros de mora;</li>
                 <li><span class="btnex btnex--ghost">Produtos</span> — Retirar e Troca (para o administrador, o vendedor do contrato e o administrador de vendas da filial);</li>
                 <li><span class="btnex btnex--ghost">Minuta do contrato</span> — gera a minuta em PDF (botão direto);</li>
-                <li><span class="btnex btnex--danger">Reversões</span> — Vincular Devolução e Cancelar Contrato. É o único
+                <li><span class="btnex btnex--danger">Reversões</span> — Vincular Devolução (só administradores) e Cancelar Contrato. É o único
                   grupo em vermelho, porque desfaz operações. Em contrato <strong>cancelado</strong>
                   ou <strong>concluído sem saldo</strong>, as ações ficam desabilitadas (passe o mouse para ver o motivo);</li>
-                <li><span class="btnex btnex--ghost">Mapa de Relações</span> — abre o desenho
+                <li><span class="btnex btnex--ghost">Mapa de Relações</span> (só administradores) — abre o desenho
                   de tudo que está amarrado ao contrato (pedido, cotações, notas,
                   adiantamentos, devoluções e recebimentos) e de como um gerou o outro. É o
                   caminho mais rápido para entender um contrato bagunçado.</li>
               </ul>
-              <p>Os botões ficam <strong>desabilitados</strong> enquanto as entregas, os
-                boletos e os pedidos estão carregando — o ícone girando ao lado deles indica
-                isso. Se a tela estiver lenta, aguarde alguns segundos.</p>
+              <p>O botão <strong>Produtos</strong> fica <strong>desabilitado</strong> enquanto o saldo do
+                contrato está carregando. Se o saldo não puder ser lido, ele continua desabilitado: use
+                <strong>Tentar novamente</strong> na aba Produtos. Quando aparecer <em>“O SAP está
+                lento; tentando de novo...”</em>, aguarde: o sistema repete a consulta sozinho.</p>
             </div>
           </div>
         </article>
@@ -341,7 +345,7 @@
             <p>
               “Gerar adiantamentos” é o ato de <strong>gerar a cobrança do contrato</strong>
               — transformar o valor total em parcelas com vencimentos e gerar os boletos
-              (e o PIX) correspondentes.
+              correspondentes. O PIX é gerado depois, em <strong>Financeiro → Gerar PIX</strong>.
             </p>
             <ol class="steps-inline">
               <li>No detalhe do contrato, abra o grupo <span class="btnex btnex--success">Financeiro</span>
@@ -407,7 +411,8 @@
               O cliente paga cada boleto por <strong>boleto bancário</strong> ou
               <strong>PIX</strong>. À medida que os pagamentos entram, a situação de cada
               boleto na aba <strong>Adiantamentos</strong> muda de <span class="badge badge--aberto">Aberto</span>
-              para <span class="badge badge--ok">Fechado</span> (quitado). Esse
+              para <span class="badge badge--ok">Pago</span> (ou <strong>Parcialmente pago</strong>, se
+              entrou só uma parte). Esse
               acompanhamento é <strong>automático</strong> — você não precisa dar baixa
               manualmente.
             </p>
@@ -429,6 +434,8 @@
             <ol class="steps-inline">
               <li>No detalhe do contrato, abra o grupo <span class="btnex btnex--info">Produtos</span>
                 e clique em <span class="btnex btnex--warning">Retirar</span>.</li>
+              <li>Confira o <strong>Endereço de entrega</strong>, quando o campo aparecer. Ele já vem com o
+                endereço da localidade do contrato; troque se a mercadoria for para outro.</li>
               <li>No campo <strong>Item</strong>, escolha o produto — a lista mostra
                 apenas itens com <strong>saldo disponível</strong>.</li>
               <li>Informe a <strong>Quantidade</strong> (não pode ser maior que a
@@ -436,7 +443,8 @@
                 Repita para outros itens.</li>
               <li>Confira a lista. Use <span class="btnex btnex--danger">Remover</span>
                 se precisar tirar algum.</li>
-              <li>Clique em <span class="btnex btnex--primary">Criar Pedido de Retirada</span>.
+              <li>Clique em <span class="btnex btnex--primary">Criar Pedido de Retirada</span>
+                (o botão espera os endereços de entrega terminarem de carregar).
                 Sucesso: <em>”Retirada registrada com sucesso.”</em></li>
             </ol>
             <figure class="shot">
@@ -455,10 +463,15 @@
                 já pagos.</li>
             </ul>
             <div class="callout callout--warn">
-              <div class="callout__title">Regra importante</div>
-              <p><strong>Não é possível fazer retirada antes de emitir os boletos.</strong>
-                Se tentar, o sistema avisa: <em>“Não existem adiantamentos criados para o
-                contrato. Emita os boletos antes de realizar a retirada.”</em></p>
+              <div class="callout__title">Emita os boletos antes do faturamento</div>
+              <p>A retirada <strong>é aceita</strong> mesmo sem os boletos do contrato, mas a
+                <strong>nota fiscal não sai</strong>: o SAP recusa o faturamento com
+                <em>“Contrato de venda futura … sem boletos emitidos. Emita os boletos do contrato
+                antes de faturar a retirada.”</em> Os boletos não precisam estar pagos, basta
+                existirem.</p>
+              <p>A retirada é recusada se o cliente tiver título deste contrato vencido há mais de
+                3 dias: <em>“Retirada não permitida: o cliente possui título deste contrato vencido há
+                mais de 3 dias.”</em></p>
             </div>
           </div>
         </article>
@@ -504,12 +517,12 @@
               <li>Em <strong>“Produtos a remover”</strong>, escolha o produto que
                 <strong>sai</strong> e a quantidade, e clique em
                 <span class="btnex btnex--success">Remover do contrato</span>.</li>
-              <li>Em <strong>“Novos Produtos”</strong>, adicione os produtos que
+              <li>Em <strong>“Produtos a incluir”</strong>, adicione os produtos que
                 <strong>entram</strong> no lugar.</li>
               <li>O sistema mostra o <strong>Resultado financeiro</strong> (acréscimo ou
                 redução de valor).</li>
               <li>Clique em <span class="btnex btnex--primary">Confirmar troca dos produtos</span>.
-                Sucesso: <em>”Troca realizada com sucesso. Os boletos serão ajustados automaticamente.”</em></li>
+                Sucesso: <em>”Troca realizada com sucesso. Os adiantamentos foram ajustados conforme a prévia.”</em></li>
             </ol>
             <figure class="shot">
               <img class="shot__img" src="img/troca.png" alt="Modal Troca de Produtos com os produtos a remover e a incluir">
@@ -519,30 +532,43 @@
               <div class="callout__title">Atenção, Vendedor!</div>
               <ul>
                 <li>Se a troca <strong>aumentar</strong> o valor, a diferença será cobrada
-                  em um <strong>novo boleto</strong>, com vencimento na <strong>mesma data
-                  da última parcela</strong> já existente. Se o cliente quiser outras
+                  em um <strong>novo boleto</strong>, com o <strong>mesmo vencimento do último
+                  adiantamento em aberto</strong>. Se não houver adiantamento em aberto, ou se o último
+                  já venceu, vale a <strong>condição de pagamento do contrato a partir de hoje</strong>,
+                  que pode gerar mais de uma parcela. A prévia mostra os vencimentos. Se o cliente quiser outras
                   condições de pagamento para esse valor a mais, não use a troca:
                   <strong>encerre este contrato e crie um novo acordo</strong>.</li>
                 <li><strong>Recomendação:</strong> mantenha o total da troca próximo ao
                   valor atual, para preservar as parcelas já acordadas; trate qualquer
                   valor adicional em um contrato separado.</li>
-                <li>Se a troca <strong>reduzir</strong> o valor, os <strong>últimos
-                  boletos em aberto</strong> serão cancelados até o saldo refletir a
-                  mudança, e <strong>novos boletos</strong> poderão ser gerados. Avise o
-                  cliente sobre os novos títulos.</li>
+                <li>Se a troca <strong>reduzir</strong> o valor, só adiantamentos
+                  <strong>em aberto e sem pagamento</strong> são devolvidos, e o saldo sai em um
+                  <strong>novo boleto</strong> com o vencimento original. Avise o cliente sobre os
+                  novos títulos.</li>
               </ul>
             </div>
             <div class="callout callout--danger">
               <div class="callout__title">Bloqueios</div>
               <ul>
                 <li>Não é possível trocar se houver <strong>entregas/retiradas
-                  programadas em aberto</strong>: <em>“Existe entregas programadas para
-                  esse contrato, cancele elas para realizar a troca!”</em></li>
+                  programadas em aberto</strong>: <em>“Existem entregas programadas para este
+                  contrato; cancele-as antes de fazer a troca.”</em></li>
+                <li>Também não com retirada em andamento: <em>“Existe cotação ou autorização de
+                  retirada pendente para este contrato; resolva antes da troca.”</em></li>
+                <li>Só contrato <strong>aberto</strong> pode ser trocado. O entregue ou concluído que
+                  voltou a ter saldo é reaberto pela própria troca.</li>
                 <li>Não é possível trocar quantidade <strong>maior</strong> do que a
                   contratada.</li>
-                <li>Na redução, se os boletos em aberto não somarem o suficiente:
-                  <em>“Valor insuficiente nos boletos pendentes para ajustar o
-                  pagamento.”</em></li>
+                <li>Na redução, se os adiantamentos em aberto e sem pagamento não somarem o suficiente:
+                  <em>“Valor insuficiente nos adiantamentos em aberto e sem pagamento para abater
+                  R$ … (disponível R$ …).”</em> Remova uma quantidade menor, inclua produtos para
+                  compensar ou trate o crédito com o financeiro.</li>
+                <li>O boleto de um adiantamento a devolver precisa estar <strong>cancelado no
+                  banco</strong>: <em>“O boleto do adiantamento Nº … não está cancelado no banco …
+                  Peça o cancelamento na cobrança e tente de novo.”</em></li>
+                <li>Não é possível remover <strong>todos</strong> os produtos pela troca. Para desistir
+                  do contrato inteiro, use <strong>Cancelar Contrato</strong>, que já devolve os
+                  adiantamentos sem pagamento.</li>
               </ul>
             </div>
           </div>
@@ -563,7 +589,7 @@
             <div class="callout callout--warn">
               <div class="callout__title">Em homologação: por enquanto a devolução é feita no SAP B1</div>
               <p>Enquanto os parâmetros fiscais da devolução não forem validados, a prévia mostra o
-                bloqueio <em>“Os parâmetros fiscais da devolução ainda não foram validados”</em> e o botão
+                bloqueio <em>“Os parâmetros fiscais da devolução ainda não foram validados pela equipe fiscal.”</em> e o botão
                 <strong>Emitir devolução</strong> não grava nada. Nesse período, faça a devolução no SAP B1
                 com base na nota de entrega (procure o financeiro para o procedimento). O portal lança o
                 estorno da reclassificação e a conciliação automaticamente em alguns minutos e marca a
@@ -617,6 +643,11 @@
             <h3>Vincular nota fiscal de devolução ao contrato</h3>
           </header>
           <div class="step__body">
+            <div class="callout callout--note">
+              <div class="callout__title">Só para administradores</div>
+              <p>A opção <strong>Vincular Devolução</strong> aparece apenas para quem tem perfil de
+                <strong>administrador</strong>.</p>
+            </div>
             <p>Às vezes uma <strong>devolução de venda é lançada no SAP B1 “avulsa”</strong>
               — sem estar vinculada ao contrato de venda futura. Este recurso
               <strong>vincula essa devolução ao contrato</strong> e faz todo o acerto
@@ -673,8 +704,9 @@
             </div>
             <p>
               A apropriação do adiantamento na entrega é <strong>tudo ou nada</strong>: o
-              sistema só fecha a baixa quando o valor dos adiantamentos disponíveis dá
-              <strong>exatamente</strong> o total da nota. Quando o faturamento arredonda o
+              sistema só fecha a baixa quando o valor dos adiantamentos pagos e disponíveis dá
+              para cobrir <strong>todo</strong> o valor da nota. Se faltar, nada é baixado e a
+              entrega espera o cliente pagar. Quando o faturamento arredonda o
               imposto e a nota fica <strong>alguns centavos</strong> acima, a apropriação
               nunca fecha e a entrega fica presa — aparentemente sem motivo.
             </p>
@@ -686,6 +718,7 @@
                 <tr><td><strong>Valor da Nota</strong></td><td>Total da nota.</td></tr>
                 <tr><td><strong>Adiantamento Aplicável</strong></td><td>Quanto dos adiantamentos em aberto o sistema consegue apropriar hoje.</td></tr>
                 <tr><td><strong>Diferença</strong></td><td>O que falta para fechar. É esse valor que precisa caber no spread.</td></tr>
+                <tr><td><strong>Orientação</strong></td><td>Mostra <em>“Sem adiantamento pago para apropriar”</em> quando a entrega ainda espera pagamento. Nesse caso não há baixa com spread a fazer.</td></tr>
               </tbody>
             </table>
             <p>Se não houver nada travado, a aba mostra
@@ -694,7 +727,7 @@
               <li>Abra a aba <strong>Pendentes de Baixa</strong> e confira a
                 <strong>Diferença</strong> da nota.</li>
               <li>Clique em <span class="btnex btnex--warning">Baixar c/ Spread</span> na
-                linha. O botão só aparece quando ainda existe adiantamento em aberto para
+                linha. O botão só aparece quando existe adiantamento pago com saldo para
                 apropriar.</li>
               <li>Informe o <strong>spread em R$</strong> — a tolerância que você autoriza.
                 O padrão sugerido é <strong>0,10</strong> e o máximo aceito é
@@ -702,6 +735,12 @@
               <li>Confirme. Em caso de sucesso: <em>”Nota baixada com sucesso.”</em> e a
                 tela recarrega.</li>
             </ol>
+            <div class="callout callout--note">
+              <div class="callout__title">Sobra de centavos nos adiantamentos</div>
+              <p>Abaixo da lista pode aparecer o quadro <strong>Sobra de centavos nos
+                adiantamentos</strong>: saldo pago pelo cliente que nenhuma entrega do contrato pode
+                mais usar. O valor é do cliente e o acerto é <strong>manual no SAP</strong>.</p>
+            </div>
             <div class="callout callout--info">
               <div class="callout__title">O que o sistema faz com a diferença</div>
               <p>A nota é baixada e a diferença de centavos, quando existe, é lançada em
@@ -748,12 +787,21 @@
               <div class="callout__title">O sistema só permite cancelar um contrato “redondo”</div>
               <p>O cancelamento é bloqueado se houver:</p>
               <ul>
-                <li><strong>Entregas não conciliadas</strong> — <em>”Existe entregas que
+                <li><strong>Entregas não conciliadas</strong> — <em>”Existem entregas que
                   não foram conciliadas.”</em></li>
+                <li><strong>Entregas programadas</strong> — <em>”Existem entregas programadas para
+                  este contrato.”</em></li>
+                <li><strong>Retirada em andamento</strong> — <em>”Existe cotação ou autorização de
+                  retirada pendente para este contrato.”</em></li>
+                <li><strong>Entrega sem o adiantamento apropriado</strong> — <em>”Há entregas sem
+                  apropriação (R$ …, NF …); quite ou aproprie antes de encerrar.”</em></li>
+                <li><strong>Devolução ainda não conciliada</strong> — <em>”A devolução da NF … ainda não
+                  foi conciliada; procure o financeiro.”</em></li>
                 <li><strong>Boleto ainda ativo no banco</strong> — cancele o boleto no banco antes de
                   cancelar o contrato.</li>
-                <li><strong>Adiantamento pago e não utilizado</strong> — <em>”Existe
-                  adiantamento pagos e não utilizado”</em></li>
+                <li><strong>Adiantamento pago e não utilizado</strong> — <em>”O
+                  adiantamento Nº … tem valor pago que nenhuma entrega usou; procure o
+                  financeiro.”</em></li>
               </ul>
               <p>Se aparecer <strong>Cancelamento incompleto</strong>, o contrato continua aberto: use
                 Cancelar Contrato de novo para concluir.</p>
@@ -793,7 +841,7 @@
       <section class="block"><h2>Outros recursos financeiros e histórico</h2>
         <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar.</p>
         <p>Em trocas, situações como inadimplência ou alteração de frete podem exigir um código de liberação fornecido pelo responsável autorizado. Confira o resultado financeiro e os avisos antes de confirmar.</p>
-        <p>A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação.</p>
+        <p id="historico">A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação. Podem ver: o administrador e, na filial do contrato, o administrador de vendas, os perfis de venda futura (financeiro e devolução) e o vendedor do contrato. Os demais veem um aviso no lugar da lista. O login de quem fez cada ação aparece só para o administrador.</p>
         <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Um contrato concluído que voltou a ter saldo mostra “com saldo disponível” no topo e aceita todas as ações: ele volta para Aberto na primeira que for confirmada.</p>
         <p>As imagens desta página usam dados fictícios.</p>
       </section>
@@ -843,11 +891,14 @@
           <thead><tr><th>Situação</th><th>O que significa</th></tr></thead>
           <tbody>
             <tr><td><span class="badge badge--aberto">Aberto</span></td><td>Boleto ainda <strong>não pago</strong>.</td></tr>
-            <tr><td><span class="badge badge--ok">Fechado / Pago</span></td><td>Boleto <strong>quitado</strong>.</td></tr>
-            <tr><td><span class="badge badge--cancelado">Cancelado</span></td><td>Boleto que foi <strong>devolvido/cancelado</strong> (por exemplo, em uma troca que reduziu o valor).</td></tr>
-            <tr><td><span class="badge badge--vencido">Vencido</span></td><td>É um boleto <strong>em aberto cuja data de vencimento já passou</strong>.</td></tr>
+            <tr><td><span class="badge badge--entregue">Parcialmente pago</span></td><td>O cliente pagou <strong>só uma parte</strong> do valor.</td></tr>
+            <tr><td><span class="badge badge--ok">Pago</span></td><td>Boleto <strong>quitado</strong>.</td></tr>
+            <tr><td><span class="badge badge--entregue">Crédito de devolução</span></td><td>Adiantamento quitado <strong>sem pagamento do cliente</strong>: em geral, o crédito de uma mercadoria devolvida que voltou para o contrato.</td></tr>
+            <tr><td><span class="badge badge--cancelado">Devolvido</span></td><td>Adiantamento <strong>devolvido</strong> com nota de crédito (por exemplo, em uma troca que reduziu o valor). Não é mais cobrado.</td></tr>
           </tbody>
         </table>
+        <p class="mt">Não há uma situação “Vencido”: para saber se um boleto em aberto está atrasado,
+          olhe a data de vencimento.</p>
         <p class="mt">Cada boleto traz <strong>número, vencimento, valor</strong> e os
           <strong>dados de PIX</strong> (QR Code, copia-e-cola e link) para facilitar o
           pagamento.</p>
@@ -866,14 +917,14 @@
               <li>Tratar devoluções: reverter a contabilidade e devolver o crédito.</li>
               <li>Atualizar o status (Aberto → Entregue → Concluído).</li>
               <li>Conferir item a item se tudo foi entregue.</li>
-              <li>Gerar o PIX dos boletos em aberto.</li>
+              <li>Reconhecer o pagamento feito por PIX.</li>
             </ul>
           </div>
           <div class="split__col split__col--manual">
             <h4><span class="dot dot--blue"></span> Sua responsabilidade</h4>
             <ul>
               <li>Criar o Pedido de Venda de venda futura (o ponto de partida).</li>
-              <li>Emitir os boletos do contrato.</li>
+              <li>Emitir os boletos do contrato e gerar o PIX, quando o cliente pedir.</li>
               <li>Registrar as retiradas quando o cliente buscar a mercadoria.</li>
               <li>Registrar a devolução quando houver.</li>
               <li>Fazer trocas de produto, quando necessário.</li>
@@ -896,18 +947,21 @@
           <thead><tr><th>Situação</th><th>Regra / Mensagem</th></tr></thead>
           <tbody>
             <tr><td>Gerar adiantamentos novamente</td><td>O sistema considera os adiantamentos existentes e só gera o saldo restante; pode exigir equalização pelo administrador.</td></tr>
-            <tr><td>Retirar sem boletos</td><td><em>”…Emita os boletos antes de realizar a retirada.”</em></td></tr>
-            <tr><td>Quantidade maior que a disponível (retirada ou troca)</td><td><em>”A quantidade informada supera o saldo disponível do item. Corrija e tente novamente.”</em></td></tr>
-            <tr><td>Trocar com entregas em aberto</td><td><em>”Existe entregas programadas para esse contrato, cancele elas para realizar a troca!”</em></td></tr>
-            <tr><td>Troca reduz mais do que os boletos cobrem</td><td><em>”Valor insuficiente nos boletos pendentes para ajustar o pagamento.”</em></td></tr>
-            <tr><td>Emitir devolução de entrega</td><td>Sucesso: <em>”Devolução emitida.”</em><br>Em homologação: <em>”Os parâmetros fiscais da devolução ainda não foram validados.”</em> (faça a devolução no SAP B1)<br>Frete no cabeçalho: <em>”A nota tem R$ … de frete fora das linhas, que a devolução pelo portal ainda não leva (em homologação). Faça a devolução no SAP.”</em></td></tr>
+            <tr><td>Faturar a retirada sem boletos</td><td>A retirada é aceita; a nota é recusada no SAP: <em>”Contrato de venda futura … sem boletos emitidos. Emita os boletos do contrato antes de faturar a retirada.”</em></td></tr>
+            <tr><td>Retirar com título do contrato vencido há mais de 3 dias</td><td><em>”Retirada não permitida: o cliente possui título deste contrato vencido há mais de 3 dias.”</em></td></tr>
+            <tr><td>Quantidade maior que a disponível (retirada)</td><td><em>”Não é possível retirar … de …: disponível … (contratado …, entregue …).”</em></td></tr>
+            <tr><td>Trocar com entregas em aberto</td><td><em>”Existem entregas programadas para este contrato; cancele-as antes de fazer a troca.”</em></td></tr>
+            <tr><td>Trocar com retirada em andamento</td><td><em>”Existe cotação ou autorização de retirada pendente para este contrato; resolva antes da troca.”</em></td></tr>
+            <tr><td>Troca reduz mais do que os adiantamentos em aberto cobrem</td><td><em>”Valor insuficiente nos adiantamentos em aberto e sem pagamento para abater R$ … (disponível R$ …).”</em> Adiantamento pago, mesmo em parte, não é devolvido pela troca.</td></tr>
+            <tr><td>Emitir devolução de entrega</td><td>Sucesso: <em>”Devolução emitida.”</em><br>Em homologação: <em>”Os parâmetros fiscais da devolução ainda não foram validados pela equipe fiscal.”</em> (faça a devolução no SAP B1)<br>Frete no cabeçalho: <em>”A nota tem R$ … de frete fora das linhas, que a devolução pelo portal ainda não leva (em homologação). Faça a devolução no SAP.”</em></td></tr>
             <tr><td>Vincular Devolução — sucesso</td><td><em>”Devolução vinculada e conciliada com sucesso.”</em></td></tr>
-            <tr><td>Vincular Devolução — total diverge</td><td><em>”O total da devolução não bate com a nota de saída informada”</em></td></tr>
+            <tr><td>Vincular Devolução — total diverge</td><td><em>”O total da devolução (…) não bate com a nota de saída informada (…)”</em></td></tr>
             <tr><td>Vincular Devolução — nota já conciliada com devolução</td><td><em>”A nota de saída já está conciliada com uma devolução (provável cancelamento em duplicidade)”</em></td></tr>
             <tr><td>Vincular Devolução — reclassificação já apropriada</td><td><em>”A reclassificação desta nota já teve o adiantamento apropriado; faça o acerto dessa devolução manualmente no SAP por enquanto”</em></td></tr>
-            <tr><td>Cancelar contrato com entregas não conciliadas</td><td><em>”Existe entregas que não foram conciliadas.”</em></td></tr>
+            <tr><td>Cancelar contrato com entregas não conciliadas</td><td><em>”Existem entregas que não foram conciliadas.”</em></td></tr>
+            <tr><td>Cancelar contrato com entrega sem apropriação</td><td><em>”Há entregas sem apropriação (R$ …, NF …); quite ou aproprie antes de encerrar.”</em></td></tr>
             <tr><td>Cancelar contrato com adiantamento sem pagamento</td><td>O adiantamento é devolvido no próprio cancelamento, desde que o boleto já esteja cancelado no banco.</td></tr>
-            <tr><td>Cancelar contrato com adiantamento pago não utilizado</td><td><em>”Existe adiantamento pagos e não utilizado”</em></td></tr>
+            <tr><td>Cancelar contrato com adiantamento pago não utilizado</td><td><em>”O adiantamento Nº … tem valor pago que nenhuma entrega usou; procure o financeiro.”</em></td></tr>
           </tbody>
         </table>
       </section>
@@ -925,9 +979,12 @@
 
         <details class="faq">
           <summary>Emiti os boletos errados. Posso emitir de novo?</summary>
-          <p>Não. A emissão é única. Será necessário ajustar pela <strong>troca</strong>
-            (que recompõe os boletos) ou encerrar o contrato e refazer o acordo, conforme
-            o caso.</p>
+          <p>Pode, mas <strong>Gerar adiantamentos</strong> só cobra o <strong>saldo que
+            falta</strong>: enquanto os boletos errados valerem, não há o que gerar. Peça ao
+            financeiro para <strong>devolver</strong> o adiantamento errado que ainda não teve
+            pagamento (o boleto precisa estar cancelado no banco) e gere de novo. Se o problema for
+            só a divisão das parcelas, o administrador pode usar <strong>Equalizar títulos
+            financeiros</strong>.</p>
         </details>
 
         <details class="faq">
@@ -944,8 +1001,9 @@
 
         <details class="faq">
           <summary>Por que não consigo encerrar o contrato?</summary>
-          <p>Provavelmente há pendências: entregas não conciliadas, boleto ainda ativo no banco ou
-            adiantamento pago não utilizado. Resolva-as e tente novamente (veja a seção
+          <p>Provavelmente há pendências: entregas ou retiradas em andamento, entregas não
+            conciliadas ou sem apropriação, boleto ainda ativo no banco ou adiantamento pago não
+            utilizado. Resolva-as e tente novamente (veja a seção
             <a href="#especiais">5</a>).</p>
         </details>
       </section>
