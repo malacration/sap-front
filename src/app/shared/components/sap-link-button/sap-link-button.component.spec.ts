@@ -45,6 +45,20 @@ describe('SapLinkButtonComponent', () => {
     expect(window.open).not.toHaveBeenCalled();
   });
 
+  it('nome longo quebra a linha dentro do espaço que tem, com e sem acesso ao destino', () => {
+    fixture.componentRef.setInput('label', 'COOPERATIVA AGROPECUARIA DE EXEMPLO COM UM NOME MUITO LONGO LTDA');
+    fixture.componentRef.setInput('quebrarTexto', true);
+    tela().style.display = 'block';
+    tela().style.width = '200px';
+    for (const acesso of [true, false]) {
+      podeAbrir.and.returnValue(acesso);
+      mudou.next();
+      fixture.detectChanges();
+      expect(!!tela().querySelector('.sap-link-button__texto')).toBe(!acesso);
+      expect(tela().scrollWidth).withContext(`acesso: ${acesso}`).toBeLessThanOrEqual(200);
+    }
+  });
+
   it('confere de novo só quando o destino ou as permissões mudam', () => {
     fixture.detectChanges();
     fixture.componentRef.setInput('queryParams', { id: 1 });

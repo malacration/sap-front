@@ -71,6 +71,12 @@
     text-align: left;
   }
 
+  .sap-link-button__texto {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .sap-link-button__external,
   .sap-link-button-copy {
     flex-shrink: 0;

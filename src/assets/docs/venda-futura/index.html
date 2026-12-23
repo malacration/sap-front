@@ -315,8 +315,9 @@
               <ul>
                 <li><span class="btnex btnex--ghost">Financeiro</span> — Gerar adiantamentos (para o administrador, o vendedor do contrato
                   e, na filial do contrato, o administrador de vendas e o financeiro de venda futura) e
-                  Gerar PIX. O <strong>Gerar PIX (Sem Juros)</strong> só aparece para quem
-                  tem autorização para dispensar o juros de mora;</li>
+                  Gerar PIX (só para os perfis de PIX, <code>pix</code> e <code>pix_admin</code>). O
+                  <strong>Gerar PIX (Sem Juros)</strong> só aparece para quem tem autorização para
+                  dispensar o juros de mora (<code>pix_admin</code>);</li>
                 <li><span class="btnex btnex--ghost">Produtos</span> — Retirar e Troca (para o administrador, o vendedor do contrato e o administrador de vendas da filial);</li>
                 <li><span class="btnex btnex--ghost">Minuta do contrato</span> — gera a minuta em PDF (botão direto);</li>
                 <li><span class="btnex btnex--danger">Reversões</span> — Vincular Devolução (só administradores) e Cancelar Contrato. É o único
@@ -346,6 +347,8 @@
               “Gerar adiantamentos” é o ato de <strong>gerar a cobrança do contrato</strong>
               — transformar o valor total em parcelas com vencimentos e gerar os boletos
               correspondentes. O PIX é gerado depois, em <strong>Financeiro → Gerar PIX</strong>.
+              Só quem tem o perfil <code>pix</code> ou <code>pix_admin</code> vê esse botão, nem o
+              administrador o vê sem um deles; os demais pedem o PIX a quem tem.
             </p>
             <ol class="steps-inline">
               <li>No detalhe do contrato, abra o grupo <span class="btnex btnex--success">Financeiro</span>
@@ -924,7 +927,7 @@
             <h4><span class="dot dot--blue"></span> Sua responsabilidade</h4>
             <ul>
               <li>Criar o Pedido de Venda de venda futura (o ponto de partida).</li>
-              <li>Emitir os boletos do contrato e gerar o PIX, quando o cliente pedir.</li>
+              <li>Emitir os boletos do contrato e gerar o PIX (ou pedir a quem tem o perfil), quando o cliente quiser.</li>
               <li>Registrar as retiradas quando o cliente buscar a mercadoria.</li>
               <li>Registrar a devolução quando houver.</li>
               <li>Fazer trocas de produto, quando necessário.</li>
