@@ -38,7 +38,7 @@
               @if (regraSelecionada?.vinculaContrato) {
                 <div class="form-group">
                   <label for="contrato">Contrato de venda futura</label>
-                  <input id="contrato" type="number" min="1" class="form-control" [(ngModel)]="contrato"
+                  <input id="contrato" type="number" min="1" class="form-control" [(ngModel)]="contrato" (ngModelChange)="descartarCodigo()"
                     placeholder="Número do contrato" />
                   <small class="text-muted">O código só libera este contrato, uma vez.</small>
                 </div>
@@ -46,14 +46,14 @@
               @if (regraSelecionada?.aceitaLimite) {
                 <div class="form-group">
                   <label for="limite">Desconto máximo liberado (%)</label>
-                  <input id="limite" type="number" min="0" max="100" step="0.01" class="form-control" [(ngModel)]="limite"
+                  <input id="limite" type="number" min="0" max="100" step="0.01" class="form-control" [(ngModel)]="limite" (ngModelChange)="descartarCodigo()"
                     placeholder="Obrigatório" />
                 </div>
               }
               @if (regraSelecionada?.aceitaFrete) {
                 <div class="form-group">
                   <label for="frete">Frete aprovado (R$ por unidade)</label>
-                  <input id="frete" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="frete"
+                  <input id="frete" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="frete" (ngModelChange)="descartarCodigo()"
                     placeholder="Obrigatório" />
                   <small class="text-muted">A troca só aceita exatamente este valor de frete por unidade.</small>
                 </div>
@@ -61,7 +61,7 @@
               @if (regraSelecionada?.aceitaVencimento) {
                 <div class="form-group">
                   <label for="vencimento">Novo vencimento do boleto</label>
-                  <input id="vencimento" type="date" class="form-control" [(ngModel)]="vencimento" />
+                  <input id="vencimento" type="date" class="form-control" [(ngModel)]="vencimento" (ngModelChange)="descartarCodigo()" />
                   <small class="text-muted">Obrigatório quando o boleto substituído pela troca já venceu.</small>
                 </div>
               }
@@ -80,7 +80,7 @@
               @if (codigo && !erro) {
                 <div class="text-center mt-4">
                   <div class="text-muted">Código para <strong>{{ regraGerada }}</strong>
-                    @if (regraSelecionada?.vinculaContrato && contrato) { <span>· contrato {{ contrato }}</span> }</div>
+                    @if (contratoGerado) { <span>· contrato {{ contratoGerado }}</span> }</div>
                   <div style="font-size: 48px; font-weight: bold; letter-spacing: 6px;">
                     {{ codigo }}
                   </div>
@@ -90,12 +90,18 @@
                       {{ copiado ? 'Copiado!' : 'Copiar código' }}
                     </button>
                   </div>
-                  <div class="text-muted">
-                    Troca em aproximadamente {{ segundosRestantes }}s
-                  </div>
-                  <small class="text-muted d-block mt-1">
-                    O código anterior também continua valendo por mais uma janela.
-                  </small>
+                  @if (segundosRestantes > 0) {
+                    <div class="text-muted">
+                      Vale por aproximadamente {{ segundosRestantes }}s
+                    </div>
+                    <small class="text-muted d-block mt-1">
+                      Depois disso ele ainda é aceito por mais uma janela.
+                    </small>
+                  } @else {
+                    <div class="text-danger codigo-vencido" role="status">
+                      O tempo deste código terminou: ele deixa de valer em instantes. Se ainda precisar, clique em “Gerar código”.
+                    </div>
+                  }
                 </div>
               }
 
@@ -128,7 +134,7 @@
                 </ol>
                 <p class="mb-1"><strong>Importante:</strong></p>
                 <ul class="pl-3 mb-0">
-                  <li>O código <strong>muda a cada ~2 minutos</strong>. Se demorar, gere um novo (o anterior ainda vale por um tempinho).</li>
+                  <li>O código <strong>vale por ~2 minutos</strong> e não se renova sozinho. Se demorar, clique em <strong>Gerar código</strong> de novo (o anterior ainda vale por um tempinho).</li>
                   <li>Cada regra tem <strong>seu próprio código</strong>: um código de “Desconto” não libera “Custo”.</li>
                   <li>
                     Nas regras de <strong>contrato de venda futura</strong> (frete digitado, inadimplência, desconto da troca),

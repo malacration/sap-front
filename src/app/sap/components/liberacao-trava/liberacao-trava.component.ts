@@ -8,7 +8,7 @@ import { TravaOtpService, TravaOtpResponse, RegraPermitida, OpcoesOtp } from '..
  * O calculo e feito no backend (sap-service /trava/otp), que guarda o segredo e
  * restringe por papel. Aqui so exibimos o codigo e o tempo restante. O codigo da
  * janela anterior tambem e aceito pela funcao HANA, entao ha folga de ~1 janela
- * alem do contador mostrado.
+ * alem do contador mostrado. O codigo e uma autorizacao: so sai de um clique, nunca do contador.
  *
  * A lista vem de /trava/regras/permitidas: cada papel so ve as regras que pode gerar. As regras de
  * contrato de venda futura (frete digitado, inadimplencia, desconto) exigem o numero do contrato e
@@ -33,6 +33,8 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
 
   codigo: string | null = null;
   regraGerada: string | null = null;
+  /** O contrato para o qual o codigo da tela foi gerado, e nao o que esta digitado agora. */
+  contratoGerado: number | null = null;
   segundosRestantes = 0;
   carregando = false;
   erro: string | null = null;
@@ -59,12 +61,19 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
     return this.regras.find(r => r.codigo === this.regra);
   }
 
-  /** Trocar de regra descarta o codigo da regra anterior (e o contador que o regeneraria). */
-  mudouRegra(): void {
+  /** Mudou o que o codigo libera: o da tela, ou o que ainda esta chegando, nao vale para os dados novos. */
+  descartarCodigo(): void {
     this.pararContagem();
+    this.gerarSub?.unsubscribe();
+    this.carregando = false;
     this.codigo = null;
     this.regraGerada = null;
+    this.contratoGerado = null;
     this.erro = null;
+  }
+
+  mudouRegra(): void {
+    this.descartarCodigo();
     if (!this.regraSelecionada?.aceitaLimite) this.limite = null;
     if (!this.regraSelecionada?.aceitaVencimento) this.vencimento = null;
     if (!this.regraSelecionada?.aceitaFrete) this.frete = null;
@@ -96,8 +105,7 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
   }
 
   gerar(): void {
-    // Evita chamadas concorrentes: clique repetido ou o timer disparando a
-    // regeneracao enquanto uma requisicao ainda esta em andamento.
+    // Evita chamadas concorrentes no clique repetido.
     if (this.carregando) {
       return;
     }
@@ -117,15 +125,13 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
       next: (resp: TravaOtpResponse) => {
         this.codigo = resp.codigo;
         this.regraGerada = resp.regra;
+        this.contratoGerado = opcoes.contrato ?? null;
         this.segundosRestantes = resp.expiraEmSegundos;
         this.carregando = false;
         this.iniciarContagem();
       },
       error: (e) => {
-        this.carregando = false;
-        this.codigo = null;
-        this.regraGerada = null;
-        this.pararContagem();
+        this.descartarCodigo();
         this.erro = e?.status === 403
           ? 'Voce nao tem permissao para gerar codigo de liberacao.'
           : (e?.status === 400 && e?.error?.mensagem) || 'Erro ao gerar o codigo. Tente novamente.';
@@ -169,8 +175,7 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
     this.timer = setInterval(() => {
       this.segundosRestantes--;
       if (this.segundosRestantes <= 0) {
-        // janela trocou: regenera automaticamente para manter o codigo vigente
-        this.gerar();
+        this.pararContagem();
       }
     }, 1000);
   }

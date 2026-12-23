@@ -1,6 +1,8 @@
-import { of, throwError } from 'rxjs';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
+import { of, Subject, throwError } from 'rxjs';
 import { LiberacaoTravaComponent } from './liberacao-trava.component';
-import { RegraPermitida } from '../../service/trava-otp.service';
+import { RegraPermitida, TravaOtpService } from '../../service/trava-otp.service';
 
 describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () => {
 
@@ -87,5 +89,38 @@ describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () 
     gerar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'Contrato 1 nao encontrado' } })));
     component.gerar();
     expect(component.erro).toEqual('Contrato 1 nao encontrado');
+  });
+
+  describe('código gerado', () => {
+    let f: ComponentFixture<LiberacaoTravaComponent>;
+    const tela = () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement as HTMLElement; };
+    beforeEach(async () => {
+      TestBed.configureTestingModule({ declarations: [LiberacaoTravaComponent], imports: [FormsModule],
+        providers: [{ provide: TravaOtpService, useValue: { regrasPermitidas: () => of(regras), gerar } }] });
+      f = TestBed.createComponent(LiberacaoTravaComponent); const c = f.componentInstance;
+      tela(); c.regra = 'DESCONTO_CONTRATO'; c.contrato = 681; c.limite = 5; tela(); await f.whenStable(); tela();
+    });
+    afterEach(() => f.destroy());
+    const digitar = (id: string, valor: string) => { const campo = tela().querySelector<HTMLInputElement>('#' + id); campo.value = valor; campo.dispatchEvent(new Event('input')); };
+
+    it('mostra o contrato do código; mudar qualquer dado descarta o código', () => {
+      for (const [campo, valor] of [['contrato', '682'], ['limite', '50']]) {
+        f.componentInstance.contrato = 681; f.componentInstance.gerar();
+        expect(tela().textContent).toContain('· contrato 681'); expect(tela().textContent).toContain('ABC123');
+        digitar(campo, valor);
+        expect(tela().textContent).not.toContain('ABC123'); expect(tela().textContent).not.toContain('· contrato');
+      }
+    });
+    it('resposta que chega depois de mudar o contrato não aparece', () => {
+      const resposta = new Subject<any>(); gerar.and.returnValue(resposta);
+      f.componentInstance.gerar(); digitar('contrato', '682');
+      expect(resposta.observed).toBeFalse(); expect(f.componentInstance.carregando).toBeFalse(); expect(f.componentInstance.codigo).toBeNull();
+    });
+    it('o tempo acaba e nada é gerado sem clique', fakeAsync(() => {
+      f.componentInstance.gerar(); tick(59000); expect(tela().querySelector('.codigo-vencido')).toBeNull();
+      tick(600000);
+      expect(gerar).toHaveBeenCalledTimes(1); expect(tela().querySelector('.codigo-vencido')).not.toBeNull(); expect(f.componentInstance.segundosRestantes).toBe(0);
+      f.componentInstance.gerar(); expect(gerar).toHaveBeenCalledTimes(2); expect(tela().querySelector('.codigo-vencido')).toBeNull(); f.destroy();
+    }));
   });
 });
