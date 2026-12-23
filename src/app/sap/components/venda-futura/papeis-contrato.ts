@@ -18,7 +18,7 @@ export const PAPEIS_CONTRATO = {
 } as const;
 
 /** O que GET /me diz de quem esta logado. */
-export interface QuemUsa { id: string; origin: string; bussinesPlace: number[]; }
+export interface QuemUsa { id: string; origin: string; bussinesPlace: number[]; salesPersonCode?: number | null; }
 
 /**
  * POST {id}/encerrar: admin, o vendedor dono do contrato e vendedor_admin na propria filial.
@@ -31,8 +31,10 @@ export function podeCancelarContrato(
   const vendedorAdmin = temPapel('vendedor_admin');
   if ((!vendedorAdmin && !temPapel('vendedor')) || !contrato || usuario === undefined) return false;
   if (usuario === null) return true;
-  // o id so e codigo de vendedor quando o login tem vendedor vinculado; sem isso e o codigo de colaborador
-  const dono = usuario.origin === 'SalePerson' && Number(usuario.id) === Number(contrato.U_vendedor);
+  // Mesma regra do AcessoContratoVendaFutura.dono: vale o vendedor vinculado ao login, de qualquer origem; sem ele, o id
+  // so e codigo de vendedor quando a origem e SalePerson (senao e o codigo de colaborador, que pode coincidir).
+  const vendedor = usuario.salesPersonCode ?? (usuario.origin === 'SalePerson' ? usuario.id : null);
+  const dono = vendedor != null && Number(vendedor) === Number(contrato.U_vendedor);
   return dono || (vendedorAdmin && (usuario.bussinesPlace ?? []).some(f => Number(f) === Number(contrato.U_filial)));
 }
 

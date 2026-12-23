@@ -16,6 +16,8 @@ export class UsuarioAtual {
     origin : string
     bussinesPlace : Array<number> = []
     roles : Array<string> = []
+    /** Vendedor vinculado ao login, qualquer que seja a origem. Ausente enquanto o back nao o envia. */
+    salesPersonCode? : number | null
     vendedor : VendedorVinculado = null
 
     get temVendedor() : boolean {

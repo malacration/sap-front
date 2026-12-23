@@ -92,6 +92,12 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     expect(pode(['vendedor'], vendedor('8', 2))).toBeFalse();
     // codigo de colaborador igual ao do vendedor do contrato nao faz dele o dono
     expect(pode(['vendedor'], { id: '7', origin: 'EmployeesInfo', bussinesPlace: [2] })).toBeFalse();
+    // colaborador com vendedor vinculado: vale o vendedor, nao o id
+    expect(pode(['vendedor'], { id: '99', origin: 'EmployeesInfo', bussinesPlace: [], salesPersonCode: 7 })).toBeTrue();
+    expect(pode(['vendedor'], { id: '7', origin: 'EmployeesInfo', bussinesPlace: [], salesPersonCode: 8 })).toBeFalse();
+    expect(pode(['vendedor'], { ...vendedor('7'), salesPersonCode: 8 })).toBeFalse();
+    expect(pode(['vendedor'], { ...vendedor('7'), salesPersonCode: null })).toBeTrue();
+    expect(pode(['cobranca'], { id: '99', origin: 'EmployeesInfo', bussinesPlace: [], salesPersonCode: 7 })).toBeFalse();
     expect(pode(['vendedor_admin'], vendedor('8', 1, 2))).toBeTrue();
     expect(pode(['vendedor_admin'], vendedor('8', 1))).toBeFalse();
     expect(pode(['vendedor_admin'], vendedor('7', 1))).toBeTrue();
