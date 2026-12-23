@@ -165,7 +165,12 @@ describe('VendaFuturaSingleComponent - emissão interrompida', () => {
       { docEntry: 8, docNum: 80, classe: 'DEVOLVIDO', valor: 70, valorConsiderado: 0 }] });
     expect(texto).toMatch(/• Nº 90 · Usado em entrega · R\$\s50,00\n• Nº 80 · Devolvido · R\$\s70,00 \(considerado R\$\s0,00\)\n/);
     expect(texto).not.toContain('DocEntry');
-    expect(texto).toContain('já existentes são mantidos');
+    expect(texto).not.toContain('interrompida');
+  });
+  it('avisa que é continuação só quando o servidor diz que é retomada', () => {
+    const parcelas = [{ parcela: 2, vencimento: '2027-02-10', valor: 100 }];
+    expect(montar({ parcelas, retomada: true })[0]).toContain('Uma emissão anterior foi interrompida');
+    expect(montar({ parcelas, retomada: false })[0]).not.toContain('interrompida');
   });
   it('recusa da equalização é aviso, não erro', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
@@ -336,6 +341,17 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(c.temEmissaoPendente).toBeFalse(); expect(c.recarregar).toHaveBeenCalled();
     expect(service.iniciarEmissao).toHaveBeenCalledTimes(1); expect(service.previaAdiantamentos).toHaveBeenCalledTimes(1);
   });
+  for (const mensagem of ['Fila de operacoes cheia; tente novamente em instantes', 'Fila de operações cheia; tente novamente em instantes']) {
+    it(`queue full keeps the key on every attempt and never offers to discard: ${mensagem}`, async () => {
+      service.iniciarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem, documentos: [] }));
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      expect(service.iniciarEmissao).toHaveBeenCalledTimes(2);
+      expect(service.iniciarEmissao.calls.argsFor(0)).toEqual(service.iniciarEmissao.calls.argsFor(1));
+      expect(alerts.confirm).toHaveBeenCalledTimes(1); expect(alerts.atencao).toHaveBeenCalledTimes(2);
+      expect(c.temEmissaoPendente).toBeTrue(); expect(c.loadingCriaBoletos).toBeFalse();
+    });
+  }
   it('error without a code: keeps the key first and only offers to discard after a failed retry', async () => {
     service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem: 'Resultado desconhecido.', documentos: [] }));
     c.confirmEmitirBoletos(); await Promise.resolve();

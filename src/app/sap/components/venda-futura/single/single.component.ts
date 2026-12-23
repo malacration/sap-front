@@ -473,7 +473,8 @@ export class VendaFuturaSingleComponent implements OnInit {
           return;
         }
         const parcelas = (previa.parcelas ?? []).map(p => `• Parcela ${p.parcela} · venc. ${this.dataCurta(p.vencimento)} · ${moeda(p.valor)}`).join('\n');
-        const plano = parcelas && `\nParcelas a gerar${previa.adiantamentos.length ? ' (os adiantamentos já existentes são mantidos)' : ''}:\n${parcelas}`;
+        const retomada = previa.retomada ? '\nUma emissão anterior foi interrompida. Confirmar gera só o que falta; os adiantamentos já gerados são mantidos.' : '';
+        const plano = retomada + (parcelas && `\nParcelas a gerar:\n${parcelas}`);
         this.alertService.confirm(`Total: ${moeda(previa.total)}\n${detalhes}\nSaldo a gerar: ${moeda(previa.saldo)}${plano}${avisos}\nConfirmar geração?`,
           'Gerar adiantamentos')
       .then(it => {
@@ -623,6 +624,13 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'PREVIA_DIVERGENTE')
       return this.emissaoRecusada(id, this.mensagemOperacao(op, 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.'));
     if (op.codigo === 'GRAVADO_PARCIAL') return this.emissaoParcial(id, op);
+    // Fila cheia vem sem codigo e a operacao nem comecou: guarda a chave e basta tentar de novo, sem oferecer descarte.
+    if (!op.codigo && /fila de opera/i.test(op.mensagem ?? '')) {
+      this.loadingCriaBoletos = false;
+      this.alertService.atencao('Há muitas operações em andamento. Aguarde alguns instantes e use “Retomar emissão” no menu Financeiro.',
+        'Emissão não iniciada');
+      return;
+    }
     // Sem codigo conhecido o resultado e incerto: guarda a chave. Se repetir tambem falhou, oferece a saida manual.
     const mensagem = this.mensagemOperacao(op, 'A emissão precisa ser retomada com a mesma confirmação.');
     if (!primeiraTentativa) return this.oferecerDescarte(id, mensagem);

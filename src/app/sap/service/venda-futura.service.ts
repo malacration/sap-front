@@ -25,8 +25,10 @@ export interface PreviaAdiantamentos {
   saldo: number;
   avisos?: string[];
   bloqueio?: string | null;
-  /** O que a confirmacao vai gerar. API antiga so preenche ao completar uma emissao interrompida. */
+  /** O que a confirmacao vai gerar. */
   parcelas?: Array<{ parcela: number; vencimento: string; valor: number }>;
+  /** Uma emissao anterior parou no meio: `parcelas` sao so as que faltam. */
+  retomada?: boolean;
   adiantamentos: Array<{
     docEntry: number; docNum: number; vencimento: string; valor: number;
     classe: string; valorConsiderado: number;
