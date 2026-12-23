@@ -92,7 +92,7 @@
 
     @if (candidatoEscolhido; as c) {
       <div class="alert alert-light border py-2 comparacao">
-        Valor novo {{ moeda(c.valor) }} × necessário {{ moeda(previa.saldoNecessario) }} → diferença {{ moeda(c.diferenca) }}
+        Valor novo {{ moeda(c.valor) }} × necessário {{ moeda(previa.saldoNecessario) }} → diferença <span class="text-nowrap">{{ moeda(c.diferenca) }}</span>
         <span class="badge badge-pill ml-1" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
       </div>
     }

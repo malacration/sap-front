@@ -167,8 +167,8 @@
             <tbody>
               <tr>
                 <td>Produtos</td>
-                <td class="text-right">{{ previa.produtosAtual | currency }} → {{ previa.produtosNovo | currency }}</td>
-                <td class="text-right" [ngClass]="previa.diferencaProdutos > 0 ? 'text-success' : previa.diferencaProdutos < 0 ? 'text-danger' : ''">
+                <td class="text-right"><span class="text-nowrap">{{ previa.produtosAtual | currency }}</span> → <span class="text-nowrap">{{ previa.produtosNovo | currency }}</span></td>
+                <td class="text-right text-nowrap" [ngClass]="previa.diferencaProdutos > 0 ? 'text-success' : previa.diferencaProdutos < 0 ? 'text-danger' : ''">
                   {{ previa.diferencaProdutos | currency }}
                 </td>
               </tr>
@@ -179,8 +179,8 @@
                     @if (previa.diferencaFrete > 0) { <i class="fas fa-arrow-up text-success" title="Frete sobe"></i> }
                     @if (previa.diferencaFrete < 0) { <i class="fas fa-arrow-down text-danger" title="Frete desce"></i> }
                   </td>
-                  <td class="text-right">{{ previa.freteAtual | currency }} → {{ previa.freteNovo | currency }}</td>
-                  <td class="text-right" [ngClass]="previa.diferencaFrete > 0 ? 'text-success' : previa.diferencaFrete < 0 ? 'text-danger' : ''">
+                  <td class="text-right"><span class="text-nowrap">{{ previa.freteAtual | currency }}</span> → <span class="text-nowrap">{{ previa.freteNovo | currency }}</span></td>
+                  <td class="text-right text-nowrap" [ngClass]="previa.diferencaFrete > 0 ? 'text-success' : previa.diferencaFrete < 0 ? 'text-danger' : ''">
                     {{ previa.diferencaFrete | currency }}
                   </td>
                 </tr>
@@ -188,7 +188,7 @@
               <tr class="font-weight-bold">
                 <td>Total {{ retirada ? '' : '(com frete)' }}</td>
                 <td class="text-right">{{ previa.quantidadeAtual }} → {{ previa.quantidadeNova }} un</td>
-                <td class="text-right" [ngClass]="previa.diferencaTotal > 0 ? 'text-success' : previa.diferencaTotal < 0 ? 'text-danger' : ''">
+                <td class="text-right text-nowrap" [ngClass]="previa.diferencaTotal > 0 ? 'text-success' : previa.diferencaTotal < 0 ? 'text-danger' : ''">
                   {{ previa.diferencaTotal | currency }}
                 </td>
               </tr>
@@ -198,7 +198,7 @@
 
         @if (resultadoFinanceiro; as resultado) {
           <div class="mb-2">
-            <b>{{ resultado.rotulo }}@if (resultado.valor) {: <span [ngClass]="resultado.classe">{{ resultado.valor | currency }}</span>}</b>
+            <b>{{ resultado.rotulo }}@if (resultado.valor) {: <span class="text-nowrap" [ngClass]="resultado.classe">{{ resultado.valor | currency }}</span>}</b>
           </div>
         }
 

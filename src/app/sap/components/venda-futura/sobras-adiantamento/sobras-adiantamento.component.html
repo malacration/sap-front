@@ -20,13 +20,13 @@
           @for (sobra of sobras; track sobra.DocEntry) {
             <tr>
               <td>{{ sobra.DocNum }}</td>
-              <td class="text-right">{{ sobra.Sobra | currency:'BRL' }}</td>
+              <td class="text-right text-nowrap">{{ sobra.Sobra | currency:'BRL' }}</td>
             </tr>
           }
         </tbody>
         @if (sobras.length > 1) {
           <tfoot>
-            <tr><th>Total</th><th class="text-right">{{ total | currency:'BRL' }}</th></tr>
+            <tr><th>Total</th><th class="text-right text-nowrap">{{ total | currency:'BRL' }}</th></tr>
           </tfoot>
         }
       </table>

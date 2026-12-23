@@ -1,4 +1,6 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
+import { DEFAULT_CURRENCY_CODE, LOCALE_ID, NO_ERRORS_SCHEMA } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
@@ -788,5 +790,28 @@ describe('TrocaComponent - item em mais de uma linha', () => {
     expect(recusa(l1, 16)).toBe('A quantidade supera o máximo desta linha (15).');
     expect(recusa(l1, 15)).toBeUndefined();
     expect(recusa(l2, 3)).toContain('supera o saldo disponível do item'); // sobram 2 do item
+  });
+});
+
+describe('TrocaComponent - valores do resultado', () => {
+  it('em tela estreita o sinal negativo não se separa do valor', () => {
+    registerLocaleData(localePt);
+    TestBed.configureTestingModule({ declarations: [TrocaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [{ provide: LOCALE_ID, useValue: 'pt' }, { provide: DEFAULT_CURRENCY_CODE, useValue: 'BRL' },
+        ...[AlertService, VendaFuturaService, CondicaoPagamentoService, TrocaContratoService].map(provide => ({ provide, useValue: {} }))] });
+    const f = TestBed.createComponent(TrocaComponent);
+    spyOnProperty(f.componentInstance, 'temAlteracao').and.returnValue(true);
+    f.componentInstance.previa = previaOk({ diferencaProdutos: -60.5, diferencaFrete: -8.01, diferencaTotal: -68.51 });
+    f.detectChanges();
+    const tabela: HTMLElement = f.nativeElement.querySelector('.table-responsive');
+    tabela.style.width = '100px';
+    const valores = Array.from(tabela.querySelectorAll('td:last-child'));
+    expect(valores.map(v => v.textContent.trim().replace(/\s/g, ' '))).toEqual(['-R$ 60,50', '-R$ 8,01', '-R$ 68,51']);
+    for (const valor of valores) {
+      const texto = document.createRange();
+      texto.selectNodeContents(valor);
+      const linhas = new Set(Array.from(texto.getClientRects()).filter(r => r.width > 0).map(r => Math.round(r.top)));
+      expect(linhas.size).withContext(valor.textContent.trim()).toBe(1);
+    }
   });
 });
