@@ -243,6 +243,7 @@ describe('ContratosExcluidosComponent', () => {
     ['RESULTADO_INCERTO', { codigo: 'RESULTADO_INCERTO', mensagem: 'Consulte a lista antes' }, 'alert-warning', 'Consulte a lista antes'],
     ['FILA_CHEIA', { codigo: 'FILA_CHEIA', mensagem: 'Fila de operações cheia; tente novamente em instantes' }, 'alert-warning', 'Fila de operações cheia'],
     ['sem código', { mensagem: 'Confirme quais: C2-1' }, 'alert-danger', 'Confirme quais: C2-1'],
+    ['RESULTADO_DESCONHECIDO, com qualquer texto', { codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Falhou (java.net.X).' }, 'alert-warning', 'se ela não aparecer, registre outra vez'],
     ['sem código, resultado desconhecido', { mensagem: 'Resultado desconhecido (java.net.X).' }, 'alert-warning', 'se ela não aparecer, registre outra vez'],
   ];
   for (const [caso, extra, classe, mensagem] of falhas) {

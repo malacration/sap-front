@@ -186,8 +186,9 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   }
 
   private falha(operacao: OperacaoContrato): { classe: string; mensagem: string } {
-    // sem código, o servidor só distingue o resultado desconhecido pelo texto, que ainda traz o erro técnico
-    if (!operacao.mensagem || (!operacao.codigo && operacao.mensagem.startsWith('Resultado desconhecido'))) return this.incerto;
+    // o texto do servidor traz o erro técnico; sem código (servidor anterior ao RESULTADO_DESCONHECIDO), só o texto distingue
+    const desconhecido = operacao.codigo ? operacao.codigo === 'RESULTADO_DESCONHECIDO' : operacao.mensagem?.startsWith('Resultado desconhecido');
+    if (desconhecido || !operacao.mensagem) return this.incerto;
     const podeRepetir = ['RESULTADO_INCERTO', 'FILA_CHEIA'].includes(operacao.codigo);
     return { classe: podeRepetir ? 'alert-warning' : 'alert-danger', mensagem: operacao.mensagem };
   }
