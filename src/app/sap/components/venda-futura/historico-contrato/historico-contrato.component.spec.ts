@@ -74,7 +74,7 @@ describe('HistoricoContratoComponent', () => {
     };
     const negado = tela(403);
     expect(negado.querySelector('.alert').textContent.trim()).toBe('Sem permissão para ver o histórico deste contrato.'); expect(negado.querySelector('button')).toBeNull();
-    expect(tela(500).querySelector('button').textContent).toContain('Tentar de novo');
+    expect(tela(500).querySelector('button').textContent).toContain('Tentar novamente');
     const http = { get: jasmine.createSpy('get').and.returnValue(of([])) };
     new HistoricoContratoService({ getHost: () => '' } as any, http as any).listar(700);
     expect(http.get.calls.mostRecent().args[1].context.get(SCREEN_SHOWS_ERRORS)).toBeTrue();

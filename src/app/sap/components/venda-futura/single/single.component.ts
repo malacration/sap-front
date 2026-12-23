@@ -965,9 +965,10 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     const id = this.selected.DocEntry;
     this.perguntaAberta = true;
     this.alertService.confirmWithInput(
-      `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (ex.: 0.10).`,
-      'number',
-      { inputValue: '0.10', inputAttributes: { step: '0.01', min: '0.01', max: '1.00' } }
+      `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (ex.: 0,10).`,
+      // texto, nao 'number': o campo numerico do navegador so aceita a virgula conforme o idioma dele
+      'text',
+      { inputValue: '0,10', inputAttributes: { inputmode: 'decimal', 'aria-label': 'Spread em R$' } }
     ).then(res => {
       if (!this.confirmou(res, id)) return;
       const spread = Number(String(res.value).replace(',', '.'));

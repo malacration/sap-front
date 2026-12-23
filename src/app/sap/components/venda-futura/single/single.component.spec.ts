@@ -886,6 +886,19 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.vinculandoDevolucao).toBeFalse();
     });
   }
+  it('o spread é sugerido e aceito com vírgula; texto que não é valor não vai ao servidor', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let digitado = '0,25';
+    c.selected = { DocEntry: 1, U_status: 'aberto' }; c.recarregar = () => {};
+    const confirmWithInput = jasmine.createSpy('confirmWithInput').and.callFake(() => Promise.resolve({ isConfirmed: true, value: digitado }));
+    c.alertService = { confirmWithInput, loading: () => Promise.resolve(), info: jasmine.createSpy('info') };
+    c.vendaFuturaService = { baixarComSpread: jasmine.createSpy('baixarComSpread') };
+    c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r));
+    expect(confirmWithInput.calls.mostRecent().args[2].inputValue).toBe('0,10');
+    expect(c.vendaFuturaService.baixarComSpread).toHaveBeenCalledOnceWith(9, 0.25);
+    for (digitado of ['', 'abc', '0', '-1']) { c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r)); }
+    expect(c.vendaFuturaService.baixarComSpread).toHaveBeenCalledTimes(1);
+    expect(c.alertService.info).toHaveBeenCalledWith('Spread inválido.');
+  });
   it('sem resposta do servidor a gravação pode ter terminado: avisa e relê o contrato; 401 é do interceptor', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let erro: any = { status: 504, error: null };
     c.selected = { DocEntry: 1, U_status: 'aberto' }; c.vincularDevolucaoDocNum = 40; c.vincularNotaSaidaDocEntry = 50;

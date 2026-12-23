@@ -11,7 +11,7 @@
     </p>
     <ul>
       <li>
-        <b>Se a troca aumentar o valor do contrato:</b> a diferença é cobrada em um <b>novo adiantamento</b>, com o <b>mesmo vencimento do último adiantamento</b> do contrato.
+        <b>Se a troca aumentar o valor do contrato:</b> a diferença é cobrada em um <b>novo adiantamento</b>, com o <b>mesmo vencimento do último adiantamento em aberto</b>. Se não houver adiantamento em aberto, ou se o último já venceu, vale a <b>condição de pagamento do contrato a partir de hoje</b> (pode gerar mais de uma parcela).
       </li>
       <li>
         <b>Se a troca reduzir o valor:</b> só adiantamentos <b>em aberto e sem pagamento</b> são devolvidos, e o saldo sai em um adiantamento novo com o <b>vencimento original</b>. Adiantamento pago ou parcialmente pago não é devolvido pela troca: se os em aberto não cobrirem a redução, ela não é permitida.
@@ -123,7 +123,7 @@
           @for (pendencia of pendenciasCondicao; track pendencia) {
             <div>{{pendencia}}</div>
           }
-          @if (condicaoDemorou) { <button type="button" class="btn btn-sm btn-light condicao-de-novo" (click)="aplicaCondicaoDoContrato()">Tentar de novo</button> }
+          @if (condicaoDemorou) { <button type="button" class="btn btn-sm btn-light condicao-de-novo" (click)="aplicaCondicaoDoContrato()">Tentar novamente</button> }
         </div>
       }
     </div>
@@ -142,7 +142,7 @@
     <div class="card-body">
       @if (erroPrevia) {
         <div class="alert alert-danger py-2 mb-2">{{ erroPrevia }}
-          @if (previaDemorou) { <button type="button" class="btn btn-sm btn-light ml-2 previa-de-novo" (click)="agendarPrevia()">Tentar de novo</button> }
+          @if (previaDemorou) { <button type="button" class="btn btn-sm btn-light ml-2 previa-de-novo" (click)="agendarPrevia()">Tentar novamente</button> }
         </div>
       }
       @if (!previa && !erroPrevia && !carregandoPrevia) {

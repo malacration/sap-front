@@ -157,19 +157,19 @@
         @if (erroContrato) {
           <div class="alert alert-danger erro-contrato" role="alert">
             Não foi possível atualizar o contrato: o status e os itens na tela podem ser os de antes da operação.
-            <button type="button" class="btn btn-sm btn-light ml-2" (click)="recarregar()">Tentar de novo</button>
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="recarregar()">Tentar novamente</button>
           </div>
         }
         @if (emissaoDemorou) {
           <div class="alert alert-warning emissao-demorou" role="alert">
             A consulta dos adiantamentos está demorando mais que o normal. Nenhuma emissão foi iniciada agora.
-            <button type="button" class="btn btn-sm btn-light ml-2" (click)="confirmEmitirBoletos()">Tentar de novo</button>
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="confirmEmitirBoletos()">Tentar novamente</button>
           </div>
         }
         @if (erroEqualizacao) {
           <div class="alert alert-danger erro-equalizacao" role="alert">
             {{ erroEqualizacao }}
-            <button type="button" class="btn btn-sm btn-light ml-2" (click)="equalizarTitulos()">Tentar de novo</button>
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="equalizarTitulos()">Tentar novamente</button>
           </div>
         }
         @if (consultandoEqualizacao) {
@@ -187,7 +187,7 @@
         @if (encerramentoDemorou) {
           <div class="alert alert-warning encerramento-demorou" role="alert">
             A consulta do cancelamento está demorando mais que o normal. Nada foi cancelado.
-            <button type="button" class="btn btn-sm btn-light ml-2" (click)="encerrarContrato()">Tentar de novo</button>
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="encerrarContrato()">Tentar novamente</button>
           </div>
         }
         <dl class="row">
@@ -658,7 +658,7 @@
           <small class="d-block text-danger erro-negociacao-minuta" role="status">
             {{ gerarPdfComponent.motivoErro }} Forma de pagamento, parcelamento, endereço e CPF/CNPJ saem em branco na minuta.
             @if (!gerarPdfComponent.semAcesso) {
-              <button type="button" class="btn btn-link btn-sm p-0" (click)="gerarPdfComponent.carregaNegociacao()">Tentar de novo</button>
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="gerarPdfComponent.carregaNegociacao()">Tentar novamente</button>
             }
           </small>
         }
