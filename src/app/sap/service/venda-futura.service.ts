@@ -30,6 +30,17 @@ export interface ClienteMinuta {
   enderecoEntrega : { logradouro : string | null, numero : string | null, bairro : string | null, cidade : string | null, estado : string | null } | null
 }
 
+/** Endereco de entrega do cliente, para a retirada. `padrao`: o que a tela ja traz escolhido; so um da lista. */
+export interface EnderecoEntregaContrato {
+  AddressName : string | null
+  AddressType : string | null
+  Street : string | null
+  StreetNo : string | null
+  ZipCode : string | null
+  U_Localidade : number | null
+  padrao : boolean
+}
+
 export interface PreviaAdiantamentos {
   total: number;
   saldo: number;
@@ -67,6 +78,11 @@ export class VendaFuturaService{
     /** Pagamento do pedido de origem e dados do cliente, para a minuta do contrato. */
     negociacao(docEntry : number): Observable<NegociacaoContrato> {
       return aguardarPrevia(this.http.get<NegociacaoContrato>(`${this.url}/${docEntry}/negociacao`, this.erroNaTela()))
+    }
+
+    /** Lista vazia = cliente sem endereco de entrega; leitura que falha vem como erro. */
+    enderecosEntrega(docEntry : number): Observable<EnderecoEntregaContrato[]> {
+      return aguardarPrevia(this.http.get<EnderecoEntregaContrato[]>(`${this.url}/${docEntry}/enderecos-entrega`, this.erroNaTela()))
     }
 
     get(id : string): Observable<VendaFutura> {

@@ -18,12 +18,15 @@
             @if (carregandoEnderecos) {
               <small class="text-muted d-block">
                 <i class="fas fa-sync fa-spin"></i> Carregando endereços...
+                <app-sap-lento></app-sap-lento>
               </small>
             }
             @if (erroEnderecos) {
               <div class="alert alert-danger erro-enderecos" role="alert">
-                Não foi possível carregar os endereços do cliente. Sem escolher um, a retirada usa o endereço padrão.
-                <button type="button" class="btn btn-sm btn-light" (click)="carregaEnderecos()">Tentar novamente</button>
+                {{ erroEnderecos }}
+                @if (!semAcessoEnderecos) {
+                  <button type="button" class="btn btn-sm btn-light" (click)="carregaEnderecos()">Tentar novamente</button>
+                }
               </div>
             }
             @if (!carregandoEnderecos && !erroEnderecos && enderecosEntrega.length == 0) {

@@ -29,6 +29,7 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
     ['adiantamentos', () => TestBed.inject(DownPaymentService).getByContrato(7), 'http://b/down-payment/contrato-venda-futura/7', []],
     ['pedidos', () => TestBed.inject(FutureDeliverySalesService).getPedidosByContrato(7), 'http://b/future-sales/pedidos/7', []],
     ['negociação', () => vf().negociacao(7), `${VF}/7/negociacao`, {}],
+    ['endereços de entrega', () => vf().enderecosEntrega(7), `${VF}/7/enderecos-entrega`, []],
     ['candidatos ao vínculo', () => TestBed.inject(AdiantamentoContratoService).previaVinculo(7, [1, 2]), `${VF}/7/adiantamentos/candidatos?substituir=1,2`, {}],
     ['prévia da equalização', () => TestBed.inject(AdiantamentoContratoService).previaEqualizacao(7), `${VF}/7/adiantamentos/equalizacao/previa`, {}],
     ['itens da devolução', () => TestBed.inject(DevolucaoEntregaService).itens(7, 9), `${VF}/7/entregas/9/devolucao/itens`, {}],

@@ -5,6 +5,7 @@ import { Column } from '../../../../shared/components/table/column.model';
 import { DownPaymentService } from '../../../service/DownPaymentService';
 
 import * as $ from 'jquery';
+import { Subscription } from 'rxjs';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { Option } from '../../../model/form/option';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
@@ -12,9 +13,8 @@ import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
 import { chaveGuardada, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
-import { envioIncerto, semSessao, textoDoServidor } from '../mensagem-erro';
+import { envioIncerto, mensagemErroVendaFutura, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
-import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 
 interface RascunhoRetirada { itens: Array<ItemRetirada>; dtEntrega?: any; endereco: string | null; em: number; }
 
@@ -183,14 +183,17 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   enderecosEntrega: Array<Option> = new Array();
   enderecoEntrega: BPAddress = null;
   carregandoEnderecos = false;
-  /** A leitura falhou: nao quer dizer que o cliente nao tenha endereco. */
-  erroEnderecos = false;
+  /** Por que a leitura falhou: nao quer dizer que o cliente nao tenha endereco. */
+  erroEnderecos: string | null = null;
+  /** Quem nao pode retirar neste contrato nao ganha nada tentando de novo. */
+  semAcessoEnderecos = false;
+  private enderecoPadrao: BPAddress | null = null;
+  private leituraEnderecos: Subscription | undefined;
   /** O endereco faz parte do envio guardado: a lista que chega depois nao pode troca-lo pelo padrao. */
   private manterEndereco = false;
 
   constructor(
     private alertService: AlertService,
-    private businessPartnerService : BusinessPartnerService,
     private service : VendaFuturaService){
 
   }
@@ -201,39 +204,42 @@ export class RetiradaComponent implements OnInit, OnDestroy {
 
   /** A pergunta aberta nao pode ficar na tela depois de sair do contrato. */
   ngOnDestroy(): void {
+    this.leituraEnderecos?.unsubscribe();
     if (this.decisao || this.confirmando) this.alertService.fechar();
   }
 
-  /**
-   * Enderecos de ENTREGA do cliente do contrato. O default e o da localidade do contrato, como na minuta; sem ele, o
-   * primeiro.
-   */
+  /** Enderecos de ENTREGA do cliente do contrato; o servidor marca o padrao com a mesma regra da minuta. */
   carregaEnderecos(){
-    const cardCode = this.vendaFutura?.U_cardCode
-    if(!cardCode)
+    const docEntry = this.vendaFutura?.DocEntry
+    if(docEntry == null)
       return
+    this.leituraEnderecos?.unsubscribe()
     this.carregandoEnderecos = true
-    this.erroEnderecos = false
-    this.businessPartnerService.get(cardCode, true).subscribe({
-      next : bp => {
-        this.enderecosEntrega = bp.getAddressOptions('bo_ShipTo')
+    this.erroEnderecos = null
+    this.semAcessoEnderecos = false
+    this.leituraEnderecos = this.service.enderecosEntrega(docEntry).subscribe({
+      next : lista => {
+        const enderecos = lista.map(({ padrao, ...dados }) => ({ padrao, endereco: Object.assign(new BPAddress(null), dados) }))
+        this.enderecoPadrao = enderecos.find(it => it.padrao)?.endereco ?? null
+        this.enderecosEntrega = enderecos.map(({ endereco }) => new Option(endereco as any, endereco.toString()))
         this.enderecoEntrega = this.manterEndereco
           ? this.enderecoPorNome(this.enderecoEntrega?.AddressName) ?? this.enderecoEntrega
-          : this.enderecoPadrao()
+          : this.enderecoPadrao
         this.carregandoEnderecos = false
       },
-      error : () => { this.carregandoEnderecos = false; this.erroEnderecos = true }
+      error : e => {
+        this.carregandoEnderecos = false
+        this.semAcessoEnderecos = e?.status === 403
+        this.erroEnderecos = this.semAcessoEnderecos
+          ? mensagemErroVendaFutura(e, 'Você não tem permissão para criar retirada neste contrato.')
+          : 'Não foi possível carregar os endereços do cliente. Sem escolher um, a retirada usa o endereço padrão.'
+      }
     })
   }
 
   private get enderecos(): Array<BPAddress> { return this.enderecosEntrega.map(it => it.value as unknown as BPAddress) }
 
   private enderecoPorNome(nome: string | undefined): BPAddress | undefined { return this.enderecos.find(it => it.AddressName === nome) }
-
-  private enderecoPadrao(): BPAddress | null {
-    const localidade = this.vendaFutura.U_Localidade
-    return this.enderecos.find(it => localidade != null && Number(it.U_Localidade) === Number(localidade)) ?? this.enderecos[0] ?? null
-  }
 
   selecionaEndereco($event){
     this.enderecoEntrega = $event
@@ -371,7 +377,7 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     this.itensRetirados = [];
     this.envio = null;
     this.apagar(this.nomeDoRascunho);
-    if (this.manterEndereco) { this.manterEndereco = false; this.enderecoEntrega = this.enderecoPadrao(); }
+    if (this.manterEndereco) { this.manterEndereco = false; this.enderecoEntrega = this.enderecoPadrao; }
     this.clearForm();
   }
 

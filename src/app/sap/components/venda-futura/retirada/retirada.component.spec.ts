@@ -2,12 +2,12 @@ import { chaveGuardada, guardadasCom } from '../../../../core/guardados-por-usua
 import { RetiradaComponent } from './retirada.component';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
-import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
+import { SapLentoComponent } from '../../../../shared/components/sap-lento/sap-lento.component';
+import { aguardarPrevia } from '../../../service/aguardar-operacao';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
-import { Option } from '../../../model/form/option';
-import { BPAddress, BusinessPartner } from '../../../model/business-partner/business-partner';
+import { BPAddress } from '../../../model/business-partner/business-partner';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
@@ -24,7 +24,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     const alert = { confirm: jasmine.createSpy().and.resolveTo({ isConfirmed: true }), info: jasmine.createSpy().and.resolveTo({}),
       atencao: jasmine.createSpy().and.resolveTo({}), error: jasmine.createSpy().and.resolveTo({}), escolher: jasmine.createSpy().and.resolveTo({ isConfirmed: true }) };
     const service = { retirar: jasmine.createSpy().and.returnValue(of({})) };
-    const c = new RetiradaComponent(alert as any, {} as any, service as any);
+    const c = new RetiradaComponent(alert as any, service as any);
     c.vendaFutura = contrato([10], 3);
     c.selectedItem = c.vendaFutura.AR_CF_LINHACollection[0];
     return { c, alert, service };
@@ -75,7 +75,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   });
   it('tela: a opção reservada vem desligada; sem ler as autorizações, avisa já ao abrir que o saldo pode ser menor', () => {
     TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
-      providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
+      providers: [{ provide: AlertService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
     const tela = (v: VendaFutura, selecionar = true) => {
       const f = TestBed.createComponent(RetiradaComponent); f.componentInstance.vendaFutura = v;
       f.componentInstance.selectedItem = selecionar ? v.AR_CF_LINHACollection[0] : null; f.detectChanges(); return f.nativeElement as HTMLElement;
@@ -89,7 +89,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   });
   it('enquanto lê o saldo avisa; se falhar, mostra o erro e deixa tentar de novo', () => {
     TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
-      providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
+      providers: [{ provide: AlertService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
     const abrir = (carregando: boolean, erro: boolean) => {
       const f = TestBed.createComponent(RetiradaComponent);
       f.componentRef.setInput('carregandoSaldo', carregando); f.componentRef.setInput('erroSaldo', erro); f.detectChanges();
@@ -187,8 +187,8 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       t.service.retirar.and.returnValue(throwError(() => ({ status: 504, error: null }))); await t.c.salvarPedido(); return t;
     };
     const listaDeEnderecos = (c: RetiradaComponent, ...nomes: string[]) => {
-      (c as any).businessPartnerService = { get: () => of({ getAddressOptions: () => nomes.map(n => new Option(new BPAddress(n) as any, n)) }) };
-      c.vendaFutura.U_cardCode = 'C1'; c.carregaEnderecos();
+      (c as any).service.enderecosEntrega = () => of(nomes.map((AddressName, i) => ({ AddressName, padrao: i === 0 })));
+      c.carregaEnderecos();
     };
 
     for (const ordem of ['antes', 'depois'])
@@ -325,27 +325,37 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(alert.confirm.calls.mostRecent().args[0]).toContain('saldo restante: 1');
     expect(service.retirar).toHaveBeenCalled();
   });
-  it('endereço: começa no da localidade do contrato; sem ele, no primeiro', () => {
-    const escolhido = (U_Localidade: any) => {
-      const bp = Object.assign(new BusinessPartner(), { BPAddresses: [
-        { AddressName: 'COBRANCA', AddressType: 'bo_BillTo', U_Localidade: 5 }, { AddressName: 'MATRIZ', AddressType: 'bo_ShipTo', U_Localidade: 4 },
-        { AddressName: 'FAZENDA', AddressType: 'bo_ShipTo', U_Localidade: 5 }] });
-      const c = new RetiradaComponent({} as any, { get: () => of(bp) } as any, {} as any);
-      c.vendaFutura = Object.assign(new VendaFutura(), { U_cardCode: 'C1', U_Localidade }); c.ngOnInit();
-      return c.enderecoEntrega.AddressName;
-    };
-    expect(escolhido(5)).toBe('FAZENDA'); expect(escolhido('5')).toBe('FAZENDA'); expect(escolhido(9)).toBe('MATRIZ'); expect(escolhido(null)).toBe('MATRIZ');
+  const endereco = (AddressName: string, padrao = false) => ({ AddressName, AddressType: 'bo_ShipTo', Street: 'RUA EXEMPLO', StreetNo: null, ZipCode: null, U_Localidade: 5, padrao });
+  function comEnderecos(...respostas: Observable<any>[]) {
+    const enderecosEntrega = jasmine.createSpy('enderecosEntrega').and.returnValues(...respostas);
+    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent, SapLentoComponent], imports: [FormsModule],
+      providers: [{ provide: AlertService, useValue: {} }, { provide: VendaFuturaService, useValue: { enderecosEntrega } }] });
+    const f = TestBed.createComponent(RetiradaComponent); const tela: HTMLElement = f.nativeElement;
+    f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { DocEntry: 77 })); f.detectChanges();
+    return { f, c: f.componentInstance, tela, enderecosEntrega, ver: () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); } };
+  }
+  it('endereço: começa no que o servidor marcou como padrão, e a marca não fica no endereço', () => {
+    const { c, tela, enderecosEntrega } = comEnderecos(of([endereco('MATRIZ'), endereco('FAZENDA', true)]));
+    expect(enderecosEntrega).toHaveBeenCalledOnceWith(77); expect(c.enderecoEntrega.AddressName).toBe('FAZENDA');
+    expect(c.enderecoEntrega).toBe(c.enderecosEntrega[1].value as any); expect('padrao' in c.enderecoEntrega).toBeFalse();
+    expect(tela.textContent).toContain('Entrega | MATRIZ | RUA EXEMPLO | - | -');
   });
   it('endereços que não carregam: diz que falhou, sem dizer que o cliente não tem, e tenta de novo', () => {
-    const get = jasmine.createSpy('get').and.returnValues(throwError(() => ({ status: 504 })), of(new BusinessPartner()));
-    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
-      providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: { get } }, { provide: VendaFuturaService, useValue: {} }] });
-    const f = TestBed.createComponent(RetiradaComponent); const tela: HTMLElement = f.nativeElement;
-    f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { U_cardCode: 'C1' })); f.detectChanges();
-    expect(get).toHaveBeenCalledWith('C1', true); // sem o alerta global: a leitura roda ao abrir o contrato
+    const { tela, ver } = comEnderecos(throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } })), of([]));
     expect(tela.textContent).toContain('Não foi possível carregar os endereços'); expect(tela.textContent).not.toContain('não possui endereço');
-    tela.querySelector<HTMLButtonElement>('.erro-enderecos button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+    tela.querySelector<HTMLButtonElement>('.erro-enderecos button').click(); ver();
     expect(tela.querySelector('.erro-enderecos')).toBeNull(); expect(tela.textContent).toContain('não possui endereço');
+  });
+  it('quem não pode retirar neste contrato vê o motivo do servidor, sem tentar de novo', () => {
+    const { tela } = comEnderecos(throwError(() => ({ status: 403, error: { mensagem: 'Contrato de outro vendedor.' } })));
+    expect(tela.querySelector('.erro-enderecos').textContent.trim()).toBe('Contrato de outro vendedor.');
+    expect(tela.querySelector('.erro-enderecos button')).toBeNull(); expect(tela.textContent).not.toContain('não possui endereço');
+  });
+  it('enquanto lê os endereços avisa, também que o SAP está lento; sair cancela a leitura', () => {
+    const lenta = new Subject<any>(); const { f, tela, ver } = comEnderecos(lenta); expect(tela.textContent).toContain('Carregando endereços');
+    const outra = aguardarPrevia(throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }))).subscribe({ error: () => undefined });
+    ver(); expect(tela.textContent).toContain('O SAP está lento'); outra.unsubscribe();
+    f.destroy(); expect(lenta.observed).toBeFalse();
   });
   it('retirada segura por uma regra de autorização não é anunciada como criada', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
