@@ -5,6 +5,7 @@ describe('PdfService.baixarPdfPaginado', () => {
 
   function conteudoLongo(): HTMLElement {
     const el = document.createElement('div');
+    el.className = 'pdf-spec-conteudo';
     el.innerHTML = '<h1>MINUTA</h1>' + '<p>linha de texto da minuta</p>'.repeat(150);
     document.body.appendChild(el);
     return el;
@@ -12,13 +13,13 @@ describe('PdfService.baixarPdfPaginado', () => {
 
   it('gera sem erro em uma pagina e em varias, e remove a copia fora da tela', async () => {
     const el = conteudoLongo();
-    const filhosAntes = document.body.children.length;
+    try {
+      await new PdfService().baixarPdfPaginado(el, 'uma.pdf', true);
+      await new PdfService().baixarPdfPaginado(el, 'varias.pdf');
 
-    await new PdfService().baixarPdfPaginado(el, 'uma.pdf', true);
-    await new PdfService().baixarPdfPaginado(el, 'varias.pdf');
-
-    expect(document.body.children.length).toBe(filhosAntes);
-    el.remove();
+      // so o original: contar tudo no body dependia do que outros testes deixam (ou tiram) enquanto este roda
+      expect(Array.from(document.querySelectorAll('.pdf-spec-conteudo'))).toEqual([el]);
+    } finally { el.remove(); }
   }, 60000);
 
   it('nome de arquivo sem caracteres proibidos', () => {
