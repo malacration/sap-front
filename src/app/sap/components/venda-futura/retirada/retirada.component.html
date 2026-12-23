@@ -105,7 +105,8 @@
       @if (itensRetirados?.length > 0) {
         <div class="row">
           <div class="col">
-            <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="loadingSalvar || confirmando">Criar Pedido de Retirada</button>
+            <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="loadingSalvar || confirmando || carregandoEnderecos">Criar Pedido de Retirada</button>
+            @if (carregandoEnderecos) { <small class="d-block text-muted aguarda-enderecos">Aguarde carregar os endereços de entrega.</small> }
           </div>
         </div>
       }

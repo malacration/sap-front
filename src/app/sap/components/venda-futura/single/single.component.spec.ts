@@ -21,7 +21,6 @@ import { FormsModule } from '@angular/forms';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
-import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 import { RetiradaComponent } from '../retirada/retirada.component';
 import { TrocaComponent } from '../troca/troca.component';
 import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
@@ -1217,7 +1216,6 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     const alerta = jasmine.createSpyObj('AlertService', ['confirm', 'fechar']); alerta.confirm.and.returnValue(new Promise(() => undefined));
     TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, ModalComponent, RetiradaComponent, SelectComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
       providers: [BsModalService, { provide: AlertService, useValue: alerta }, { provide: AuthService, useValue: { hasRole: () => true } },
-        { provide: BusinessPartnerService, useValue: { get: () => new Subject() } },
         ...[DownPaymentService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService].map(provide => ({ provide, useValue: {} }))] });
     spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
     // o conteudo projetado no dialogo nao aparece na arvore do fixture

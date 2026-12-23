@@ -295,7 +295,8 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   }
 
   async salvarPedido(){
-    if (this.loadingSalvar || this.confirmando || !this.itensRetirados.length) return;
+    // sem esperar a lista, a retirada iria sem o endereco que a tela escolheria
+    if (this.loadingSalvar || this.confirmando || this.carregandoEnderecos || !this.itensRetirados.length) return;
     const assinatura = this.assinatura();
     if (this.enviadas.some(it => venceu(it.em))) {
       // aba aberta alem do prazo: o servidor ja esqueceu a chave, e repetir criaria outra

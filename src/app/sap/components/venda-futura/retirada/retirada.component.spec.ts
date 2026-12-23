@@ -10,6 +10,7 @@ import { SelectComponent } from '../../../../shared/components/select/select.com
 import { BPAddress } from '../../../model/business-partner/business-partner';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
+import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 
 describe('RetiradaComponent - quantidade e confirmação', () => {
@@ -350,6 +351,18 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     const { tela } = comEnderecos(throwError(() => ({ status: 403, error: { mensagem: 'Contrato de outro vendedor.' } })));
     expect(tela.querySelector('.erro-enderecos').textContent.trim()).toBe('Contrato de outro vendedor.');
     expect(tela.querySelector('.erro-enderecos button')).toBeNull(); expect(tela.textContent).not.toContain('não possui endereço');
+  });
+  it('só cria a retirada depois que a leitura dos endereços termina, com lista, vazia ou com erro', async () => {
+    const fins: ((r: Subject<any>) => void)[] = [r => r.next([endereco('FAZENDA', true)]), r => r.next([]), r => r.error({ status: 504 })];
+    for (const terminar of fins) {
+      const lenta = new Subject<any>(); const { c, tela, ver } = comEnderecos(lenta); const confirm = jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false });
+      (c as any).alertService = { confirm }; c.vendaFutura = contrato([10], 3); c.itensRetirados = [new ItemRetirada('A', 2, 'Produto', 1)]; ver();
+      const botao = () => tela.querySelector<HTMLButtonElement>('.btn-primary');
+      expect(botao().disabled).toBeTrue(); expect(tela.querySelector('.aguarda-enderecos')).not.toBeNull();
+      await c.salvarPedido(); expect(confirm).not.toHaveBeenCalled();
+      terminar(lenta); ver(); expect(botao().disabled).toBeFalse(); expect(tela.querySelector('.aguarda-enderecos')).toBeNull();
+      await c.salvarPedido(); expect(confirm).toHaveBeenCalledTimes(1); TestBed.resetTestingModule();
+    }
   });
   it('enquanto lê os endereços avisa, também que o SAP está lento; sair cancela a leitura', () => {
     const lenta = new Subject<any>(); const { f, tela, ver } = comEnderecos(lenta); expect(tela.textContent).toContain('Carregando endereços');
