@@ -722,6 +722,10 @@ export class VendaFuturaSingleComponent implements OnInit {
     });
   }
 
+  /**
+   * Numa retomada, `documentos` traz os adiantamentos do plano inteiro, inclusive os da tentativa anterior, mas so as
+   * devolucoes desta: o texto nao pode dizer que tudo e desta tentativa.
+   */
   private terminarEqualizacao(op: OperacaoContrato): void {
     this.equalizando = false;
     if (op.codigo === 'PREVIA_DIVERGENTE') {
@@ -732,7 +736,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       const feitos = (op.documentos ?? []).map(d => `• ${d.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Adiantamento'} Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
       this.alertService.atencao([
         this.mensagemOperacao(op, 'A equalização foi interrompida antes de terminar.'),
-        feitos && `Documentos gravados nesta tentativa:\n${feitos}`,
+        feitos && `Documentos já gravados (devoluções, só as desta tentativa):\n${feitos}`,
         'Execute “Equalizar títulos financeiros” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Equalização incompleta');
     } else if (op.situacao !== 'CONCLUIDO') {
@@ -744,7 +748,7 @@ export class VendaFuturaSingleComponent implements OnInit {
       const msg = [`Títulos equalizados.`, de('DEVOLUCAO') && `Devoluções: ${de('DEVOLUCAO')}.`,
         de('ADIANTAMENTO') && `Adiantamentos novos: ${de('ADIANTAMENTO')}.`,
         semBoleto && `Sem boleto no BankPlus (gere pela cobrança): ${semBoleto}.`,
-        op.documentos.length && 'Esses são os documentos desta tentativa. Todos estão na aba Histórico.'].filter(Boolean).join('\n');
+        op.documentos.length && 'Adiantamentos do plano e devoluções feitas nesta tentativa. Todos os documentos estão na aba Histórico.'].filter(Boolean).join('\n');
       if (semBoleto) this.alertService.atencao(msg); else this.alertService.info(msg);
     }
     this.carregarBoletos();

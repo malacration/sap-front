@@ -675,7 +675,7 @@ describe('Equalização - resultado do servidor', () => {
     await new Promise(r => setTimeout(r));
     expect(c.adiantamentoContratoService.equalizar).toHaveBeenCalledOnceWith(1, 'r');
   });
-  it('sucesso diz que os documentos são desta tentativa e aponta o histórico; sem documentos, não', async () => {
+  it('sucesso separa adiantamentos do plano de devoluções desta tentativa e aponta o histórico; sem documentos, não', async () => {
     const texto = async (documentos: any[]) => {
       const c = montar({}, { situacao: 'CONCLUIDO', documentos }); c.alertService.info = jasmine.createSpy('info');
       await new Promise(r => setTimeout(r));
@@ -683,14 +683,14 @@ describe('Equalização - resultado do servidor', () => {
     };
     expect(await texto([{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }, { tipo: 'ADIANTAMENTO', docEntry: 6, docNum: 60 }])).toBe(
       'Títulos equalizados.\nDevoluções: Nº 50 (DocEntry 5).\nAdiantamentos novos: Nº 60 (DocEntry 6).\n' +
-      'Esses são os documentos desta tentativa. Todos estão na aba Histórico.');
+      'Adiantamentos do plano e devoluções feitas nesta tentativa. Todos os documentos estão na aba Histórico.');
     expect(await texto([])).toBe('Títulos equalizados.');
   });
   it('gravação parcial lista o que foi feito e orienta a executar de novo', async () => {
     const c = montar({}, { codigo: 'GRAVADO_PARCIAL', mensagem: 'Emissão falhou.', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }] });
     await new Promise(r => setTimeout(r));
     const texto = c.alertService.atencao.calls.mostRecent().args[0];
-    expect(texto).toContain('Devolução Nº 50 (DocEntry 5)'); expect(texto).toContain('de novo');
+    expect(texto).toContain('Documentos já gravados (devoluções, só as desta tentativa):\n• Devolução Nº 50 (DocEntry 5)'); expect(texto).toContain('de novo');
     expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
   });
 });
