@@ -63,6 +63,13 @@ describe('VendaFutura - saldo por item', () => {
     expect(a1.descricaoNaLista).not.toBe(a2.descricaoNaLista); expect(b.descricaoNaLista).toBe(b.U_description);
     c.definirSaldo(null); expect(textos(c.produtos[2])).toEqual(['—', '—']);
   });
+  it('numera as linhas do item pelo LineId, em qualquer ordem de resposta', () => {
+    const [a0, b, a2, a10] = [linha(0, 'A', 10), linha(1, 'B', 5), linha(2, 'A', 4), linha(10, 'A', 3)];
+    const c = new VendaFutura(); c.definirItens([a10, a2, b, a0]); c.definirSaldo([saldo('A', 17, 0), saldo('B', 5, 0)]);
+    expect([a0, a2, a10, b].map(l => l.posicaoNoItem)).toEqual([1, 2, 3, 1]);
+    expect(c.AR_CF_LINHACollection).toEqual([a0, b, a2, a10]);
+    expect(c.produtos.filter(l => l instanceof LinhaItem)).toEqual([a0, a2, a10, b]);
+  });
   it('entregue a mais mostra 0; o reservado só desconta da retirada', () => {
     const c = new VendaFutura(); const linhas = [linha(0, 'A', 10), linha(1, 'B', 1)]; c.definirItens(linhas);
     c.definirSaldo([saldo('A', 10, 12), { item: 'B', contratado: 1, entregue: 0.7, reservado: 0.1, aEntregar: 0.3 }]);

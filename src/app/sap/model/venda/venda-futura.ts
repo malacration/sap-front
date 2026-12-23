@@ -104,6 +104,8 @@ export class VendaFutura {
   }
 
   private ligarSaldo(): void {
+    // Pela linha do contrato, e nao pela ordem da resposta: o "linha N" precisa ser o mesmo do historico da troca, no servidor.
+    this.AR_CF_LINHACollection = this.AR_CF_LINHACollection && [...this.AR_CF_LINHACollection].sort((a, b) => (a.LineId ?? -1) - (b.LineId ?? -1));
     const porItem = new Map<string, LinhaItem[]>();
     (this.AR_CF_LINHACollection ?? []).forEach(it => porItem.set(it.U_itemCode, [...(porItem.get(it.U_itemCode) ?? []), it]));
     this.produtos = [...porItem].flatMap(([item, linhas]) => {
@@ -278,7 +280,7 @@ export class LinhaItem {
   /** Saldo do ITEM no contrato, igual em todas as linhas dele. Nulo = nao se sabe. */
   saldo: SaldoItemContrato | null = null;
   itemRepetido = false;
-  /** 1, 2...: ordem entre as linhas do mesmo item, a mesma da aba Produtos. */
+  /** 1, 2...: ordem do LineId entre as linhas do mesmo item, a mesma da aba Produtos e do historico da troca. */
   posicaoNoItem = 1;
 
   get total() {
