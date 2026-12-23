@@ -1176,6 +1176,17 @@ describe('VendaFuturaSingleComponent - aba Produtos', () => {
 });
 
 describe('VendaFuturaSingleComponent - aba Histórico', () => {
+  it('a camada da emissão cobre o cabeçalho fixo da tabela de produtos', () => {
+    const servicos = [DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService];
+    TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, TabsComponent, TabComponent, TableComponent, SafeHtmlDirective], schemas: [NO_ERRORS_SCHEMA],
+      providers: [...servicos.map(provide => ({ provide, useValue: {} })), { provide: AuthService, useValue: { hasRole: () => false } }] });
+    spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+    const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 700, U_status: 'aberto' }); c.loadingSaldo = false; c.loadingCriaBoletos = true; f.detectChanges();
+    const titulo = f.nativeElement.querySelector('app-tabs thead th') as HTMLElement; expect(getComputedStyle(titulo).zIndex).toBe('1030');
+    titulo.scrollIntoView({ block: 'center' }); const { left, top, width, height } = titulo.getBoundingClientRect();
+    expect(document.elementFromPoint(left + width / 2, top + height / 2).closest('.overlay-emissao')).not.toBeNull();
+  });
   it('só consulta o histórico quando a aba abre, e de novo a cada abertura', () => {
     const listar = jasmine.createSpy('listar').and.returnValue(of([]));
     const servicos = [DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService];

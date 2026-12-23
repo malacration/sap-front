@@ -124,6 +124,8 @@
 .card-body dd { min-width: 0; overflow-wrap: anywhere; }
 // as tabelas das abas ficam dentro de um dd: ali a quebra em qualquer letra partia "Fechado" e "R$ 1.250,00"
 .card-body dd app-tabs { overflow-wrap: normal; }
+// O cabecalho fixo das tabelas (z-index 1030/1040) vale so dentro das abas: solto, cobria o texto da camada de carregamento (50).
+app-tabs { display: block; isolation: isolate; }
 
 // Celular: o menu ocupa a largura do cabecalho, abaixo dos botoes, em vez de sair da tela a partir do botao.
 @media (max-width: 767.98px) {
