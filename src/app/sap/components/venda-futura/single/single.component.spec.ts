@@ -335,7 +335,8 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     alerts.confirm.and.resolveTo({ isConfirmed: false });
     c.confirmEmitirBoletos(); await Promise.resolve();
     c.confirmEmitirBoletos(); await Promise.resolve();
-    expect(JSON.parse(localStorage.getItem(chave)!).chave).toBe(saved.chave);
+    const agora = JSON.parse(localStorage.getItem(chave)!); expect(agora.chave).toBe(saved.chave);
+    expect(agora.em).toBe(saved.em); expect(Date.now() - saved.em).toBeLessThan(5000); // repetir nao renova o prazo da chave
     expect(service.iniciarEmissao).toHaveBeenCalledTimes(3); expect(c.temEmissaoPendente).toBeTrue();
   });
   it('fails closed when saved state is malformed, unless the user discards it', async () => {

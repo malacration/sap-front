@@ -1,4 +1,4 @@
-import { apagarGuardadosDeOutros, chaveGuardada, usuarioDoToken } from './guardados-por-usuario';
+import { apagarGuardadosVencidos, chaveGuardada, usuarioDoToken } from './guardados-por-usuario';
 
 describe('guardados por usuario', () => {
   const entrar = (corpo: any) => localStorage.setItem('token', `x.${btoa(unescape(encodeURIComponent(JSON.stringify(corpo)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')}.y`);
@@ -15,12 +15,14 @@ describe('guardados por usuario', () => {
     localStorage.removeItem('token'); expect(usuarioDoToken()).toBeNull();
   });
 
-  it('ao entrar ficam as entradas do proprio usuario e o que nao e da venda futura', () => {
-    const minha = chaveGuardada('1', 'retirada:5'); const outras = [chaveGuardada('12', 'retirada:5'), chaveGuardada('1:x', 'retirada:5'), chaveGuardada(null, 'retirada:5')];
-    const antigas = ['retirada:5', 'devolucao-entrega:1:2', 'emissao-adiantamentos:5'];
-    for (const k of [minha, ...outras, ...antigas, 'auth_config_cache']) localStorage.setItem(k, 'v');
-    apagarGuardadosDeOutros(); expect(localStorage.length).toBe(8); // sem sessao nao se sabe quem entrou
-    entrar({ jti: '1' }); apagarGuardadosDeOutros();
-    expect(Object.keys(localStorage).sort()).toEqual(['auth_config_cache', 'token', minha].sort());
+  it('ao abrir saem as vencidas de qualquer usuario e as sem dono; o resto fica, com ou sem sessao', () => {
+    const agora = Date.now(); spyOn(Date, 'now').and.returnValue(agora); const dia = 24 * 3600 * 1000;
+    const com = (usuario: string, nome: string, em: number) => { const k = chaveGuardada(usuario, nome); localStorage.setItem(k, JSON.stringify({ chave: 'k', em })); return k; };
+    const ficam = [com('1', 'retirada:5', agora), com('2', 'devolucao-entrega:1:2', agora - dia + 1)];
+    for (const nome of ['retirada:6', 'devolucao-entrega:1:3', 'emissao-adiantamentos:6']) { com('1', nome, agora - dia); com('2', nome, agora - 2 * dia); }
+    for (const k of ['retirada:5', 'devolucao-entrega:1:2', 'emissao-adiantamentos:5']) localStorage.setItem(k, JSON.stringify({ em: agora }));
+    const ilegivel = chaveGuardada('1', 'emissao-adiantamentos:7'); localStorage.setItem(ilegivel, ''); localStorage.setItem('auth_config_cache', '{"em":1}');
+    apagarGuardadosVencidos();
+    expect(Object.keys(localStorage).sort()).toEqual([...ficam, ilegivel, 'auth_config_cache'].sort());
   });
 });

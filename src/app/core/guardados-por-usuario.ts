@@ -1,8 +1,10 @@
 /**
- * Entradas do localStorage que pertencem a quem esta logado: `vf:<usuario>:<nome>`. Outro login no mesmo navegador nao as le,
- * e as dos outros usuarios sao apagadas quando ele entra.
+ * Entradas do localStorage que pertencem a quem esta logado: `vf:<usuario>:<nome>`, em JSON com a data em `em`. Outro login no
+ * mesmo navegador nao as le; elas esperam o dono ate vencer.
  */
 const PREFIXO = 'vf:';
+/** O tempo que o servidor lembra a chave de um pedido. */
+const VALIDADE_MS = 24 * 60 * 60 * 1000;
 /** Nomes usados antes de a chave levar o usuario: nao se sabe de quem sao. */
 const ANTIGAS = /^(retirada|devolucao-entrega|emissao-adiantamentos):/;
 
@@ -21,13 +23,17 @@ export function chaveGuardada(usuario: string | null, nome: string): string {
   return `${PREFIXO}${encodeURIComponent(usuario ?? '')}:${nome}`;
 }
 
-/** Ao entrar: apaga o que outros usuarios deixaram neste navegador. Sem sessao nao apaga nada. */
-export function apagarGuardadosDeOutros(): void {
-  const usuario = usuarioDoToken();
-  if (usuario == null) return;
+/** `em`: quando a chave do pedido foi criada. Passado o prazo o servidor ja a esqueceu, e repetir com ela criaria outro documento. */
+export function venceu(em: number): boolean { return Date.now() - em >= VALIDADE_MS; }
+
+/** Ao abrir o sistema: apaga o que venceu, de qualquer usuario, e as entradas sem dono. As sem data legivel ficam: a tela trata. */
+export function apagarGuardadosVencidos(): void {
   try {
-    const minhas = chaveGuardada(usuario, '');
-    Object.keys(localStorage).filter(it => ANTIGAS.test(it) || (it.startsWith(PREFIXO) && !it.startsWith(minhas)))
+    Object.keys(localStorage).filter(it => ANTIGAS.test(it) || (it.startsWith(PREFIXO) && venceu(dataDe(localStorage.getItem(it)))))
       .forEach(it => localStorage.removeItem(it));
   } catch { /* sem armazenamento: nada a apagar */ }
+}
+
+function dataDe(valor: string): number {
+  try { return Number(JSON.parse(valor)?.em ?? NaN); } catch { return NaN; }
 }

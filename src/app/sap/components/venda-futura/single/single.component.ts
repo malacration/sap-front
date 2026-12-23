@@ -33,7 +33,7 @@ const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO'
 const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => consulta.pipe(
   retry({ count: 5, delay: err => emAndamento(err) ? timer(INTERVALO_PREVIA_MS) : throwError(() => err) }));
 
-interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
+interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; }
 
 
 
@@ -515,7 +515,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
           const cryptoApi: any = globalThis.crypto;
           const chave = cryptoApi?.randomUUID ? cryptoApi.randomUUID() :
             'emissao-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-          const pedido: EmissaoPendente = { chave, valorConferido: Number(previa.saldo), tentativas: 0 };
+          const pedido: EmissaoPendente = { chave, valorConferido: Number(previa.saldo), tentativas: 0, em: Date.now() };
           try { localStorage.setItem(this.chaveEmissao(id), JSON.stringify(pedido)); }
           catch {
             this.loadingCriaBoletos = false;

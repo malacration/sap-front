@@ -92,6 +92,7 @@ describe('DevolucaoEntregaComponent', () => {
     c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
     const original = enviado;
     const reopened = criar({ devolverV2: (_c: number, _n: number, p: any) => { enviado = p; return of({ id: 'op', situacao: 'CONCLUIDO', documentos: [] }); } });
+    expect(Date.now() - JSON.parse(localStorage.getItem(storageKey)).em).toBeLessThan(5000);
     reopened.abrir(658, 270040);
     expect(reopened.podeConsultar).toBeFalse();
     reopened.enviarPendente();

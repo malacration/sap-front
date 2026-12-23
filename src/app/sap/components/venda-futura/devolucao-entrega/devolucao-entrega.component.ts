@@ -66,6 +66,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     try {
       const gravado = localStorage.getItem(this.chaveArmazenamento());
       this.pendente = gravado ? JSON.parse(gravado) : null;
+      if (this.pendente) delete (this.pendente as { em?: number }).em; // a data e so do navegador, nao vai no pedido
     } catch {
       this.pendente = null;
       this.erroPrevia = 'Não foi possível consultar a confirmação salva neste navegador.';
@@ -154,7 +155,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     this.perguntar(`Emitir a devolução fiscal estimada em ${this.moeda(pedido.previaEsperada!.valorDevolucao)}?${desfazer}`)
       .then(res => {
         if (!this.confirmou(res) || revisao !== this.revisao || !this.podeConfirmar) return;
-        try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify(pedido)); }
+        try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify({ ...pedido, em: Date.now() })); }
         catch { this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.'); return; }
         this.pendente = pedido;
         this.enviarPendente();

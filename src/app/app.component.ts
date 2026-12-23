@@ -12,7 +12,7 @@ import { OfflineContextService } from './core/offline/offline-context.service';
 import { OfflineCatalogService } from './core/offline/offline-catalog.service';
 import { OfflineQueueService } from './core/offline/offline-queue.service';
 import { AuthService } from './shared/service/auth.service';
-import { apagarGuardadosDeOutros } from './core/guardados-por-usuario';
+import { apagarGuardadosVencidos } from './core/guardados-por-usuario';
 
 @Component({
     selector: 'app-root',
@@ -42,9 +42,7 @@ export class AppComponent {
     private store: Store<AppState>) {}
 
   async ngOnInit() {
-    // no Keycloak o login recarrega a pagina; no login interno so ha o loginChange
-    apagarGuardadosDeOutros()
-    this.authService.loginChange$.subscribe(() => apagarGuardadosDeOutros())
+    apagarGuardadosVencidos()
 
     this.changeColors()
 

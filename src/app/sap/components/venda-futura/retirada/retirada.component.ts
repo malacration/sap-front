@@ -11,7 +11,7 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
-import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
+import { chaveGuardada, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { envioIncerto, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
@@ -80,8 +80,6 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   /** A ultima tentativa pode ter criado a cotacao. Os itens ficam, com a chave, ate criar ou descartar. */
   resultadoIncerto = false;
 
-  /** O servidor esquece a chave depois disto: o que estava guardado nao serve mais para repetir. */
-  private static readonly VALIDADE_CHAVE_MS = 24 * 60 * 60 * 1000;
   private readonly dono = usuarioDoToken();
   private get chaveArmazenamento(): string { return chaveGuardada(this.dono, `retirada:${this.vendaFutura.DocEntry}`); }
 
@@ -103,7 +101,7 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     let guardada: RascunhoRetirada | null = null;
     try { guardada = JSON.parse(localStorage.getItem(this.chaveArmazenamento) ?? 'null'); } catch { /* ilegivel: como se nao houvesse */ }
     if (!guardada?.itens?.length) return;
-    if (!(Date.now() - guardada.em < RetiradaComponent.VALIDADE_CHAVE_MS)) { this.esquecerGuardada(); return; }
+    if (venceu(guardada.em)) { this.esquecerGuardada(); return; }
     this.itensRetirados = guardada.itens.map(it => Object.assign(Object.create(ItemRetirada.prototype), it));
     this.dtEntrega = guardada.dtEntrega ?? undefined;
     this.envio = guardada.envio;
