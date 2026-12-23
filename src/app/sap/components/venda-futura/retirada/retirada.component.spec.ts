@@ -12,7 +12,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   /** Item A nas linhas com estas quantidades, com `aEntregar` por entregar no total. */
   function contrato(linhas: number[], aEntregar: number, reservado = 0, aguardandoAutorizacao: number | null = 0): VendaFutura {
     const contratado = linhas.reduce((s, q) => s + q, 0); const v = new VendaFutura();
-    v.definirItens(linhas.map((U_quantity, i) => Object.assign(new LinhaItem(), { LineId: i + 1, U_itemCode: 'A', U_description: 'Produto', U_quantity })));
+    v.definirItens(linhas.map((U_quantity, i) => Object.assign(new LinhaItem(), { LineId: i + 1, U_itemCode: 'A', U_description: 'Produto', U_quantity, U_precoNegociado: 65 + i })));
     v.definirSaldo([{ item: 'A', contratado, entregue: contratado - aEntregar, reservado, aEntregar, aguardandoAutorizacao }]);
     return v;
   }
@@ -35,11 +35,14 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     const [l1, l2] = c.vendaFutura.AR_CF_LINHACollection;
     expect([l1, l2].map(l => c.disponivel(l))).toEqual([8, 4]);
     c.selectedItem = l1; c.quantity = 6; c.validateEhAdiciona();
-    expect(c.disponivel(l2)).toBe(2); expect(c.filteredItems.map(o => o.description)).toEqual(['Produto - Máximo nesta linha: 2']);
+    expect(c.disponivel(l2)).toBe(2); expect(c.filteredItems.map(o => o.description.replace(/\s/g, ' '))).toEqual(['Produto (linha 2, R$ 66,00) - Máximo nesta linha: 2']);
     c.selectedItem = l2; c.quantity = 3; c.validateEhAdiciona();
     expect(c.erroQuantidade).toBeTruthy(); expect(c.itensRetirados.length).toBe(1);
     c.quantity = 2; c.validateEhAdiciona(); await c.salvarPedido();
-    expect(alert.confirm.calls.mostRecent().args[0].match(/saldo restante: 0/g).length).toBe(2);
+    const texto = alert.confirm.calls.mostRecent().args[0].replace(/\s/g, ' ');
+    expect(texto.match(/saldo restante: 0/g).length).toBe(2);
+    expect(texto).toContain('Produto (linha 1, R$ 65,00): 6'); expect(texto).toContain('Produto (linha 2, R$ 66,00): 2');
+    expect(c.itensRetirados.map(i => i.descricao)).toEqual(['Produto', 'Produto']);
   });
   it('desconta o que já está em outra retirada aberta; sem saldo lido não oferece item', () => {
     const { c } = criar(); c.vendaFutura = contrato([10], 8, 5);
@@ -54,6 +57,9 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(opcoes(8, 0, 8)).toEqual([['Produto - reservado em retiradas aguardando autorização', true]]);
     expect(opcoes(8, 5, 1)).toEqual([['Produto - Qtd: 2', false]]);
     expect(opcoes(0, 0)).toEqual([]);
+    c.vendaFutura = contrato([10, 4], 8, 8);
+    expect(c.filteredItems.map(o => o.description.replace(/\s/g, ' '))).toEqual([
+      'Produto (linha 1, R$ 65,00) - reservado em retiradas/pedidos abertos', 'Produto (linha 2, R$ 66,00) - reservado em retiradas/pedidos abertos']);
   });
   it('tela: a opção reservada vem desligada; sem saber das autorizações, avisa que o saldo pode ser menor', () => {
     TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],

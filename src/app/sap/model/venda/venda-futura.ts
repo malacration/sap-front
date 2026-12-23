@@ -92,11 +92,17 @@ export class VendaFutura {
   definirItens(itens: LinhaItem[]): void { this.AR_CF_LINHACollection = itens; this.ligarSaldo(); }
   definirSaldo(saldo: SaldoItemContrato[] | null): void { this.saldo = saldo; this.ligarSaldo(); }
 
+  /** Nome de um item escolhido na retirada ou na troca, pela linha do contrato de onde saiu. */
+  descricaoDoItem(item: ItemRetirada): string {
+    return this.AR_CF_LINHACollection?.find(it => it.LineId === item.LineId)?.descricaoNaLista ?? item.descricao;
+  }
+
   private ligarSaldo(): void {
     const porItem = new Map<string, LinhaItem[]>();
     (this.AR_CF_LINHACollection ?? []).forEach(it => porItem.set(it.U_itemCode, [...(porItem.get(it.U_itemCode) ?? []), it]));
     this.produtos = [...porItem].flatMap(([item, linhas]) => {
-      linhas.forEach(linha => {
+      linhas.forEach((linha, i) => {
+        linha.posicaoNoItem = i + 1;
         linha.saldo = this.saldo?.find(it => it.item === item) ?? null;
         linha.itemRepetido = linhas.length > 1;
       });
@@ -266,6 +272,8 @@ export class LinhaItem {
   /** Saldo do ITEM no contrato, igual em todas as linhas dele. Nulo = nao se sabe. */
   saldo: SaldoItemContrato | null = null;
   itemRepetido = false;
+  /** 1, 2...: ordem entre as linhas do mesmo item, a mesma da aba Produtos. */
+  posicaoNoItem = 1;
 
   get total() {
     return this.U_precoNegociado * this.U_quantity;
@@ -306,8 +314,13 @@ export class LinhaItem {
     return this.itemRepetido ? '' : textoEntregue(this.saldo);
   }
 
+  /** Com o item em varias linhas a descricao e a mesma: a posicao e o preco dizem qual e. */
+  get descricaoNaLista(): string {
+    return this.itemRepetido ? `${this.U_description} (linha ${this.posicaoNoItem}, ${this.precoNegociadoCurrency})` : this.U_description;
+  }
+
   /** Nos seletores de retirada e troca. No item repetido o numero e o maximo da linha, nao o saldo do item. */
   rotuloComMaximo(maximo: number): string {
-    return `${this.U_description} - ${this.itemRepetido ? 'Máximo nesta linha' : 'Qtd'}: ${maximo}`;
+    return `${this.descricaoNaLista} - ${this.itemRepetido ? 'Máximo nesta linha' : 'Qtd'}: ${maximo}`;
   }
 }

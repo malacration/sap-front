@@ -115,7 +115,7 @@ export class RetiradaComponent implements OnInit {
       item => (this.disponivel(item) > 0 || item.motivoSemRetirada) && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
     )?.map(it => it.motivoSemRetirada
       // a aba Produtos mostra este item como disponivel: sumir daqui sem explicar parece erro
-      ? new Option(it, `${it.U_description} - ${it.motivoSemRetirada}`, true)
+      ? new Option(it, `${it.descricaoNaLista} - ${it.motivoSemRetirada}`, true)
       : new Option(it, it.rotuloComMaximo(this.disponivel(it))));
   }
 
@@ -158,7 +158,7 @@ export class RetiradaComponent implements OnInit {
     this.confirmando = true;
     const linhas = this.itensRetirados.map(item => {
       const original = this.vendaFutura.AR_CF_LINHACollection.find(l => l.LineId === item.LineId);
-      return `${item.descricao}: ${item.quantidade} (saldo restante: ${original ? Math.max(0, this.restante(original)) : 0})`;
+      return `${this.vendaFutura.descricaoDoItem(item)}: ${item.quantidade} (saldo restante: ${original ? Math.max(0, this.restante(original)) : 0})`;
     });
     let resposta;
     try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\nEndereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }

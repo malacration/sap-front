@@ -59,6 +59,8 @@ describe('VendaFutura - saldo por item', () => {
     expect(total.U_itemCode).toBe('A'); expect(total.U_quantity).toBe(14); expect(total.U_description).toContain('2 linhas');
     expect([a1, a2].map(l => l.qtdDisponivel)).toEqual([8, 4]);
     expect(a2.rotuloComMaximo(4)).toContain('Máximo nesta linha: 4'); expect(b.rotuloComMaximo(5)).toContain('Qtd: 5');
+    expect([a1, a2, b].map(l => l.posicaoNoItem)).toEqual([1, 2, 1]);
+    expect(a1.descricaoNaLista).not.toBe(a2.descricaoNaLista); expect(b.descricaoNaLista).toBe(b.U_description);
     c.definirSaldo(null); expect(textos(c.produtos[2])).toEqual(['—', '—']);
   });
   it('entregue a mais mostra 0; o reservado só desconta da retirada', () => {
