@@ -692,6 +692,16 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
       expect(c.vendaFuturaService.encerrarContrato).not.toHaveBeenCalled(); expect(c.encerrando).toBeFalse();
     }
   });
+  it('sucesso com notas diz que são desta tentativa e aponta o histórico', async () => {
+    const c = montar();
+    c.vendaFuturaService.encerrarContrato.and.returnValue(of({ id: 'x', situacao: 'CONCLUIDO', documentos: [
+      { tipo: 'DEVOLUCAO', docEntry: 9, docNum: 90 }, { tipo: 'DEVOLUCAO', docEntry: 10, docNum: null }] }));
+    await executar(c);
+    const [texto, titulo] = c.alertService.atencao.calls.mostRecent().args;
+    expect(titulo).toBe('Contrato cancelado com sucesso');
+    expect(texto).toBe('Notas de crédito geradas nesta tentativa:\n• Nº 90 (DocEntry 9)\n• Nº - (DocEntry 10)\n' +
+      'Todos os adiantamentos devolvidos estão na aba Histórico.');
+  });
   it('contrato já cancelado (200) conclui sem consultar a operação', async () => {
     const c = montar();
     c.vendaFuturaService.encerrarContrato.and.returnValue(of({ id: 'x', situacao: 'CONCLUIDO', documentos: [] }));

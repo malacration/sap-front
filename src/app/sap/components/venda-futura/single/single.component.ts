@@ -961,15 +961,17 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private terminarEncerramento(id: number, op: OperacaoContrato): void {
     this.encerrando = false;
+    // `documentos` traz so o que esta tentativa gerou: numa retomada faltam as notas da tentativa anterior.
     const docs = (op.documentos ?? []).map(d => `• Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
     if (op.situacao === 'CONCLUIDO') {
-      const extras = [docs && `Notas de crédito dos adiantamentos devolvidos:\n${docs}`, ...(op.avisos ?? [])].filter(Boolean).join('\n');
+      const extras = [docs &&
+        `Notas de crédito geradas nesta tentativa:\n${docs}\nTodos os adiantamentos devolvidos estão na aba Histórico.`, ...(op.avisos ?? [])].filter(Boolean).join('\n');
       if (extras) this.alertService.atencao(extras, 'Contrato cancelado com sucesso');
       else this.alertService.info('Contrato cancelado com sucesso.');
     } else if (op.codigo === 'GRAVADO_PARCIAL') {
       this.alertService.atencao([
         this.mensagemOperacao(op, 'O cancelamento foi interrompido antes de terminar.'),
-        docs && `Já devolvidos:\n${docs}`,
+        docs && `Notas de crédito geradas nesta tentativa:\n${docs}`,
         'O contrato ainda não foi cancelado. Use “Cancelar Contrato” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Cancelamento incompleto');
     } else {
