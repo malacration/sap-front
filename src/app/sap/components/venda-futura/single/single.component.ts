@@ -18,6 +18,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
@@ -573,10 +574,17 @@ export class VendaFuturaSingleComponent implements OnInit {
     return mensagemErroVendaFutura({ error: { mensagem: op.mensagem } }, padrao);
   }
 
-  /** Recusa que o servidor garante que nao gravou nada e aviso; o resto e falha. */
-  private avisarFalha(op: OperacaoContrato, padrao: string): void {
+  /**
+   * Recusa que o servidor garante que nao gravou nada e aviso; o resto e falha. Resultado que ninguem sabe tambem e aviso:
+   * `confira` diz o que olhar antes de repetir.
+   */
+  private avisarFalha(op: OperacaoContrato, padrao: string, confira: string): void {
+    if (resultadoDesconhecido(op)) {
+      this.alertService.atencao(`Não foi possível confirmar o resultado: parte da operação pode ter sido gravada. ${confira}`, 'Resultado não confirmado');
+      return;
+    }
     const mensagem = this.mensagemOperacao(op, padrao);
-    if (op.codigo === 'NADA_GRAVADO') this.alertService.atencao(mensagem);
+    if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'RESULTADO_INCERTO') this.alertService.atencao(mensagem);
     else this.alertService.error(mensagem);
   }
 
@@ -638,7 +646,8 @@ export class VendaFuturaSingleComponent implements OnInit {
 
   private emissaoIncerta(): void {
     this.loadingCriaBoletos = false;
-    this.alertService.error('Não foi possível confirmar o resultado da emissão. Use “Retomar emissão” no menu Financeiro antes de gerar novos adiantamentos.');
+    this.alertService.atencao('Não foi possível confirmar o resultado da emissão. Use “Retomar emissão” no menu Financeiro antes de gerar novos adiantamentos.',
+      'Resultado não confirmado');
   }
 
   private finalizarEmissao(id: number, op: OperacaoContrato, primeiraTentativa: boolean): void {
@@ -648,8 +657,11 @@ export class VendaFuturaSingleComponent implements OnInit {
     if (op.codigo === 'GRAVADO_PARCIAL') return this.emissaoParcial(id, op);
     if (this.filaCheia(op)) return this.avisarFilaCheia();
     // Sem codigo conhecido o resultado e incerto: guarda a chave. Se repetir tambem falhou, oferece a saida manual.
-    const mensagem = this.mensagemOperacao(op, 'A emissão precisa ser retomada com a mesma confirmação.');
+    const desconhecido = resultadoDesconhecido(op);
+    const mensagem = desconhecido ? 'Não foi possível confirmar o resultado da emissão.'
+      : this.mensagemOperacao(op, 'A emissão precisa ser retomada com a mesma confirmação.');
     if (!primeiraTentativa) return this.oferecerDescarte(id, mensagem);
+    if (desconhecido || op.codigo === 'RESULTADO_INCERTO') return this.emissaoIncerta();
     this.loadingCriaBoletos = false;
     this.alertService.error(mensagem);
   }
@@ -742,7 +754,8 @@ export class VendaFuturaSingleComponent implements OnInit {
         'Execute “Equalizar títulos financeiros” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Equalização incompleta');
     } else if (op.situacao !== 'CONCLUIDO') {
-      this.avisarFalha(op, 'Não foi possível equalizar os títulos.');
+      this.avisarFalha(op, 'Não foi possível equalizar os títulos.',
+        'Confira os adiantamentos antes de repetir; “Equalizar títulos financeiros” mostra numa prévia nova o que falta.');
     } else {
       const doc = (d: { docNum: number | null; docEntry: number }) => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`;
       const de = (tipo: string) => op.documentos.filter(d => d.tipo === tipo).map(doc).join(', ');
@@ -791,7 +804,8 @@ export class VendaFuturaSingleComponent implements OnInit {
           const notas = op.documentos.map(d => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join(', ');
           this.alertService.info(`Adiantamento devolvido.${notas ? ' Nota de crédito: ' + notas + '.' : ''}`);
         } else {
-          this.avisarFalha(op, 'Não foi possível devolver o adiantamento.');
+          this.avisarFalha(op, 'Não foi possível devolver o adiantamento.',
+            'Confira na aba Adiantamentos se ele ainda está no contrato antes de repetir.');
         }
         this.carregarBoletos();
       };
@@ -992,8 +1006,10 @@ export class VendaFuturaSingleComponent implements OnInit {
         docs && `Notas de crédito geradas nesta tentativa:\n${docs}`,
         'O contrato ainda não foi cancelado. Use “Cancelar Contrato” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Cancelamento incompleto');
+    } else if (resultadoDesconhecido(op)) {
+      return this.encerramentoIncerto(id);
     } else {
-      this.avisarFalha(op, 'Não foi possível cancelar o contrato.');
+      this.avisarFalha(op, 'Não foi possível cancelar o contrato.', '');
     }
     if (this.selected?.DocEntry === id) this.recarregar();
   }

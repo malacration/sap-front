@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, OnD
 import { firstValueFrom, retry, Subject, takeUntil, throwError, timer } from 'rxjs';
 import { AlertService } from '../../../shared/service/alert.service';
 import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
+import { resultadoDesconhecido } from '../../service/aguardar-operacao';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 
 type SituacaoExcluido = 'AGUARDANDO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'LIBERADO';
@@ -186,9 +187,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   }
 
   private falha(operacao: OperacaoContrato): { classe: string; mensagem: string } {
-    // o texto do servidor traz o erro técnico; sem código (servidor anterior ao RESULTADO_DESCONHECIDO), só o texto distingue
-    const desconhecido = operacao.codigo ? operacao.codigo === 'RESULTADO_DESCONHECIDO' : operacao.mensagem?.startsWith('Resultado desconhecido');
-    if (desconhecido || !operacao.mensagem) return this.incerto;
+    if (resultadoDesconhecido(operacao) || !operacao.mensagem) return this.incerto;
     const podeRepetir = ['RESULTADO_INCERTO', 'FILA_CHEIA'].includes(operacao.codigo);
     return { classe: podeRepetir ? 'alert-warning' : 'alert-danger', mensagem: operacao.mensagem };
   }

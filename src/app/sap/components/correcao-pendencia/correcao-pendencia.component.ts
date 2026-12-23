@@ -5,8 +5,10 @@ import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
 import {
   CorrecaoPendencia, CorrecaoPendenciaService, PreviaCorrecoes, SituacaoCorrecao
 } from '../../service/correcao-pendencia.service';
+import { resultadoDesconhecido } from '../../service/aguardar-operacao';
 
-interface ResultadoCorrecao { ok: boolean; mensagem: string; documentos: string[]; avisos: string[]; }
+/** `incerto`: pode ter gravado; é aviso para conferir, não recusa. */
+interface ResultadoCorrecao { ok: boolean; incerto: boolean; mensagem: string; documentos: string[]; avisos: string[]; }
 
 /**
  * Correção de pendências: aplica, uma por vez, as correções da lista fixa do backend. A tela só envia o identificador;
@@ -127,14 +129,18 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
         operacao = await firstValueFrom(this.service.aguardar(id).pipe(takeUntil(this.destruido)));
       return this.resultado(operacao);
     } catch (e) {
-      return { ok: false, documentos: [], avisos: [], mensagem: this.mensagemErro(e,
-        'A resposta não chegou, mas a correção pode ter sido gravada. Confira a situação na lista antes de aplicar de novo.') };
+      const recusa = this.mensagemErro(e, '');
+      return { ok: false, incerto: !recusa, documentos: [], avisos: [], mensagem: recusa ||
+        'A resposta não chegou, mas a correção pode ter sido gravada. Confira a situação na lista antes de aplicar de novo.' };
     }
   }
 
   private resultado(op: OperacaoContrato): ResultadoCorrecao {
     const ok = op.situacao === 'CONCLUIDO';
-    return { ok, mensagem: ok ? 'Correção aplicada.' : op.mensagem || 'A correção não foi aplicada.', avisos: op.avisos || [],
+    const desconhecido = !ok && resultadoDesconhecido(op);
+    return { ok, incerto: desconhecido || (!ok && op.codigo === 'RESULTADO_INCERTO'), mensagem: ok ? 'Correção aplicada.'
+      : desconhecido ? 'Não foi possível confirmar se a correção foi gravada. Confira a situação na lista antes de aplicar de novo.'
+      : op.mensagem || 'A correção não foi aplicada.', avisos: op.avisos || [],
       documentos: (op.documentos || []).map(d => `${this.nomeDocumento(d.tipo)} ${d.docNum ?? d.docEntry}`) };
   }
 

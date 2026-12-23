@@ -6,6 +6,7 @@ import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.mo
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { BloqueioDevolucao, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
 import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
 @Component({
@@ -176,7 +177,11 @@ export class DevolucaoEntregaComponent implements OnInit {
         this.alertService.error(final.mensagem ?? 'A prévia mudou desde a confirmação; confira de novo.');
       } else {
         this.erroPendente = final.codigo === 'NADA_GRAVADO';
-        this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
+        if (resultadoDesconhecido(final))
+          this.alertService.atencao('Não foi possível confirmar se a devolução foi gravada. Use “Retomar confirmação”: ela confere no SAP o que já foi feito antes de continuar.',
+            'Resultado não confirmado');
+        else if (final.codigo === 'RESULTADO_INCERTO' && final.mensagem) this.alertService.atencao(final.mensagem);
+        else this.alertService.error(final.mensagem ?? 'A operação precisa ser retomada com a mesma confirmação.');
       }
       this.ref.markForCheck();
     };

@@ -176,6 +176,15 @@ describe('DevolucaoEntregaComponent', () => {
     }
   });
 
+  it('resultado desconhecido avisa para retomar, sem oferecer descarte', async () => {
+    const c = criar({ devolverV2: () => of({ id: 'op', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Falhou (java.net.X)', documentos: [] }) });
+    const avisos = jasmine.createSpy('atencao'); const erros = jasmine.createSpy('error');
+    Object.assign((c as any).alertService, { atencao: avisos, error: erros });
+    c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+    expect(avisos.calls.mostRecent().args[0]).toContain('Retomar confirmação'); expect(erros).not.toHaveBeenCalled();
+    expect(c.pendente).not.toBeNull(); expect(c.erroPendente).toBeFalse();
+  });
+
   it('limita cada linha ao disponível do servidor e mostra a recusa de quantidade', () => {
     const erros: string[] = [];
     const c = criar({ previaSelecao: () => throwError(() => ({ status: 400, error: { message: 'Quantidade maior que a disponível' } })) });

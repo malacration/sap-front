@@ -382,15 +382,26 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     expect(c.temEmissaoPendente).toBeFalse();
   });
   it('error without a code: keeps the key first and only offers to discard after a failed retry', async () => {
-    service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem: 'Resultado desconhecido.', documentos: [] }));
+    service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', mensagem: 'O SAP recusou.', documentos: [] }));
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(c.temEmissaoPendente).toBeTrue(); expect(alerts.confirm).toHaveBeenCalledTimes(1);
     alerts.confirm.and.resolveTo({ isConfirmed: false });
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(service.iniciarEmissao.calls.argsFor(0)).toEqual(service.iniciarEmissao.calls.argsFor(1));
-    expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Resultado desconhecido.');
+    expect(alerts.confirm.calls.mostRecent().args[0]).toContain('O SAP recusou.');
     expect(c.temEmissaoPendente).toBeTrue();
   });
+  for (const extra of [{ codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Falhou (java.net.X)' }, { mensagem: 'Resultado desconhecido (java.net.X).' }]) {
+    it(`unknown result (${extra.codigo ?? 'text only'}): warns, keeps the key and hides the technical text`, async () => {
+      service.aguardarEmissao.and.returnValue(of({ id: 'op', situacao: 'ERRO', documentos: [], ...extra }));
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      expect(alerts.error).not.toHaveBeenCalled(); expect(alerts.atencao.calls.mostRecent().args[0]).toContain('Retomar emissão');
+      expect(c.temEmissaoPendente).toBeTrue();
+      alerts.confirm.and.resolveTo({ isConfirmed: false });
+      c.confirmEmitirBoletos(); await Promise.resolve();
+      expect(alerts.confirm.calls.mostRecent().args[0]).toContain('Não foi possível confirmar'); expect(alerts.confirm.calls.mostRecent().args[0]).not.toContain('java');
+    });
+  }
   for (const status of [400, 404, 409]) {
     it(`HTTP ${status} on the first POST: nothing started, so a fresh preview opens`, async () => {
       service.iniciarEmissao.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Contrato em uso.' } })));
@@ -492,6 +503,11 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).toHaveBeenCalledWith('PIX ainda valido');
+    c.alertService.error.calls.reset(); c.alertService.atencao = jasmine.createSpy('atencao');
+    c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'x', documentos: [] }));
+    c.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('antes de repetir');
 
     const d = montar();
     d.alertService.confirm.and.resolveTo({ isConfirmed: false });
@@ -687,6 +703,13 @@ describe('Equalização - resultado do servidor', () => {
       'Adiantamentos do plano e devoluções feitas nesta tentativa. Todos os documentos estão na aba Histórico.');
     expect(await texto([])).toBe('Títulos equalizados.');
   });
+  it('resultado desconhecido é aviso para conferir, não recusa', async () => {
+    const c = montar({}, { codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Resultado desconhecido (java.net.X).' });
+    await new Promise(r => setTimeout(r));
+    const texto = c.alertService.atencao.calls.mostRecent().args[0];
+    expect(texto).toContain('pode ter sido gravada. Confira os adiantamentos antes de repetir'); expect(texto).not.toContain('java');
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
+  });
   it('gravação parcial lista o que foi feito e orienta a executar de novo', async () => {
     const c = montar({}, { codigo: 'GRAVADO_PARCIAL', mensagem: 'Emissão falhou.', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }] });
     await new Promise(r => setTimeout(r));
@@ -768,6 +791,13 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
     expect(c.vendaFuturaService.aguardarEncerramento).toHaveBeenCalled();
     expect(c.alertService.info).toHaveBeenCalledWith('Contrato cancelado com sucesso.');
     expect(c.recarregar).toHaveBeenCalled(); expect(c.encerrando).toBeFalse();
+  });
+  it('resultado desconhecido pede para conferir o contrato recarregado antes de repetir', async () => {
+    const c = montar();
+    c.vendaFuturaService.aguardarEncerramento.and.returnValue(of({ id: 'x', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'x', documentos: [] }));
+    await executar(c);
+    expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('Não foi possível confirmar o cancelamento');
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregar).toHaveBeenCalledTimes(1); expect(c.encerrando).toBeFalse();
   });
   it('bloqueio da prévia ou desistência não envia nada', async () => {
     const bloqueado = montar({ bloqueios: ['Boleto 30 ativo no banco.'] });

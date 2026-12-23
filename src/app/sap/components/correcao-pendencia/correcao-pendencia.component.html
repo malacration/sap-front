@@ -74,7 +74,7 @@
                       </details>
                     }
                     @if (resultados[it.id]; as r) {
-                      <div class="alert p-2 mt-2 mb-0" [ngClass]="r.ok ? 'alert-success' : 'alert-danger'" role="status">
+                      <div class="alert p-2 mt-2 mb-0" [ngClass]="r.ok ? 'alert-success' : r.incerto ? 'alert-warning' : 'alert-danger'" role="status">
                         {{r.mensagem}}
                         @if (r.documentos.length) {
                           <div><small>{{r.documentos.join(', ')}}</small></div>

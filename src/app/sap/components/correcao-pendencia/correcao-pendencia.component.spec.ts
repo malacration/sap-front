@@ -51,7 +51,7 @@ describe('CorrecaoPendenciaComponent', () => {
     expect(service.aplicar).toHaveBeenCalledOnceWith('A');
     expect(service.aguardar).toHaveBeenCalledOnceWith('A');
     expect(service.previa).toHaveBeenCalledTimes(2);
-    expect(component.resultados['A']).toEqual({ ok: true, mensagem: 'Correção aplicada.', avisos: [], documentos: ['Lançamento 99'] });
+    expect(component.resultados['A']).toEqual({ ok: true, incerto: false, mensagem: 'Correção aplicada.', avisos: [], documentos: ['Lançamento 99'] });
     expect(component.ocupado).toBeFalse();
   });
 
@@ -116,9 +116,16 @@ describe('CorrecaoPendenciaComponent', () => {
     await component.aplicar(component.previa.itens[0]);
     expect(component.resultados['A'].ok).toBeFalse();
     expect(component.resultados['A'].mensagem).toBe('O SAP mudou');
+    expect(component.resultados['A'].incerto).toBeFalse();
+    for (const extra of [{ codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Falhou (java.net.X)' }, { mensagem: 'Resultado desconhecido (java.net.X).' }]) {
+      service.aguardar.and.returnValue(of(operacao('ERRO', extra)));
+      await component.aplicar(component.previa.itens[0]);
+      expect(component.resultados['A'].incerto).toBeTrue();
+      expect(component.resultados['A'].mensagem).toBe('Não foi possível confirmar se a correção foi gravada. Confira a situação na lista antes de aplicar de novo.');
+    }
     service.aplicar.and.returnValue(throwError(() => ({ status: 0 })));
     await component.aplicar(component.previa.itens[0]);
-    expect(component.resultados['A'].mensagem).toContain('pode ter sido gravada');
+    expect(component.resultados['A'].mensagem).toContain('pode ter sido gravada'); expect(component.resultados['A'].incerto).toBeTrue();
   });
 
   it('linha que depende de outra mostra o que aplicar antes e não tem botão', async () => {

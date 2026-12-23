@@ -16,3 +16,11 @@ export function aguardarOperacao(
     timeout(limiteMs),
   );
 }
+
+/**
+ * Falha inesperada no servidor: a operacao pode ter gravado. A tela avisa para conferir, com texto proprio: o do servidor
+ * traz o erro tecnico. Operacao guardada antes do codigo existir so se reconhece pelo texto.
+ */
+export function resultadoDesconhecido(op: Pick<OperacaoContrato, 'codigo' | 'mensagem'>): boolean {
+  return op.codigo ? op.codigo === 'RESULTADO_DESCONHECIDO' : !!op.mensagem?.startsWith('Resultado desconhecido');
+}

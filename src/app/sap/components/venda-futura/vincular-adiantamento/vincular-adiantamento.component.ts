@@ -5,6 +5,7 @@ import {
   AdiantamentoContratoService, AdiantamentoDoContrato, CandidatoVinculo, OperacaoContrato, PreviaVinculo,
 } from '../../../service/adiantamento-contrato.service';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
+import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 
 /**
  * Vincular um adiantamento pago e livre do cliente ao contrato e, opcionalmente, devolver
@@ -134,7 +135,11 @@ export class VincularAdiantamentoComponent {
         this.alertService.info('Adiantamento vinculado. ' + this.documentosTexto(final));
         this.concluido.emit(final);
       } else {
-        this.alertService.error(final.mensagem ?? 'Não foi possível vincular o adiantamento.');
+        if (resultadoDesconhecido(final))
+          this.alertService.atencao('Não foi possível confirmar se o adiantamento foi vinculado. Confira os adiantamentos do contrato antes de repetir.',
+            'Resultado não confirmado');
+        else if (final.codigo === 'RESULTADO_INCERTO' && final.mensagem) this.alertService.atencao(final.mensagem);
+        else this.alertService.error(final.mensagem ?? 'Não foi possível vincular o adiantamento.');
         this.carregar();
       }
     };

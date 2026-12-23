@@ -25,7 +25,7 @@ describe('VincularAdiantamentoComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj('AdiantamentoContratoService', ['previaVinculo', 'vincular', 'aguardar']);
-    alert = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error']);
+    alert = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error', 'atencao']);
     alert.info.and.resolveTo({});
     alert.error.and.resolveTo({});
     component = new VincularAdiantamentoComponent(service, alert);
@@ -114,6 +114,15 @@ describe('VincularAdiantamentoComponent', () => {
     expect(alert.error).toHaveBeenCalledWith('O saldo do contrato mudou');
     expect(service.aguardar).not.toHaveBeenCalled();
     expect(component.executando).toBe(false);
+  });
+
+  it('resultado desconhecido e aviso para conferir, sem o texto tecnico, e atualiza a previa', async () => {
+    alert.confirm.and.resolveTo({ isConfirmed: true });
+    service.vincular.and.returnValue(of(operacao('ERRO', { codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'Falhou (java.net.X)' })));
+    component.escolher(component.previa.candidatos[0]); const leituras = service.previaVinculo.calls.count();
+    component.confirmar(); await Promise.resolve(); await Promise.resolve();
+    expect(alert.atencao.calls.mostRecent().args[0]).toContain('antes de repetir'); expect(alert.error).not.toHaveBeenCalled();
+    expect(service.previaVinculo.calls.count()).toBe(leituras + 1);
   });
 
   it('cancelar a confirmacao nao envia nada', async () => {
