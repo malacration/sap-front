@@ -23,6 +23,7 @@ class ZoneTestingModule {}
 getTestBed().initTestEnvironment(
   [BrowserDynamicTestingModule, ZoneTestingModule],
   platformBrowserDynamicTesting(), {
-    teardown: { destroyAfterEach: false }
+    // Sem isto o que um spec desenhou continua no body, e o querySelector de outro acha o elemento velho conforme a ordem sorteada.
+    teardown: { destroyAfterEach: true }
   }
 );
