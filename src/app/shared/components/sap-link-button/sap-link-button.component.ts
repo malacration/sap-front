@@ -1,5 +1,7 @@
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy, OnChanges, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { RotaAcessivelService } from '../../../core/rota-acessivel.service';
 
 type RouterLinkLike = string | any[];
 
@@ -10,7 +12,7 @@ type RouterLinkLike = string | any[];
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class SapLinkButtonComponent {
+export class SapLinkButtonComponent implements OnInit, OnChanges, OnDestroy {
   @Input() label: string | number = '';
   @Input() copyValue: string | number = null;
   @Input() sapRouterLink: RouterLinkLike = [];
@@ -27,14 +29,49 @@ export class SapLinkButtonComponent {
   @Input() buttonClass = 'btn-outline-info';
   @Input() title = 'Abrir em nova aba';
   copiado = false;
+  /** O perfil nao abre a tela de destino: abrir cairia em /home sem dizer por que. Fica o numero + copiar. */
+  semAcesso = false;
+  private destinoConferido: string = null;
+  private permissoes: Subscription;
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, private rotas: RotaAcessivelService) {}
+
+  ngOnInit() {
+    this.permissoes = this.rotas.mudou$.subscribe(() => {
+      this.destinoConferido = null;
+      this.conferirAcesso();
+    });
+  }
+
+  ngOnChanges() {
+    this.conferirAcesso();
+  }
+
+  ngOnDestroy() {
+    this.permissoes?.unsubscribe();
+  }
+
+  get soTexto(): boolean {
+    return this.somenteCopiar || this.semAcesso;
+  }
+
+  /** So quando o destino muda: na tabela os queryParams sao um objeto novo a cada ciclo. */
+  private conferirAcesso() {
+    if (this.somenteCopiar) return;
+    const destino = this.comandos.join('/');
+    if (destino === this.destinoConferido) return;
+    this.destinoConferido = destino;
+    this.semAcesso = !this.rotas.podeAbrir(destino);
+  }
+
+  private get comandos(): any[] {
+    return Array.isArray(this.sapRouterLink) ? this.sapRouterLink : [this.sapRouterLink];
+  }
 
   abrir() {
-    if (this.disabled || this.somenteCopiar) return;
+    if (this.disabled || this.soTexto) return;
 
-    const commands = Array.isArray(this.sapRouterLink) ? this.sapRouterLink : [this.sapRouterLink];
-    const tree = this.router.createUrlTree(commands, { queryParams: this.queryParams || undefined });
+    const tree = this.router.createUrlTree(this.comandos, { queryParams: this.queryParams || undefined });
     const url = this.router.serializeUrl(tree);
     window.open(url, '_blank', 'noopener');
   }
