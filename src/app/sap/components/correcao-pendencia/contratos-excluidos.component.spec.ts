@@ -170,10 +170,10 @@ describe('ContratosExcluidosComponent', () => {
   const erros: [string, any, string, string][] = [
     ['NADA_GRAVADO', { status: 409, error: { codigo: 'NADA_GRAVADO', message: 'O SAP recusou' } }, 'alert-danger', 'O SAP recusou'],
     ['RESULTADO_INCERTO', { status: 409, error: { codigo: 'RESULTADO_INCERTO', message: 'Registre de novo' } }, 'alert-warning', 'Registre de novo'],
-    ['409 sem código', { status: 409, error: { message: 'Contrato ocupado' } }, 'alert-danger', 'Contrato ocupado'],
+    ['409 sem código (contrato em uso)', { status: 409, error: { message: 'Contrato ocupado' } }, 'alert-warning', 'Contrato ocupado. Aguarde alguns segundos e consulte de novo.'],
     ['400', { status: 400, error: { message: 'Fora da lista' } }, 'alert-danger', 'Fora da lista'],
     ['500 com texto técnico', { status: 500, error: { message: 'java.lang.X' } }, 'alert-warning', 'pode ter sido gravada'],
-    ['sem resposta', { status: 0 }, 'alert-warning', 'pode ter sido gravada'],
+    ['sem resposta', { status: 0 }, 'alert-warning', 'Consulte de novo; se ela não aparecer, registre outra vez'],
   ];
   for (const [caso, erro, classe, mensagem] of erros) {
     it(`${caso}: explica, mantém o botão e devolve o texto digitado na nova tentativa`, async () => {

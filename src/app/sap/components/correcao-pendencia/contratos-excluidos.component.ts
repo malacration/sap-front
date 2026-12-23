@@ -141,9 +141,13 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
       }
     } catch (e) {
       const recusa = this.recusa(e);
-      const incerto = !recusa || (e as any)?.error?.codigo === 'RESULTADO_INCERTO';
-      this.resultados[c.contrato] = { classe: incerto ? 'alert-warning' : 'alert-danger', mensagem: recusa ||
-        'A resposta não chegou, mas a decisão pode ter sido gravada. Registre de novo: ela não entra duas vezes.' };
+      const codigo = (e as any)?.error?.codigo;
+      // 409 sem código: outra operação está com o contrato; nada foi gravado, mas é só esperar
+      const ocupado = !!recusa && (e as any).status === 409 && !codigo;
+      const incerto = !recusa || codigo === 'RESULTADO_INCERTO';
+      this.resultados[c.contrato] = { classe: incerto || ocupado ? 'alert-warning' : 'alert-danger', mensagem: !recusa
+        ? 'A resposta não chegou, mas a decisão pode ter sido gravada. Consulte de novo; se ela não aparecer, registre outra vez: ela não entra duas vezes.'
+        : ocupado ? `${recusa.replace(/\.$/, '')}. Aguarde alguns segundos e consulte de novo.` : recusa };
     }
   }
 
