@@ -858,7 +858,7 @@ export class VendaFuturaSingleComponent implements OnInit {
           this.alertService.info('Nota baixada com sucesso.');
           this.recarregar();
         })
-        .catch(err => this.alertService.error(err?.error?.mensagem ?? 'Não foi possível baixar a nota.'));
+        .catch(err => this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível baixar a nota.')));
     });
   }
 
@@ -915,7 +915,7 @@ export class VendaFuturaSingleComponent implements OnInit {
         this.recarregar();
       }).catch(err => {
         this.vinculandoDevolucao = false;
-        this.alertService.error(err?.error?.mensagem ?? 'Não foi possível vincular a devolução.');
+        this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível vincular a devolução.'));
       });
     });
   }

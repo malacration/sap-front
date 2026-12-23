@@ -608,6 +608,7 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(TrocaComponent.resultadoDesconhecido({ status: 500 })).toBeTrue();
     expect(TrocaComponent.resultadoDesconhecido({ status: 502 })).toBeTrue();
     expect(TrocaComponent.resultadoDesconhecido({ status: 503 })).toBeTrue();
+    expect(TrocaComponent.resultadoDesconhecido({ status: 503, error: { message: 'Service Unavailable' } })).toBeTrue();
     expect(TrocaComponent.resultadoDesconhecido({ status: 503, error: { mensagem: 'Nada gravado' } })).toBeFalse();
     expect(TrocaComponent.resultadoDesconhecido({ status: 409, error: { codigo: 'RESULTADO_INCERTO' } })).toBeTrue();
     expect(TrocaComponent.resultadoDesconhecido({ status: 500, error: { codigo: 'NADA_GRAVADO' } })).toBeFalse();

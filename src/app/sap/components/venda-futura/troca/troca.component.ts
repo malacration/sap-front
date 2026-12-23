@@ -489,7 +489,10 @@ export class TrocaComponent implements OnInit, OnDestroy {
     })
   }
 
-  /** Treat server errors as uncertain unless the code, or a 503 with a message, reports that nothing was written. */
+  /**
+   * Treat server errors as uncertain unless the code, or a 503 with a message, reports that nothing was written.
+   * Only `mensagem` counts here: `message` is also in the framework's default error body, which proves nothing.
+   */
   static resultadoDesconhecido(e: any): boolean {
     const status = e?.status
     const codigo = e?.error?.codigo

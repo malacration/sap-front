@@ -696,6 +696,23 @@ describe('Equalização - resultado do servidor', () => {
   });
 });
 
+describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devolução', () => {
+  for (const chave of ['mensagem', 'message']) {
+    it(`mostra o texto que vem em "${chave}"`, async () => {
+      const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
+      const erro = { status: 400, error: { [chave]: 'A nota não é deste contrato' } };
+      c.selected = { DocEntry: 1, U_status: 'aberto' }; c.vincularDevolucaoDocNum = 40; c.vincularNotaSaidaDocEntry = 50;
+      c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), confirmWithInput: () => Promise.resolve({ isConfirmed: true, value: '1' }),
+        loading: () => Promise.reject(erro), info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
+      c.vendaFuturaService = { baixarComSpread: () => of(null), vincularDevolucao: () => of(null) };
+      c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r));
+      c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
+      expect(c.alertService.error.calls.allArgs()).toEqual([['A nota não é deste contrato'], ['A nota não é deste contrato']]);
+      expect(c.vinculandoDevolucao).toBeFalse();
+    });
+  }
+});
+
 describe('VendaFuturaSingleComponent - falhas por aba', () => {
   it('nota toda devolvida só mantém a ação quando há devolução a retomar neste navegador', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
