@@ -1,7 +1,11 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { of, throwError } from 'rxjs';
+import { BatchStockService } from '../../../../modulos/sap-shared/_services/BatchStockService';
+import { SelecaoLoteComponent } from '../../../../modulos/sap-shared/componentes/selecao-lote/selecao-lote.component';
+import { TableComponent } from '../../../../shared/components/table/table.component';
+import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { DevolucaoEntregaService } from '../../../service/devolucao-entrega.service';
@@ -207,6 +211,27 @@ describe('DevolucaoEntregaComponent', () => {
       c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
       expect(el.textContent).toContain(naoVerificado.mensagem); expect(c.podeConfirmar).toBeFalse();
       botao().click(); f.detectChanges(); expect(botao()).toBeNull(); expect(c.podeConfirmar).toBeTrue();
+    });
+    it('cabe em 390 px: Devolver à vista, e só a tabela de lotes rola, dentro dela', () => {
+      const linhas = [{ ...itens.linhas[0], item: 'PAC0000123', descricao: 'RACAO BOVINOS CONFINAMENTO 40KG' },
+        { ...itens.linhas[0], linha: 1, item: 'PAC0000456', gerenciadoPorLote: true, lotes: [{ lote: 'LOTE-2026-000123', entregue: 100, devolvido: 40, disponivel: 60 }] }];
+      TestBed.configureTestingModule({ declarations: [SelecaoLoteComponent, TableComponent, SafeHtmlDirective], imports: [ReactiveFormsModule], providers: [{ provide: BatchStockService, useValue: {} }] });
+      const { el } = tela({ itens: () => of({ ...itens, linhas }) });
+      // o iframe dá a largura de janela que as regras de tela estreita consultam
+      const janela = document.createElement('iframe'); janela.style.width = '390px'; janela.style.border = '0'; document.body.appendChild(janela);
+      try {
+        const doc = janela.contentDocument; const estilo = doc.createElement('style');
+        estilo.textContent = Array.from(document.styleSheets).flatMap(f => Array.from(f.cssRules).map(regra => regra.cssText)).join('\n');
+        doc.head.appendChild(estilo); doc.body.innerHTML = `<div class="modal-body">${el.innerHTML}</div>`;
+        const direita = (e: Element) => e.getBoundingClientRect().right;
+        const itensTabela = doc.querySelector('.table-responsive'); const lotes = doc.querySelector('selecao-lote .table-responsive');
+        const cabecalhos = Array.from(itensTabela.querySelector('thead').querySelectorAll('th')).filter(th => th.getBoundingClientRect().width > 0);
+        expect(cabecalhos.map(th => th.textContent)).toEqual(['Item', 'Disponível', 'Devolver']);
+        expect(doc.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+        expect(itensTabela.scrollWidth).toBeLessThanOrEqual(itensTabela.clientWidth + 1);
+        expect(direita(itensTabela.querySelector('input[type=number]'))).toBeLessThanOrEqual(390);
+        expect(direita(lotes)).toBeLessThanOrEqual(390); expect(lotes.scrollWidth).toBeGreaterThan(lotes.clientWidth);
+      } finally { janela.remove(); }
     });
     it('sem nada disponível, diz que a nota já foi devolvida e não oferece lotes', () => {
       const linha = { ...itens.linhas[0], devolvido: 100, disponivel: 0, gerenciadoPorLote: true, lotes: [{ lote: 'L1', entregue: 100, devolvido: 0, disponivel: 100 }] };

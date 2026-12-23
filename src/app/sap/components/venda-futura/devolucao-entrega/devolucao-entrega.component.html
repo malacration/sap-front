@@ -26,31 +26,39 @@
         </div>
       }
       @if (nadaADevolver && !resultado) { <div class="alert alert-info py-1 nada-a-devolver">Nota já devolvida: não há quantidade a devolver.</div> }
-      <table class="table table-sm table-bordered">
-        <thead><tr><th>Item</th><th>Entregue</th><th>Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
-        <tbody>
-          @for (linha of itens.linhas; track linha.linha) {
-            <tr>
-              <td>{{ linha.item }} {{ linha.descricao }}</td>
-              <td>{{ linha.entregue }} {{ linha.unidade }}</td><td>{{ linha.devolvido }}</td><td>{{ linha.disponivel }}</td>
-              <td>
-                @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
-                @else {
-                  <input type="number" class="form-control form-control-sm" min="0" [max]="linha.disponivel"
-                    [disabled]="!!pendente || executando || !!resultado || itens.bloqueios.length > 0"
-                    [class.is-invalid]="quantidadeInvalida(linha.linha)" [(ngModel)]="quantidades[linha.linha]" (ngModelChange)="alterar()">
-                }
-              </td>
-            </tr>
-            @if (linha.gerenciadoPorLote && linha.disponivel > 0 && !pendente && !resultado && itens.bloqueios.length === 0) {
-              <tr><td colspan="5">
-                <selecao-lote [itemCode]="linha.item" [quantidade]="linha.disponivel" [lotesDisponiveis]="lotesDisponiveis[linha.linha]" (input)="editarLotes(linha.linha)"
-                  [parcial]="true" (lotesSelecionados)="selecionarLotes(linha.linha, $event)"></selecao-lote>
-              </td></tr>
+      <!-- Em tela estreita, Entregue e Devolvido descem para baixo do item: o campo Devolver precisa caber. -->
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered">
+          <thead><tr><th>Item</th><th class="d-none d-sm-table-cell">Entregue</th><th class="d-none d-sm-table-cell">Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
+          <tbody>
+            @for (linha of itens.linhas; track linha.linha) {
+              <tr>
+                <td>{{ linha.item }} {{ linha.descricao }}
+                  <small class="d-block d-sm-none text-muted">Entregue: {{ linha.entregue }} {{ linha.unidade }} · Devolvido: {{ linha.devolvido }}</small>
+                </td>
+                <td class="d-none d-sm-table-cell">{{ linha.entregue }} {{ linha.unidade }}</td><td class="d-none d-sm-table-cell">{{ linha.devolvido }}</td><td>{{ linha.disponivel }}</td>
+                <td>
+                  @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
+                  @else {
+                    <input type="number" class="form-control form-control-sm" min="0" [max]="linha.disponivel"
+                      [disabled]="!!pendente || executando || !!resultado || itens.bloqueios.length > 0"
+                      [class.is-invalid]="quantidadeInvalida(linha.linha)" [(ngModel)]="quantidades[linha.linha]" (ngModelChange)="alterar()">
+                  }
+                </td>
+              </tr>
+              @if (linha.gerenciadoPorLote && linha.disponivel > 0 && !pendente && !resultado && itens.bloqueios.length === 0) {
+                <tr><td colspan="5">
+                  <!-- width 0 + min-width 100%: a tabela de lotes rola dentro dela, sem alargar a dos itens -->
+                  <div style="width: 0; min-width: 100%;">
+                    <selecao-lote [itemCode]="linha.item" [quantidade]="linha.disponivel" [lotesDisponiveis]="lotesDisponiveis[linha.linha]" (input)="editarLotes(linha.linha)"
+                      [parcial]="true" (lotesSelecionados)="selecionarLotes(linha.linha, $event)"></selecao-lote>
+                  </div>
+                </td></tr>
+              }
             }
-          }
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
       <button class="btn btn-primary mr-2" [disabled]="!podeConsultar" (click)="consultarPrevia()">Calcular prévia</button>
       @if (previa) {
         @if (previa.selecao) {
