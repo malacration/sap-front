@@ -1,11 +1,10 @@
 import { Component, Input, ElementRef, ViewChild, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { VendaFutura } from '../../../model/venda/venda-futura';
-import { BusinessPartner } from '../../../model/business-partner/business-partner';
 import { NegociacaoContrato, VendaFuturaService } from '../../../service/venda-futura.service';
 import { PdfService } from '../../../service/pdf.service';
 import { AlertService } from '../../../../shared/service/alert.service';
-import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
+import { mensagemErroVendaFutura } from '../mensagem-erro';
 
 @Component({
     selector: 'app-gerar-pdf',
@@ -17,100 +16,36 @@ import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services
 export class GerarPdfComponent implements OnChanges, OnDestroy {
 
   @Input() vendaFutura: VendaFutura;
-  @Input() businessPartner: BusinessPartner;
   @ViewChild('pdfContent', { static: false }) pdfContent: ElementRef;
 
-  /** Forma e parcelamento vem do pedido de origem (o contrato nao guarda a forma). */
+  /** Forma e parcelamento vem do pedido de origem (o contrato nao guarda a forma); documento e entrega, do cadastro do cliente. */
   negociacao: NegociacaoContrato = null
   carregandoNegociacao = false
   erroNegociacao = false
+  motivoErro = ''
+  /** Quem nao tem acesso ao contrato nao ganha nada tentando de novo. */
+  semAcesso = false
   /** resposta de um contrato anterior que chegar atrasada nao pode entrar na minuta do atual */
   private consulta = 0
 
   constructor(private vendaFuturaService: VendaFuturaService, private pdfService: PdfService,
-              private alert: AlertService, private bpService: BusinessPartnerService) {
+              private alert: AlertService) {
   }
-
-  /** Cliente do contrato, para endereco de entrega e CPF/CNPJ da minuta (a tela nao passa o businessPartner). */
-  private consultaCliente = 0
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['vendaFutura']) {
       this.carregaNegociacao()
-      this.carregaCliente()
     }
   }
 
-  carregandoCliente = false
-  /** O cadastro nao veio: a tela avisa que endereco e CPF/CNPJ saem em branco. */
-  erroCliente = false
-
-  private carregaCliente(): void {
-    const consulta = ++this.consultaCliente
-    //o cliente do contrato anterior nao pode ficar na minuta enquanto (ou se nao) chega o novo
-    this.businessPartner = null
-    this.carregandoCliente = false
-    this.erroCliente = false
-    const cardCode = this.vendaFutura?.U_cardCode
-    if (!cardCode)
-      return
-    this.carregandoCliente = true
-    this.bpService.get(cardCode, true).subscribe({
-      next: cliente => {
-        if (consulta != this.consultaCliente) return
-        this.businessPartner = cliente
-        this.carregandoCliente = false
-      },
-      //sem o cadastro a minuta sai com as linhas em branco para preencher a mao
-      error: () => {
-        if (consulta != this.consultaCliente) return
-        this.carregandoCliente = false
-        this.erroCliente = true
-      }
-    })
-  }
-
-  /** Enquanto busca negociacao ou cliente, a minuta ainda nao esta pronta para baixar. */
-  get carregandoDados(): boolean {
-    return this.carregandoNegociacao || this.carregandoCliente
+  /** O cadastro nao veio, mas o pagamento vale: a tela avisa que endereco e CPF/CNPJ saem em branco. */
+  get erroCliente(): boolean {
+    return !!this.negociacao && !this.negociacao.cliente
   }
 
   static readonly BRANCO = '______________________'
-  static readonly AVISO_SEM_NEGOCIACAO = 'Não foi possível carregar a forma de pagamento e o parcelamento. '
-    + 'Esses campos vão sair em branco na minuta, para preencher à mão. Baixar mesmo assim?'
-
-  /** Documento do cliente: TaxId0 (CNPJ) ou TaxId4 (CPF), no topo ou na colecao fiscal do SAP. */
-  get documentoCliente(): string {
-    const cliente: any = this.businessPartner
-    if (!cliente) return ''
-    const direto = cliente.TaxId0 || cliente.TaxId4
-    if (direto) return String(direto)
-    const fiscal = (cliente.BPFiscalTaxIDCollection || []).find(it => it?.TaxId0 || it?.TaxId4)
-    return fiscal ? String(fiscal.TaxId0 || fiscal.TaxId4) : ''
-  }
-
-  /**
-   * Endereco de entrega do cliente. Com mais de um, fica o da localidade do contrato (U_Localidade),
-   * que e a usada no frete; senao o primeiro de entrega.
-   */
-  get enderecoEntrega(): any {
-    const enderecos: Array<any> = (this.businessPartner as any)?.BPAddresses || []
-    const entregas = enderecos.filter(it => it?.AddressType == 'bo_ShipTo')
-    const localidade = this.vendaFutura?.U_Localidade
-    return entregas.find(it => localidade != null && it.U_Localidade == localidade) || entregas[0] || null
-  }
-
-  get logradouroEntrega(): string {
-    const endereco = this.enderecoEntrega
-    if (!endereco) return ''
-    return [endereco.TypeOfAddress, endereco.Street].filter(it => it && it != 'none').join(' ').trim()
-  }
-
-  get cidadeEntrega(): string {
-    const endereco = this.enderecoEntrega
-    if (!endereco?.City) return ''
-    return endereco.State ? `${endereco.City}/${endereco.State}` : endereco.City
-  }
+  static readonly AVISO_SEM_NEGOCIACAO = 'Forma de pagamento, parcelamento, endereço e CPF/CNPJ '
+    + 'vão sair em branco na minuta, para preencher à mão. Baixar mesmo assim?'
 
   private leituraNegociacao: Subscription
 
@@ -123,6 +58,8 @@ export class GerarPdfComponent implements OnChanges, OnDestroy {
     const consulta = ++this.consulta
     this.negociacao = null
     this.erroNegociacao = false
+    this.motivoErro = ''
+    this.semAcesso = false
     const docEntry = this.vendaFutura?.DocEntry
     if (docEntry == null) {
       this.carregandoNegociacao = false
@@ -135,9 +72,12 @@ export class GerarPdfComponent implements OnChanges, OnDestroy {
         this.negociacao = negociacao
         this.carregandoNegociacao = false
       },
-      error: () => {
+      error: err => {
         if (consulta != this.consulta) return
         this.erroNegociacao = true
+        this.semAcesso = err?.status === 403
+        this.motivoErro = mensagemErroVendaFutura(err, this.semAcesso ? 'Você não tem acesso aos dados deste contrato.'
+          : 'Não foi possível carregar os dados do contrato.')
         this.carregandoNegociacao = false
       }
     })
@@ -176,17 +116,17 @@ export class GerarPdfComponent implements OnChanges, OnDestroy {
       this.alert.error('A minuta ainda não foi montada na tela. Abra o preview e tente de novo.')
       return;
     }
-    if (this.carregandoDados) {
+    if (this.carregandoNegociacao) {
       this.alert.error('Aguarde carregar os dados do contrato antes de baixar a minuta.')
       return;
     }
     if (this.erroNegociacao) {
       const contratoConfirmado = this.vendaFutura?.DocEntry
-      const resposta = await this.alert.confirm(GerarPdfComponent.AVISO_SEM_NEGOCIACAO)
+      const resposta = await this.alert.confirm(`${this.motivoErro}\n${GerarPdfComponent.AVISO_SEM_NEGOCIACAO}`)
       if (!resposta?.isConfirmed)
         return;
       //enquanto o alerta estava aberto o contrato pode ter trocado: a confirmacao vale so para aquele
-      if (this.vendaFutura?.DocEntry != contratoConfirmado || this.carregandoDados || this.gerandoPdf)
+      if (this.vendaFutura?.DocEntry != contratoConfirmado || this.carregandoNegociacao || this.gerandoPdf)
         return;
     }
     this.gerandoPdf = true

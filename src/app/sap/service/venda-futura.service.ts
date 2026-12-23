@@ -18,6 +18,16 @@ export interface NegociacaoContrato {
   condicaoPagamentoCodigo : number | null
   condicaoPagamento : string | null
   quantidadeParcelas : number | null
+  /** Nulo quando o cadastro nao pode ser lido; o pagamento continua valendo. */
+  cliente : ClienteMinuta | null
+}
+
+/** `cpfCnpj` como esta no cadastro; `logradouro` ja traz o tipo (RUA, AV). O endereco e o da localidade do contrato. */
+export interface ClienteMinuta {
+  codigo : string | null
+  nome : string | null
+  cpfCnpj : string | null
+  enderecoEntrega : { logradouro : string | null, numero : string | null, bairro : string | null, cidade : string | null, estado : string | null } | null
 }
 
 export interface PreviaAdiantamentos {
@@ -54,7 +64,7 @@ export class VendaFuturaService{
         this.url = config.getHost()+"/contrato-venda-futura"
     }
 
-    /** Forma de pagamento e parcelamento do pedido de origem, para a minuta do contrato. */
+    /** Pagamento do pedido de origem e dados do cliente, para a minuta do contrato. */
     negociacao(docEntry : number): Observable<NegociacaoContrato> {
       return aguardarPrevia(this.http.get<NegociacaoContrato>(`${this.url}/${docEntry}/negociacao`, this.erroNaTela()))
     }

@@ -10,6 +10,9 @@ import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/us
 import { AuthService } from '../../../../shared/service/auth.service';
 import { defer, of, throwError, Subject } from 'rxjs';
 import { aguardarPrevia } from '../../../service/aguardar-operacao';
+import { CommonModule } from '@angular/common';
+import { GerarPdfComponent } from '../gerar-pdf/gerar-pdf.component';
+import { PdfService } from '../../../service/pdf.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { SapLentoComponent } from '../../../../shared/components/sap-lento/sap-lento.component';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
@@ -1265,6 +1268,23 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     c.vincularAdiantamentoModal.fecharPeloX(); await esperar(900); expect(dialogo()).toBeNull(); expect(respostas[0].observed).toBeFalse();
     c.openModalVincularAdiantamento(); expect(respostas.map(r => r.observed)).toEqual([false, true]);
     await esperar(400); c.vincularAdiantamentoModal.closeModal(); await esperar(900); f.destroy();
+  });
+  it('minuta: sem acesso mostra o motivo do servidor, sem oferecer nova tentativa; outra falha oferece e se recupera', async () => {
+    const respostas = [throwError(() => ({ status: 403, error: { mensagem: 'Contrato de outro vendedor.' } })), throwError(() => ({ status: 500 })), of({ cliente: null })];
+    TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, ModalComponent, GerarPdfComponent], imports: [CommonModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [BsModalService, { provide: AuthService, useValue: { hasRole: () => true } }, { provide: VendaFuturaService, useValue: { negociacao: () => respostas.shift() } },
+        ...[DownPaymentService, AlertService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService, PdfService].map(provide => ({ provide, useValue: {} }))] });
+    TestBed.overrideComponent(GerarPdfComponent, { set: { template: '' } });
+    spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+    const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' });
+    f.detectChanges(false); c.abrirModalPreview(); // na primeira passada o ViewChild da minuta ainda nao existe
+    const ver = async () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); await esperar(400); };
+    const aviso = () => dialogo().querySelector('.erro-negociacao-minuta'); const cadastro = () => dialogo().querySelector('.erro-cliente-minuta');
+    await ver(); expect(aviso().textContent).toContain('Contrato de outro vendedor.'); expect(aviso().querySelector('button')).toBeNull();
+    c.gerarPdfComponent.carregaNegociacao(); await ver(); expect(aviso().textContent).toContain('Não foi possível carregar os dados'); expect(cadastro()).toBeNull();
+    aviso().querySelector('button').click(); await ver(); expect(aviso()).toBeNull(); expect(cadastro().textContent).toContain('cadastro do cliente');
+    c.previewModal.closeModal(); await esperar(900); f.destroy();
   });
   it('retirada de resultado incerto conta mesmo com o diálogo fechado; indo ao login nada segura', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.retiradaModal = {}; c.trocaModal = {};

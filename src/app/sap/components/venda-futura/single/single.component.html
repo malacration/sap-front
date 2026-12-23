@@ -649,15 +649,17 @@
     <div class="pdf-preview-container" style="height: 80vh; padding: 10px;">
       <div class="pdf-toolbar">
         <button (click)="gerarPDF()" class="btn btn-success btn-sm"
-          [disabled]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoDados">
-          <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoDados ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
-          {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoDados ? 'Carregando dados...' : 'Baixar PDF') }}
+          [disabled]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoNegociacao">
+          <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoNegociacao ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
+          {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoNegociacao ? 'Carregando dados...' : 'Baixar PDF') }}
         </button>
         @if (gerarPdfComponent?.carregandoNegociacao) { <app-sap-lento></app-sap-lento> }
         @if (gerarPdfComponent?.erroNegociacao) {
           <small class="d-block text-danger erro-negociacao-minuta" role="status">
-            Não foi possível carregar a forma de pagamento e o parcelamento: saem em branco na minuta.
-            <button type="button" class="btn btn-link btn-sm p-0" (click)="gerarPdfComponent.carregaNegociacao()">Tentar de novo</button>
+            {{ gerarPdfComponent.motivoErro }} Forma de pagamento, parcelamento, endereço e CPF/CNPJ saem em branco na minuta.
+            @if (!gerarPdfComponent.semAcesso) {
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="gerarPdfComponent.carregaNegociacao()">Tentar de novo</button>
+            }
           </small>
         }
         @if (gerarPdfComponent?.erroCliente) {
