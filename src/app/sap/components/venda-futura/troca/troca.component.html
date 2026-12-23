@@ -162,37 +162,39 @@
           <div class="alert alert-warning py-2 mb-2">{{ aviso }}</div>
         }
 
-        <table class="table table-sm mb-2">
-          <tbody>
-            <tr>
-              <td>Produtos</td>
-              <td class="text-right">{{ previa.produtosAtual | currency }} → {{ previa.produtosNovo | currency }}</td>
-              <td class="text-right" [ngClass]="previa.diferencaProdutos > 0 ? 'text-success' : previa.diferencaProdutos < 0 ? 'text-danger' : ''">
-                {{ previa.diferencaProdutos | currency }}
-              </td>
-            </tr>
-            @if (!retirada) {
+        <div class="table-responsive">
+          <table class="table table-sm mb-2">
+            <tbody>
               <tr>
-                <td>
-                  Frete
-                  @if (previa.diferencaFrete > 0) { <i class="fas fa-arrow-up text-success" title="Frete sobe"></i> }
-                  @if (previa.diferencaFrete < 0) { <i class="fas fa-arrow-down text-danger" title="Frete desce"></i> }
-                </td>
-                <td class="text-right">{{ previa.freteAtual | currency }} → {{ previa.freteNovo | currency }}</td>
-                <td class="text-right" [ngClass]="previa.diferencaFrete > 0 ? 'text-success' : previa.diferencaFrete < 0 ? 'text-danger' : ''">
-                  {{ previa.diferencaFrete | currency }}
+                <td>Produtos</td>
+                <td class="text-right">{{ previa.produtosAtual | currency }} → {{ previa.produtosNovo | currency }}</td>
+                <td class="text-right" [ngClass]="previa.diferencaProdutos > 0 ? 'text-success' : previa.diferencaProdutos < 0 ? 'text-danger' : ''">
+                  {{ previa.diferencaProdutos | currency }}
                 </td>
               </tr>
-            }
-            <tr class="font-weight-bold">
-              <td>Total {{ retirada ? '' : '(com frete)' }}</td>
-              <td class="text-right">{{ previa.quantidadeAtual }} → {{ previa.quantidadeNova }} un</td>
-              <td class="text-right" [ngClass]="previa.diferencaTotal > 0 ? 'text-success' : previa.diferencaTotal < 0 ? 'text-danger' : ''">
-                {{ previa.diferencaTotal | currency }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              @if (!retirada) {
+                <tr>
+                  <td>
+                    Frete
+                    @if (previa.diferencaFrete > 0) { <i class="fas fa-arrow-up text-success" title="Frete sobe"></i> }
+                    @if (previa.diferencaFrete < 0) { <i class="fas fa-arrow-down text-danger" title="Frete desce"></i> }
+                  </td>
+                  <td class="text-right">{{ previa.freteAtual | currency }} → {{ previa.freteNovo | currency }}</td>
+                  <td class="text-right" [ngClass]="previa.diferencaFrete > 0 ? 'text-success' : previa.diferencaFrete < 0 ? 'text-danger' : ''">
+                    {{ previa.diferencaFrete | currency }}
+                  </td>
+                </tr>
+              }
+              <tr class="font-weight-bold">
+                <td>Total {{ retirada ? '' : '(com frete)' }}</td>
+                <td class="text-right">{{ previa.quantidadeAtual }} → {{ previa.quantidadeNova }} un</td>
+                <td class="text-right" [ngClass]="previa.diferencaTotal > 0 ? 'text-success' : previa.diferencaTotal < 0 ? 'text-danger' : ''">
+                  {{ previa.diferencaTotal | currency }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         @if (resultadoFinanceiro; as resultado) {
           <div class="mb-2">
