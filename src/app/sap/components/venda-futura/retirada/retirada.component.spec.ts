@@ -1,4 +1,4 @@
-import { chaveGuardada } from '../../../../core/guardados-por-usuario';
+import { chaveGuardada, guardadasCom } from '../../../../core/guardados-por-usuario';
 import { RetiradaComponent } from './retirada.component';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
@@ -175,7 +175,8 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     expect(alert.atencao).not.toHaveBeenCalled(); expect(alert.error).not.toHaveBeenCalled(); expect(c.itensRetirados.length).toBe(1);
   });
   describe('guardada no navegador', () => {
-    const CHAVE = chaveGuardada(null, 'retirada:77');
+    const envios = () => guardadasCom<any>(null, 'retirada:77:'); const rascunhos = () => guardadasCom<any>(null, 'retirada-rascunho:77:');
+    const limpar = () => Object.keys(localStorage).filter(it => it.startsWith('vf:')).forEach(it => localStorage.removeItem(it));
     const abrirDeNovo = () => { const t = criar(); t.c.vendaFutura.DocEntry = 77; t.c.selectedItem = null; return t; };
     const incerta = async () => {
       const t = abrirDeNovo(); t.c.enderecoEntrega = new BPAddress('Fazenda'); t.c.selectedItem = t.c.vendaFutura.AR_CF_LINHACollection[0]; t.c.quantity = 2; t.c.validateEhAdiciona();
@@ -185,7 +186,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       (c as any).businessPartnerService = { get: () => of({ getAddressOptions: () => nomes.map(n => new Option(new BPAddress(n) as any, n)) }) };
       c.vendaFutura.U_cardCode = 'C1'; c.carregaEnderecos();
     };
-    beforeEach(() => localStorage.removeItem(CHAVE)); afterEach(() => localStorage.removeItem(CHAVE));
+    beforeEach(limpar); afterEach(limpar);
 
     for (const ordem of ['antes', 'depois'])
       it(`resultado incerto volta em outra abertura e repete com a mesma chave (endereços chegam ${ordem})`, async () => {
@@ -198,7 +199,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
         await b.c.salvarPedido();
         const [antes, depois] = [a, b].map(t => t.service.retirar.calls.mostRecent().args[0]);
         expect(depois.chave).toBe(antes.chave); expect(depois.shipToCode).toBe('Fazenda'); expect(JSON.stringify(depois)).toBe(JSON.stringify(antes));
-        expect(localStorage.getItem(CHAVE)).toBeNull(); // criada: nada mais a repetir
+        expect(envios()).toEqual([]); // criada: nada mais a repetir
         expect(b.c.enderecoEntrega.AddressName).toBe('Sede');
       });
     it('enviada sem endereço continua sem endereço, para a chave valer', async () => {
@@ -213,21 +214,44 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       expect(a.c.podeSair(false)).not.toBeTrue(); expect(await a.c.podeSair(false)).toBeFalse();
       const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.resultadoIncerto).toBeTrue();
       b.c.itensRetirados[0].quantidade = 1; await b.c.salvarPedido(); expect(chaves(b.service)[0]).not.toBe(chaves(a.service)[0]);
+      expect(envios().map(it => it.valor.chave)).toEqual(chaves(a.service)); // criar a outra nada diz sobre a primeira
     });
-    it('recusa e descarte apagam; depois de 24 h a chave não vale e nada volta', async () => {
-      const a = await incerta(); expect(localStorage.getItem(CHAVE)).not.toBeNull(); await a.c.descartar(); expect(localStorage.getItem(CHAVE)).toBeNull();
+    it('editar e sair não mexe no que foi enviado: a edição volta à parte, e voltar ao enviado repete com a mesma chave', async () => {
+      const a = await incerta(); const enviado = localStorage.getItem(envios()[0].entrada);
+      a.c.itensRetirados[0].quantidade = 1; expect(a.c.diferenteDoEnviado).toBeTrue(); expect(a.c.podeSair(false)).toBeTrue();
+      expect(localStorage.getItem(envios()[0].entrada)).toBe(enviado); expect(rascunhos().length).toBe(1);
+      const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.itensRetirados[0].quantidade).toBe(1); expect(b.c.diferenteDoEnviado).toBeTrue();
+      b.alert.confirm.and.resolveTo({ isConfirmed: false }); await b.c.salvarPedido(); expect(b.alert.confirm.calls.mostRecent().args[0]).toContain('esta será OUTRA retirada');
+      b.c.voltarAoEnviado(); expect(b.c.diferenteDoEnviado).toBeFalse(); b.alert.confirm.and.resolveTo({ isConfirmed: true }); await b.c.salvarPedido();
+      expect(b.alert.confirm.calls.mostRecent().args[0]).not.toContain('OUTRA'); expect(chaves(b.service)).toEqual(chaves(a.service));
+      expect(envios()).toEqual([]); expect(rascunhos()).toEqual([]);
+    });
+    it('sem nenhum item, "Fechar" ainda pergunta antes de descartar; sair só deixa guardado', async () => {
+      const a = await incerta(); a.c.removerItem(0); a.alert.confirm.calls.reset(); a.alert.confirm.and.resolveTo({ isConfirmed: false });
+      expect(await a.c.descartar()).toBeFalse(); expect(a.alert.confirm.calls.mostRecent().args[0]).toContain('confira as cotações'); expect(envios().length).toBe(1);
+      expect(a.c.podeSair(false)).toBeTrue(); expect(envios()[0].valor.itens.length).toBe(1);
+      a.c.restaurar(); expect(a.c.itensRetirados.length).toBe(1);
+      a.alert.confirm.and.resolveTo({ isConfirmed: true }); expect(await a.c.descartar()).toBeTrue(); expect(envios()).toEqual([]); expect(a.c.resultadoIncerto).toBeFalse();
+    });
+    it('aba aberta além de 24 h: não repete com a chave que o servidor esqueceu', async () => {
+      const a = await incerta(); a.service.retirar.calls.reset(); const depois = Date.now() + 24 * 3600 * 1000; spyOn(Date, 'now').and.returnValue(depois);
+      await a.c.salvarPedido(); expect(a.service.retirar).not.toHaveBeenCalled(); expect(a.alert.atencao.calls.mostRecent().args[0]).toContain('Verifique as cotações deste contrato antes de criar de novo');
+      expect(a.c.resultadoIncerto).toBeFalse(); expect(envios()).toEqual([]);
+    });
+    it('recusa e descarte apagam; depois de 24 h nada volta, e a entrada espera o aviso do contrato', async () => {
+      const a = await incerta(); expect(envios().length).toBe(1); await a.c.descartar(); expect(envios()).toEqual([]);
       const r = abrirDeNovo(); r.c.selectedItem = r.c.vendaFutura.AR_CF_LINHACollection[0]; r.c.quantity = 2; r.c.validateEhAdiciona();
-      r.service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'Disponível: 1' } }))); await r.c.salvarPedido(); expect(localStorage.getItem(CHAVE)).toBeNull();
-      await incerta(); const velha = JSON.parse(localStorage.getItem(CHAVE)); velha.em -= 24 * 3600 * 1000; localStorage.setItem(CHAVE, JSON.stringify(velha));
-      const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse(); expect(localStorage.getItem(CHAVE)).toBeNull();
-      localStorage.setItem(CHAVE, '{'); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse();
+      r.service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'Disponível: 1' } }))); await r.c.salvarPedido(); expect(envios()).toEqual([]);
+      await incerta(); const { entrada, valor } = envios()[0]; localStorage.setItem(entrada, JSON.stringify({ ...valor, em: valor.em - 24 * 3600 * 1000 }));
+      const b = abrirDeNovo(); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse(); expect(b.c.resultadoIncerto).toBeFalse(); expect(envios().length).toBe(1);
+      localStorage.setItem(entrada, '{'); b.c.restaurar(); expect(b.c.temRascunho).toBeFalse();
     });
     it('recusa de uma repetição não apaga o resultado incerto anterior', async () => {
       const a = await incerta(); a.service.retirar.and.returnValue(throwError(() => ({ status: 400, error: { mensagem: 'x' } }))); await a.c.salvarPedido();
-      expect(localStorage.getItem(CHAVE)).not.toBeNull();
+      expect(envios().length).toBe(1);
     });
     it('é de quem enviou: outro login não vê, e o fim da sessão não muda o dono', async () => {
-      const entrar = (jti: string) => localStorage.setItem('token', `x.${btoa(JSON.stringify({ jti }))}.y`); const daMaria = chaveGuardada('1', 'retirada:77');
+      const entrar = (jti: string) => localStorage.setItem('token', `x.${btoa(JSON.stringify({ jti }))}.y`); const daMaria = chaveGuardada('1', 'retirada-rascunho:77:');
       try {
         entrar('1'); const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();
         localStorage.removeItem('token'); a.c.podeSair(true); expect(localStorage.getItem(daMaria)).not.toBeNull();
@@ -237,7 +261,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     });
     it('sem conseguir guardar, o resultado incerto pergunta antes de sair', async () => {
       const a = await incerta(); spyOn(Storage.prototype, 'setItem').and.throwError('cheio'); a.alert.confirm.calls.reset(); a.alert.confirm.and.resolveTo({ isConfirmed: false });
-      expect(await a.c.podeSair(false)).toBeFalse(); expect(a.alert.confirm).toHaveBeenCalledOnceWith('Descartar os dados desta retirada?');
+      expect(await a.c.podeSair(false)).toBeFalse(); expect(a.alert.confirm).toHaveBeenCalledTimes(1);
     });
     it('sem sessão sai sem pergunta e os itens voltam depois do login, sem aviso de resultado incerto', async () => {
       const a = abrirDeNovo(); a.c.selectedItem = a.c.vendaFutura.AR_CF_LINHACollection[0]; a.c.quantity = 2; a.c.validateEhAdiciona();

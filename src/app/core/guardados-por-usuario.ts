@@ -5,6 +5,8 @@
 const PREFIXO = 'vf:';
 /** O tempo que o servidor lembra a chave de um pedido. */
 const VALIDADE_MS = 24 * 60 * 60 * 1000;
+/** Por quanto tempo fica o aviso de um envio incerto que venceu. */
+const AVISO_MS = 30 * VALIDADE_MS;
 /** Nomes usados antes de a chave levar o usuario: nao se sabe de quem sao. */
 const ANTIGAS = /^(retirada|devolucao-entrega|emissao-adiantamentos):/;
 
@@ -26,14 +28,31 @@ export function chaveGuardada(usuario: string | null, nome: string): string {
 /** `em`: quando a chave do pedido foi criada. Passado o prazo o servidor ja a esqueceu, e repetir com ela criaria outro documento. */
 export function venceu(em: number): boolean { return Date.now() - em >= VALIDADE_MS; }
 
-/** Ao abrir o sistema: apaga o que venceu, de qualquer usuario, e as entradas sem dono. As sem data legivel ficam: a tela trata. */
+/** As entradas legiveis cujo nome comeca com `nome`, das mais antigas para as mais novas. */
+export function guardadasCom<T extends { em: number }>(usuario: string | null, nome: string): Array<{ entrada: string; valor: T }> {
+  try {
+    const inicio = chaveGuardada(usuario, nome);
+    return Object.keys(localStorage).filter(it => it.startsWith(inicio)).map(entrada => ({ entrada, valor: ler(entrada) as T }))
+      .filter(it => Number.isFinite(it.valor?.em)).sort((a, b) => a.valor.em - b.valor.em);
+  } catch { return []; }
+}
+
+/**
+ * Ao abrir o sistema: apaga o que venceu, de qualquer usuario, e as entradas sem dono. As sem data legivel ficam: a tela trata.
+ * De um envio `incerto` sobra so a data, para a tela avisar o dono; se ele nao abrir o contrato, ela tambem sai depois de um tempo.
+ */
 export function apagarGuardadosVencidos(): void {
   try {
-    Object.keys(localStorage).filter(it => ANTIGAS.test(it) || (it.startsWith(PREFIXO) && venceu(dataDe(localStorage.getItem(it)))))
-      .forEach(it => localStorage.removeItem(it));
+    for (const entrada of Object.keys(localStorage)) {
+      if (ANTIGAS.test(entrada)) { localStorage.removeItem(entrada); continue; }
+      const valor = entrada.startsWith(PREFIXO) ? ler(entrada) : null;
+      if (!valor || !venceu(Number(valor.em ?? NaN))) continue;
+      if (valor.incerto && Date.now() - valor.em < AVISO_MS) localStorage.setItem(entrada, JSON.stringify({ em: valor.em, incerto: true }));
+      else localStorage.removeItem(entrada);
+    }
   } catch { /* sem armazenamento: nada a apagar */ }
 }
 
-function dataDe(valor: string): number {
-  try { return Number(JSON.parse(valor)?.em ?? NaN); } catch { return NaN; }
+function ler(entrada: string): any {
+  try { return JSON.parse(localStorage.getItem(entrada)); } catch { return null; }
 }

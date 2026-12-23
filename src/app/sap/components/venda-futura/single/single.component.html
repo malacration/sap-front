@@ -148,6 +148,13 @@
         </div>
       </div>
       <div class="card-body">
+        @if (retiradaVencida) {
+          <div class="alert alert-warning retirada-vencida" role="alert">
+            A retirada enviada em {{ retiradaVencida | date:'dd/MM/yyyy HH:mm' }} ficou sem confirmação e já não pode ser repetida.
+            Verifique as cotações deste contrato antes de criar de novo.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="cienteRetiradaVencida()">Entendi</button>
+          </div>
+        }
         @if (emissaoDemorou) {
           <div class="alert alert-warning emissao-demorou" role="alert">
             A consulta dos adiantamentos está demorando mais que o normal. Nenhuma emissão foi iniciada agora.

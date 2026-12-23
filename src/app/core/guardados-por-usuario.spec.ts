@@ -1,4 +1,4 @@
-import { apagarGuardadosVencidos, chaveGuardada, usuarioDoToken } from './guardados-por-usuario';
+import { apagarGuardadosVencidos, chaveGuardada, guardadasCom, usuarioDoToken } from './guardados-por-usuario';
 
 describe('guardados por usuario', () => {
   const entrar = (corpo: any) => localStorage.setItem('token', `x.${btoa(unescape(encodeURIComponent(JSON.stringify(corpo)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')}.y`);
@@ -24,5 +24,13 @@ describe('guardados por usuario', () => {
     const ilegivel = chaveGuardada('1', 'emissao-adiantamentos:7'); localStorage.setItem(ilegivel, ''); localStorage.setItem('auth_config_cache', '{"em":1}');
     apagarGuardadosVencidos();
     expect(Object.keys(localStorage).sort()).toEqual([...ficam, ilegivel, 'auth_config_cache'].sort());
+  });
+
+  it('do envio incerto que venceu sobra so a data, para o aviso; o de um mes atras sai', () => {
+    const dia = 24 * 3600 * 1000; const agora = Date.now(); spyOn(Date, 'now').and.returnValue(agora);
+    const guardar = (nome: string, em: number) => localStorage.setItem(chaveGuardada('1', nome), JSON.stringify({ em, incerto: true, chave: 'k', itens: [1] }));
+    guardar('retirada:5:a', agora - dia); guardar('retirada:5:b', agora - 30 * dia); guardar('retirada:5:c', agora); guardar('retirada:55:d', agora);
+    apagarGuardadosVencidos(); apagarGuardadosVencidos();
+    expect(guardadasCom<any>('1', 'retirada:5:').map(it => it.valor)).toEqual([{ em: agora - dia, incerto: true }, { em: agora, incerto: true, chave: 'k', itens: [1] }]);
   });
 });

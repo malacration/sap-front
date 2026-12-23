@@ -1211,6 +1211,18 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
       f.destroy(); expect(avisa()).toBeFalse();
     } finally { window.onbeforeunload = doKarma; }
   });
+  it('retirada sem confirmação que venceu: o contrato avisa até o usuário dizer que viu, e só então a entrada sai', () => {
+    const [vencida, valida, outra] = ['retirada:1:a', 'retirada:1:b', 'retirada:11:c'].map(it => chaveGuardada(null, it));
+    const em = Date.now() - 25 * 3600 * 1000;
+    try {
+      for (const [k, quando] of [[vencida, em], [valida, Date.now()], [outra, em]] as const) localStorage.setItem(k, JSON.stringify({ em: quando, incerto: true }));
+      const { f, c } = abrir(); (c as any).vendaFuturaService = { getSaldo: () => new Subject() }; c.openModalRetirada(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+      const aviso = () => f.nativeElement.querySelector('.retirada-vencida') as HTMLElement;
+      expect(aviso().textContent).toContain('Verifique as cotações deste contrato antes de criar de novo'); expect(localStorage.getItem(vencida)).not.toBeNull();
+      aviso().querySelector('button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+      expect(aviso()).toBeNull(); expect([vencida, valida, outra].map(k => !!localStorage.getItem(k))).toEqual([false, true, true]);
+    } finally { [vencida, valida, outra].forEach(it => localStorage.removeItem(it)); }
+  });
   it('com a troca aberta quem responde é a troca', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
     const troca = Object.create(TrocaComponent.prototype) as any; Object.assign(troca, { alertService: alerta, quantity: 1, itensRetirados: [], itensNovos: [] });

@@ -15,7 +15,7 @@ import { ActionReturn } from '../../../../shared/components/action/action.model'
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
-import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
+import { chaveGuardada, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { RetiradaComponent } from '../retirada/retirada.component';
 import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
@@ -219,6 +219,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.loadingPedidos = true;
     this.autorizadoPixSemJuros = this.authService.podePixSemJuros;
 
+    this.lerRetiradaVencida();
     this.carregarUsuario();
     this.carregarBoletos();
 
@@ -230,6 +231,16 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       this.carregarPendentesBaixa();
     else
       this.loadingPendentes = false;
+  }
+
+  /** Quando foi enviada a retirada sem confirmacao que venceu neste navegador; fica na tela ate o usuario dizer que viu. */
+  retiradaVencida: number | null = null;
+  private vencidas() { return guardadasCom(this.dono, `retirada:${this.selected.DocEntry}:`).filter(it => venceu(it.valor.em)); }
+  private lerRetiradaVencida(): void { this.retiradaVencida = this.vencidas()[0]?.valor.em ?? null; }
+
+  cienteRetiradaVencida(): void {
+    try { this.vencidas().forEach(it => localStorage.removeItem(it.entrada)); } catch { /* sem armazenamento: nada a apagar */ }
+    this.retiradaVencida = null;
   }
 
   private leituraSaldo: Subscription;
@@ -930,6 +941,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   openModalRetirada(): void {
     if (this.contratoEncerrado) return;
     this.retiradaModal.classeModal = 'modal-xl';
+    this.lerRetiradaVencida();
     this.retiradaConteudo?.restaurar();
     this.retiradaModal.openModal();
     // o saldo pode ter mudado fora desta tela desde que o contrato foi aberto

@@ -11,19 +11,15 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { ItemRetirada } from '../../../model/venda/item-retirada';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
-import { chaveGuardada, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
+import { chaveGuardada, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { envioIncerto, semSessao, textoDoServidor } from '../mensagem-erro';
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 
-interface RascunhoRetirada {
-  itens: Array<ItemRetirada>;
-  dtEntrega?: any;
-  endereco: string | null;
-  envio: { chave: string; assinatura: string; em: number } | null;
-  incerto: boolean;
-  em: number;
-}
+interface RascunhoRetirada { itens: Array<ItemRetirada>; dtEntrega?: any; endereco: string | null; em: number; }
+
+/** Copia do que foi enviado, com a chave: nunca muda depois do envio. */
+interface EnvioRetirada extends RascunhoRetirada { chave: string; assinatura: string; incerto: true; }
 
 @Component({
     selector: 'app-venda-futura-retirada',
@@ -66,57 +62,84 @@ export class RetiradaComponent implements OnInit, OnDestroy {
   }
 
   private async perguntarDescarte(): Promise<boolean> {
-    if (this.temRascunho && !(await this.alertService.confirm('Descartar os dados desta retirada?')).isConfirmed) return false;
+    const pergunta = this.resultadoIncerto
+      ? 'Ainda não se sabe se esta retirada foi criada: confira as cotações do contrato antes. Descartar os dados desta retirada?'
+      : 'Descartar os dados desta retirada?';
+    if ((this.temRascunho || this.resultadoIncerto) && !(await this.alertService.confirm(pergunta)).isConfirmed) return false;
     if (this.loadingSalvar) return false;
-    this.esquecerRetirada(); this.fecharSemSalvar.emit();
+    this.enviadas.forEach(it => this.apagar(this.nomeDoEnvio(it)));
+    this.enviadas = [];
+    this.limparFormulario(); this.fecharSemSalvar.emit();
     return true;
   }
 
-  /**
-   * Identifica o envio destes dados: repetir os mesmos reusa a chave, e o servidor devolve a cotacao ja criada em vez de
-   * criar outra. Mudou algo, a chave e nova.
-   */
-  private envio: { chave: string; assinatura: string; em: number } | null = null;
-  /** A ultima tentativa pode ter criado a cotacao. Os itens ficam, com a chave, ate criar ou descartar. */
-  resultadoIncerto = false;
+  /** A ultima tentativa: repetir os mesmos dados reusa a chave, e o servidor devolve a cotacao ja criada em vez de criar outra. */
+  private envio: EnvioRetirada | null = null;
+  /** Os envios que podem ter criado a cotacao. Cada um fica como foi enviado, com a chave, ate criar, descartar ou vencer. */
+  private enviadas: EnvioRetirada[] = [];
+  get resultadoIncerto(): boolean { return this.enviadas.length > 0; }
+  /** O formulario ja nao e o que foi enviado: criar agora faz outra retirada. */
+  get diferenteDoEnviado(): boolean { return this.resultadoIncerto && !this.jaEnviado(this.assinatura()); }
 
   private readonly dono = usuarioDoToken();
-  private get chaveArmazenamento(): string { return chaveGuardada(this.dono, `retirada:${this.vendaFutura.DocEntry}`); }
+  private get nomeDosEnvios(): string { return `retirada:${this.vendaFutura.DocEntry}:`; }
+  private nomeDoEnvio(envio: EnvioRetirada): string { return this.nomeDosEnvios + envio.chave; }
+  private get nomeDoRascunho(): string { return `retirada-rascunho:${this.vendaFutura.DocEntry}:`; }
 
-  /** Guarda neste navegador os itens e a chave do envio; false = nao ficou guardado. */
-  private guardar(incerto: boolean): boolean {
-    if (!this.itensRetirados.length) return false;
-    const rascunho: RascunhoRetirada = { itens: this.itensRetirados, dtEntrega: this.dtEntrega, endereco: this.enderecoEntrega?.AddressName ?? null,
-      envio: this.envio, incerto, em: this.envio?.em ?? Date.now() };
-    try { localStorage.setItem(this.chaveArmazenamento, JSON.stringify(rascunho)); return true; } catch { return false; }
+  private gravar(nome: string, valor: RascunhoRetirada): boolean {
+    try { localStorage.setItem(chaveGuardada(this.dono, nome), JSON.stringify(valor)); return true; } catch { return false; }
   }
 
-  private esquecerGuardada(): void {
-    try { localStorage.removeItem(this.chaveArmazenamento); } catch { /* sem armazenamento: nada a limpar */ }
+  private apagar(nome: string): void {
+    try { localStorage.removeItem(chaveGuardada(this.dono, nome)); } catch { /* sem armazenamento: nada a limpar */ }
   }
 
-  /** Ao abrir a retirada: traz de volta a que ficou sem confirmacao, ou a que o fim da sessao interrompeu. */
+  private assinatura(): string { return JSON.stringify([this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName]); }
+
+  private jaEnviado(assinatura: string): EnvioRetirada | undefined { return this.enviadas.find(it => it.assinatura === assinatura); }
+
+  /** Copia, para que editar o formulario nao mude o que esta guardado. */
+  private conteudo(): RascunhoRetirada {
+    return { itens: JSON.parse(JSON.stringify(this.itensRetirados)), dtEntrega: this.dtEntrega, endereco: this.enderecoEntrega?.AddressName ?? null, em: Date.now() };
+  }
+
+  /** O que o formulario tem de diferente dos envios vai para uma entrada propria; false = nao ficou guardado. */
+  private guardarRascunho(): boolean {
+    if (this.itensRetirados.length && !this.jaEnviado(this.assinatura())) return this.gravar(this.nomeDoRascunho, this.conteudo());
+    this.apagar(this.nomeDoRascunho);
+    return true;
+  }
+
+  /** Ao abrir a retirada: traz de volta o que o usuario estava montando ou, sem isso, o envio que ficou sem confirmacao. */
   restaurar(): void {
-    if (this.temRascunho || this.loadingSalvar) return;
-    let guardada: RascunhoRetirada | null = null;
-    try { guardada = JSON.parse(localStorage.getItem(this.chaveArmazenamento) ?? 'null'); } catch { /* ilegivel: como se nao houvesse */ }
-    if (!guardada?.itens?.length) return;
-    if (venceu(guardada.em)) { this.esquecerGuardada(); return; }
-    this.itensRetirados = guardada.itens.map(it => Object.assign(Object.create(ItemRetirada.prototype), it));
-    this.dtEntrega = guardada.dtEntrega ?? undefined;
-    this.envio = guardada.envio;
-    this.resultadoIncerto = guardada.incerto;
-    this.enderecoEntrega = guardada.endereco == null ? null : this.enderecoPorNome(guardada.endereco) ?? new BPAddress(guardada.endereco);
+    if (this.loadingSalvar) return;
+    const lidas = guardadasCom<EnvioRetirada>(this.dono, this.nomeDosEnvios).map(it => it.valor)
+      .filter(it => it.itens?.length && !this.enviadas.some(e => e.chave === it.chave));
+    this.enviadas = [...this.enviadas, ...lidas].filter(it => !venceu(it.em)).sort((a, b) => a.em - b.em);
+    if (this.temRascunho) return;
+    const rascunho = guardadasCom<RascunhoRetirada>(this.dono, this.nomeDoRascunho).map(it => it.valor).find(it => it.itens?.length && !venceu(it.em));
+    if (rascunho) this.preencher(rascunho);
+    else this.voltarAoEnviado();
+  }
+
+  /** Repoe os itens e o endereco como foram enviados: so assim a repeticao leva a mesma chave. */
+  voltarAoEnviado(): void { if (this.enviadas.length) this.preencher(this.enviadas[0]); }
+
+  private preencher(dados: RascunhoRetirada): void {
+    this.clearForm();
+    this.itensRetirados = dados.itens.map(it => Object.assign(Object.create(ItemRetirada.prototype), it));
+    this.dtEntrega = dados.dtEntrega ?? undefined;
+    this.enderecoEntrega = dados.endereco == null ? null : this.enderecoPorNome(dados.endereco) ?? new BPAddress(dados.endereco);
     this.manterEndereco = true;
   }
 
   /**
-   * Sair da tela. O resultado incerto fica guardado com a chave, sem pergunta: descartar aqui deixaria a repeticao criar outra
-   * retirada. `semSessao`: a ida ao login nao pode esperar resposta, entao guarda o que der e sai.
+   * Sair da tela. O envio incerto ja esta guardado como foi enviado e nao precisa de pergunta; so o que mudou depois e gravado, a
+   * parte. `semSessao`: a ida ao login nao pode esperar resposta, entao guarda o que der e sai.
    */
   podeSair(semSessao: boolean): boolean | Promise<boolean> {
-    if (semSessao) { this.guardar(this.resultadoIncerto || this.loadingSalvar); return true; }
-    if (this.resultadoIncerto && !this.loadingSalvar && this.guardar(true)) return true;
+    if (semSessao) { if (!this.loadingSalvar) this.guardarRascunho(); return true; }
+    if (this.resultadoIncerto && !this.loadingSalvar && this.enviadas.every(it => this.gravar(this.nomeDoEnvio(it), it)) && this.guardarRascunho()) return true;
     return this.descartar();
   }
 
@@ -241,31 +264,43 @@ export class RetiradaComponent implements OnInit, OnDestroy {
 
   async salvarPedido(){
     if (this.loadingSalvar || this.confirmando || !this.itensRetirados.length) return;
-    const assinatura = JSON.stringify([this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName]);
+    const assinatura = this.assinatura();
+    if (this.enviadas.some(it => venceu(it.em))) {
+      // aba aberta alem do prazo: o servidor ja esqueceu a chave, e repetir criaria outra
+      this.enviadas.filter(it => venceu(it.em)).forEach(it => this.apagar(this.nomeDoEnvio(it)));
+      this.enviadas = this.enviadas.filter(it => !venceu(it.em)); this.envio = null;
+      this.alertService.atencao('A retirada enviada antes não foi confirmada e já não pode ser repetida. Verifique as cotações deste contrato antes de criar de novo.', 'Resultado não confirmado');
+      return;
+    }
+    const outra = this.diferenteDoEnviado ? 'A retirada enviada antes ainda não foi confirmada. Os dados mudaram: esta será OUTRA retirada.\n' : '';
     this.confirmando = true;
     const linhas = this.itensRetirados.map(item => {
       const original = this.vendaFutura.AR_CF_LINHACollection.find(l => l.LineId === item.LineId);
       return `${this.vendaFutura.descricaoDoItem(item)}: ${item.quantidade} (saldo restante: ${original?.sobra(original.saldoRetiradaItem, this.itensRetirados) ?? 0})`;
     });
     let resposta;
-    try { resposta = await this.alertService.confirm(`Criar pedido de retirada?\n${linhas.join('\n')}\n${this.vendaFutura.autorizacoesDesconhecidas ? this.avisoAutorizacoes + '\n' : ''}Endereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }
+    try { resposta = await this.alertService.confirm(`${outra}Criar pedido de retirada?\n${linhas.join('\n')}\n${this.vendaFutura.autorizacoesDesconhecidas ? this.avisoAutorizacoes + '\n' : ''}Endereço: ${this.enderecoEntrega?.AddressName ?? 'padrão do cliente'}`); }
     finally { this.confirmando = false; }
     if (!resposta.isConfirmed || this.loadingSalvar) return;
-    if (assinatura !== JSON.stringify([this.itensRetirados, this.dtEntrega, this.enderecoEntrega?.AddressName])) {
+    if (assinatura !== this.assinatura()) {
       this.alertService.info('Os dados mudaram durante a confirmação. Revise e confirme novamente.'); return;
     }
     this.loadingSalvar = true
     const itens = this.itensRetirados
     const pedidoRetirada = this.vendaFutura.getPedidoRetirada(itens, this.dtEntrega, this.enderecoEntrega?.AddressName)
-    if (this.envio?.assinatura !== assinatura) this.envio = { chave: DevolucaoEntregaComponent.novaChave(), assinatura, em: Date.now() };
-    pedidoRetirada.chave = this.envio.chave
+    const envio = this.jaEnviado(assinatura) ?? (this.envio?.assinatura === assinatura && !venceu(this.envio.em) ? this.envio
+      : { ...this.conteudo(), chave: DevolucaoEntregaComponent.novaChave(), assinatura, incerto: true as const })
+    this.envio = envio
+    pedidoRetirada.chave = envio.chave
     // antes de enviar: se a pagina fechar no meio, ninguem sabe se a cotacao foi criada
-    this.guardar(true)
+    this.gravar(this.nomeDoEnvio(envio), envio)
     this.service.retirar(pedidoRetirada).subscribe({
       next : resposta => {
         this.loadingSalvar = false
         // ja aqui: a tela continua viva com o modal fechado, e o que ficasse seria reenviado ao reabrir
-        this.esquecerRetirada()
+        this.enviadas = this.enviadas.filter(it => it !== envio)
+        this.apagar(this.nomeDoEnvio(envio))
+        this.limparFormulario()
         // 202 {pendente, motivo}: uma regra de autorizacao segurou a retirada, e nada foi criado ainda
         const aviso = resposta?.pendente
           ? this.alertService.atencao(['A retirada só será criada depois de autorizada.', resposta.motivo].filter(Boolean).join('\n'), 'Aguardando autorização')
@@ -274,21 +309,23 @@ export class RetiradaComponent implements OnInit, OnDestroy {
       },
       error : e => {
         this.loadingSalvar = false
-        this.tratarErro(e, itens)
+        this.tratarErro(e, itens, envio)
       },
     })
   }
 
-  private tratarErro(e: any, itens: Array<ItemRetirada>): void {
+  private tratarErro(e: any, itens: Array<ItemRetirada>, envio: EnvioRetirada): void {
+    const jaIncerto = this.enviadas.includes(envio);
     if (envioIncerto(e)) {
-      this.resultadoIncerto = true;
+      if (!jaIncerto) this.enviadas = [...this.enviadas, envio];
+      this.apagar(this.nomeDoRascunho); // os itens agora estao no envio
       this.manterEndereco = true;
       this.alertService.atencao('Resultado desconhecido: confira as cotações do contrato antes de repetir.', 'Resultado não confirmado')
         .then(() => this.fecharERecarregar(itens));
       return;
     }
-    if (semSessao(e)) { this.guardar(this.resultadoIncerto); return; } // o interceptor leva ao login
-    if (!this.resultadoIncerto) this.esquecerGuardada(); // recusada: nada a repetir
+    if (!jaIncerto) this.apagar(this.nomeDoEnvio(envio)); // recusada: nada a repetir
+    if (semSessao(e)) { this.guardarRascunho(); return; } // o interceptor leva ao login
     const texto = textoDoServidor(e);
     if (e.status >= 500) {
       this.alertService.error(texto, e.error?.traceId ? `Erro - ${e.error.traceId}` : undefined);
@@ -304,11 +341,10 @@ export class RetiradaComponent implements OnInit, OnDestroy {
     this.eventoRetirou.emit()
   }
 
-  private esquecerRetirada(): void {
+  private limparFormulario(): void {
     this.itensRetirados = [];
     this.envio = null;
-    this.resultadoIncerto = false;
-    this.esquecerGuardada();
+    this.apagar(this.nomeDoRascunho);
     if (this.manterEndereco) { this.manterEndereco = false; this.enderecoEntrega = this.enderecoPadrao(); }
     this.clearForm();
   }
