@@ -136,7 +136,7 @@
                   [disabled]="contratoEncerrado || encerrando"
                   (click)="menuAberto = null; encerrarContrato()">
                   <i class="fas" [ngClass]="encerrando ? 'fa-sync-alt fa-spin' : 'fa-ban'"></i>
-                  {{ encerrando ? 'Cancelando...' : 'Cancelar Contrato' }}
+                  {{ consultandoEncerramento ? 'Consultando...' : encerrando ? 'Cancelando...' : 'Cancelar Contrato' }}
                 </button>
               </span>
               }
@@ -146,6 +146,17 @@
         </div>
       </div>
       <div class="card-body">
+        @if (consultandoEncerramento) {
+          <div class="alert alert-info consulta-encerramento" role="status">
+            <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando se o contrato pode ser cancelado...
+          </div>
+        }
+        @if (encerramentoDemorou) {
+          <div class="alert alert-warning encerramento-demorou" role="alert">
+            A consulta do cancelamento está demorando mais que o normal. Nada foi cancelado.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="encerrarContrato()">Tentar de novo</button>
+          </div>
+        }
         <dl class="row">
           <dt class="col-sm-3">Número do Contrato:</dt>
           <dd class="col-sm-3">

@@ -1,10 +1,16 @@
 import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
-import { BoletoVf } from '../../../service/DownPaymentService';
-import { of, throwError, Subject } from 'rxjs';
+import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
+import { FutureDeliverySalesService } from '../../../service/FutureDeliverySales.service';
+import { VendaFuturaService } from '../../../service/venda-futura.service';
+import { PixService } from '../../../service/pix.service';
+import { AdiantamentoContratoService } from '../../../service/adiantamento-contrato.service';
+import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
+import { AuthService } from '../../../../shared/service/auth.service';
+import { defer, of, throwError, Subject } from 'rxjs';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
 import { TableComponent } from '../../../../shared/components/table/table.component';
 import { AlertService } from '../../../../shared/service/alert.service';
@@ -825,6 +831,63 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
     await executar(c);
     expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('Não foi possível confirmar o cancelamento');
     expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregar).toHaveBeenCalledTimes(1); expect(c.encerrando).toBeFalse();
+  });
+  describe('prévia que demora (409 EM_ANDAMENTO)', () => {
+    const demora = { status: 409, error: { message: 'A consulta está demorando.', codigo: 'EM_ANDAMENTO' } };
+    /** Responde EM_ANDAMENTO nas primeiras `vezes` consultas; depois, `fim`. */
+    const lenta = (c: any, vezes: number, fim: () => any = () => of(previa)) => {
+      const consultas = jasmine.createSpy('GET');
+      c.vendaFuturaService.previaEncerramento.and.returnValue(defer(() => { consultas(); return consultas.calls.count() <= vezes ? throwError(() => demora) : fim(); }));
+      return consultas;
+    };
+    it('repete a consulta, mostrando que está consultando, e então pergunta', fakeAsync(() => {
+      const c = montar({}, false); const consultas = lenta(c, 5);
+      c.encerrarContrato();
+      expect(c.consultandoEncerramento).toBeTrue(); expect(c.encerrando).toBeTrue(); expect(consultas).toHaveBeenCalledTimes(1);
+      tick(1999); expect(consultas).toHaveBeenCalledTimes(1);
+      c.encerrarContrato(); // outro clique não abre outra consulta
+      tick(1); expect(consultas).toHaveBeenCalledTimes(2);
+      tick(8000); expect(consultas).toHaveBeenCalledTimes(6);
+      expect(c.alertService.confirm).toHaveBeenCalledTimes(1); expect(c.consultandoEncerramento).toBeFalse();
+      expect(c.encerramentoDemorou).toBeFalse(); expect(c.alertService.error).not.toHaveBeenCalled();
+      flushMicrotasks(); expect(c.encerrando).toBeFalse();
+    }));
+    it('depois de cinco repetições para e oferece tentar de novo, sem alerta de erro', fakeAsync(() => {
+      const c = montar(); const consultas = lenta(c, 6);
+      c.encerrarContrato(); tick(60000);
+      expect(consultas).toHaveBeenCalledTimes(6); expect(c.encerramentoDemorou).toBeTrue();
+      expect([c.encerrando, c.consultandoEncerramento]).toEqual([false, false]);
+      expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.confirm).not.toHaveBeenCalled();
+      c.encerrarContrato(); expect(c.encerramentoDemorou).toBeFalse(); expect(c.alertService.confirm).toHaveBeenCalledTimes(1); flushMicrotasks();
+    }));
+    it('409 sem código é recusa: não repete', fakeAsync(() => {
+      const c = montar(); const consultas = lenta(c, 0, () => throwError(() => ({ status: 409, error: { message: 'Contrato ocupado.' } })));
+      c.encerrarContrato(); tick(60000);
+      expect(consultas).toHaveBeenCalledTimes(1); expect(c.alertService.error).toHaveBeenCalledOnceWith('Contrato ocupado.');
+      expect(c.encerramentoDemorou).toBeFalse(); expect(c.consultandoEncerramento).toBeFalse();
+    }));
+    it('sair do contrato para a consulta; trocar de contrato descarta a resposta', fakeAsync(() => {
+      const saiu = montar(); const consultas = lenta(saiu, 1);
+      saiu.encerrarContrato(); saiu.ngOnDestroy(); tick(60000);
+      expect(consultas).toHaveBeenCalledTimes(1); expect(saiu.alertService.confirm).not.toHaveBeenCalled();
+      const trocou = montar(); lenta(trocou, 1);
+      trocou.encerrarContrato(); trocou.selected = { DocEntry: 2, U_status: 'aberto' }; tick(60000);
+      expect(trocou.alertService.confirm).not.toHaveBeenCalled(); expect(trocou.encerrando).toBeFalse();
+    }));
+    it('tela: mostra a consulta em andamento e, no fim, o aviso com o botão', () => {
+      const servicos = [DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService];
+      TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent], schemas: [NO_ERRORS_SCHEMA],
+        providers: [...servicos.map(provide => ({ provide, useValue: {} })), { provide: AuthService, useValue: { hasRole: () => true } }] });
+      spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+      const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance; const tela: HTMLElement = f.nativeElement;
+      const encerrar = spyOn(c, 'encerrarContrato');
+      c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); c.consultandoEncerramento = c.encerrando = true; f.detectChanges();
+      expect(tela.querySelector('.consulta-encerramento').textContent).toContain('Consultando'); expect(tela.querySelector('.encerramento-demorou')).toBeNull();
+      expect(tela.querySelector('.cancelar-contrato').textContent).toContain('Consultando...');
+      c.consultandoEncerramento = c.encerrando = false; c.encerramentoDemorou = true; f.detectChanges();
+      expect(tela.querySelector('.consulta-encerramento')).toBeNull();
+      tela.querySelector<HTMLButtonElement>('.encerramento-demorou button').click(); expect(encerrar).toHaveBeenCalledTimes(1);
+    });
   });
   it('401 na prévia, no envio ou no acompanhamento fica com o interceptor: sem outro alerta nem releitura', async () => {
     for (const passo of ['previaEncerramento', 'encerrarContrato', 'aguardarEncerramento']) {

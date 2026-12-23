@@ -1,5 +1,5 @@
-import { forkJoin, finalize, Subscription } from 'rxjs';
-import { Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { forkJoin, finalize, retry, Subscription, throwError, timer } from 'rxjs';
+import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { Column } from '../../../../shared/components/table/column.model';
@@ -23,6 +23,9 @@ import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
+/** Espera entre as consultas da previa do cancelamento, enquanto o servidor ainda le o SAP. */
+const INTERVALO_PREVIA_ENCERRAMENTO_MS = 2000;
+
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; }
 
 
@@ -34,7 +37,7 @@ interface EmissaoPendente { chave: string; valorConferido: number; tentativas: n
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class VendaFuturaSingleComponent implements OnInit {
+export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   readonly icons = Icons;
 
@@ -952,14 +955,31 @@ export class VendaFuturaSingleComponent implements OnInit {
   }
 
   encerrando = false;
+  consultandoEncerramento = false;
+  /** O servidor nao terminou a leitura a tempo: a tela oferece consultar de novo. */
+  encerramentoDemorou = false;
+  private consultaEncerramento: Subscription;
+
+  ngOnDestroy(): void {
+    // a pergunta de cancelar nao pode abrir depois de sair do contrato
+    this.consultaEncerramento?.unsubscribe();
+  }
 
   /** Mostra o que sera devolvido antes de confirmar; o backend confere tudo de novo e a operacao pode ser repetida. */
   encerrarContrato(): void {
     if (this.contratoEncerrado || this.encerrando) return;
     const id = this.selected.DocEntry;
-    this.encerrando = true;
-    this.vendaFuturaService.previaEncerramento(id).subscribe({
+    this.encerrando = this.consultandoEncerramento = true;
+    this.encerramentoDemorou = false;
+    // repetir o GET espera pela mesma leitura; so EM_ANDAMENTO repete, as outras recusas nao tem codigo
+    const emAndamento = (err: any) => err?.error?.codigo === 'EM_ANDAMENTO';
+    this.consultaEncerramento = this.vendaFuturaService.previaEncerramento(id).pipe(
+      retry({ count: 5, delay: err => emAndamento(err) ? timer(INTERVALO_PREVIA_ENCERRAMENTO_MS) : throwError(() => err) }),
+      finalize(() => this.consultandoEncerramento = false),
+    ).subscribe({
       next: previa => {
+        this.consultandoEncerramento = false;
+        if (this.selected?.DocEntry !== id) { this.encerrando = false; return; }
         if (previa.bloqueios?.length) {
           this.encerrando = false;
           this.alertService.atencao(previa.bloqueios.map(b => `• ${b}`).join('\n'), 'Não é possível cancelar o contrato');
@@ -973,6 +993,8 @@ export class VendaFuturaSingleComponent implements OnInit {
       },
       error: err => {
         this.encerrando = false;
+        if (this.selected?.DocEntry !== id) return;
+        if (emAndamento(err)) { this.encerramentoDemorou = true; return; }
         if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível consultar o cancelamento do contrato. Tente novamente.'));
       },
     });
