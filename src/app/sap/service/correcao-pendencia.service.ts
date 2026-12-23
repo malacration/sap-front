@@ -25,6 +25,8 @@ export interface ContratoExcluido {
   decisao: DecisaoContrato | null; correcoesPendentes: string[]; liberado: boolean;
   /** As pendentes que um admin pode aceitar como feitas à mão no SAP. */
   correcoesDivergentes: string[];
+  /** Terminadas no SAP, sem nada a fazer: falta só a linha do histórico, que as rotinas gravam. Até lá `liberado` é false. */
+  correcoesSemRegistro?: string[];
   /** Notas e devoluções que as rotinas estão pulando agora. */
   documentosPulados: number;
 }

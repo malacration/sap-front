@@ -3,7 +3,7 @@ import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { AlertService } from '../../../shared/service/alert.service';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 
-type SituacaoExcluido = 'AGUARDANDO' | 'DECIDIDO' | 'LIBERADO';
+type SituacaoExcluido = 'AGUARDANDO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'LIBERADO';
 
 /** Contratos que as rotinas automáticas pulam até um admin registrar o que foi decidido. */
 @Component({
@@ -37,9 +37,10 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   readonly situacoes: Record<SituacaoExcluido, { texto: string; classe: string }> = {
     AGUARDANDO: { texto: 'Aguardando decisão', classe: 'badge-warning' },
     DECIDIDO: { texto: 'Decisão registrada; faltam correções', classe: 'badge-info' },
+    SEM_REGISTRO: { texto: 'Decisão registrada; aguardando registro', classe: 'badge-secondary' },
     LIBERADO: { texto: 'Liberado', classe: 'badge-success' },
   };
-  readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'DECIDIDO', 'LIBERADO'];
+  readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'DECIDIDO', 'SEM_REGISTRO', 'LIBERADO'];
   private readonly nomes: Record<string, string> = { NOTA: 'NF', ORIN: 'Devolução', ODPI: 'Adiantamento' };
 
   constructor(private service: CorrecaoPendenciaService, private alert: AlertService) {}
@@ -55,7 +56,11 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   }
 
   get ocupado(): boolean { return this.carregando || this.registrando != null; }
-  situacao(c: ContratoExcluido): SituacaoExcluido { return c.liberado ? 'LIBERADO' : c.decisao ? 'DECIDIDO' : 'AGUARDANDO'; }
+  situacao(c: ContratoExcluido): SituacaoExcluido {
+    if (c.liberado) return 'LIBERADO';
+    if (!c.decisao) return 'AGUARDANDO';
+    return !c.correcoesPendentes.length && c.correcoesSemRegistro?.length ? 'SEM_REGISTRO' : 'DECIDIDO';
+  }
   quantidade(s: SituacaoExcluido): number { return (this.contratos || []).filter(c => this.situacao(c) === s).length; }
   documentos(c: ContratoExcluido): string { return c.documentos.map(d => `${this.nomes[d.tipo] ?? d.tipo} ${d.docNum || d.docEntry}`).join(', '); }
   /** Com a decisão já gravada, só falta aceitar o que foi feito à mão. */

@@ -42,6 +42,22 @@ describe('ContratosExcluidosComponent', () => {
     expect(linha(3).textContent).toContain('Sobra devolvida ao cliente'); expect(linha(3).textContent).toContain('Pessoa Exemplo · 22/12/2026 20:15');
   });
 
+  it('correção concluída no SAP e sem registro: não conta como falta, só informa', async () => {
+    const semRegistro = { correcoesSemRegistro: ['C2-7', 'C3-9'] };
+    service.contratosExcluidos.and.returnValue(of([
+      excluido(4, { decisao: decisao(4), liberado: true, correcoesSemRegistro: [] }),
+      excluido(3, { decisao: decisao(3), ...semRegistro }),
+      excluido(2, { decisao: decisao(2), correcoesPendentes: ['C12-177'], ...semRegistro }),
+      excluido(1, semRegistro)]));
+    await c.consultar();
+    expect(linhas().map(l => l.querySelector('.badge')!.textContent)).toEqual(
+      ['Aguardando decisão', 'Decisão registrada; faltam correções', 'Decisão registrada; aguardando registro', 'Liberado']);
+    for (const contrato of [1, 2, 3]) expect(linha(contrato).textContent).toContain('nada a fazer; o sistema ainda vai registrar no histórico: C2-7, C3-9');
+    expect(linha(4).textContent).not.toContain('nada a fazer');
+    expect(linha(3).textContent).not.toContain('Correções que faltam'); expect(linha(2).textContent).toContain('Correções que faltam: C12-177');
+    expect([1, 2, 3, 4].map(n => !!linha(n).querySelector('button'))).toEqual([true, false, false, false]);
+  });
+
   it('avisa que não tem volta e quem vê o texto, envia limpo e mostra a decisão que o servidor devolveu', async () => {
     const deOutro = { ...decisao(1), nome: 'Outra Pessoa', motivo: 'Decidido antes' };
     service.liberarContrato.and.returnValue(of(excluido(1, { decisao: deOutro, liberado: true })));

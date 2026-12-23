@@ -47,6 +47,9 @@
                   @if (c.correcoesPendentes.length) {
                     <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>
                   }
+                  @if (c.correcoesSemRegistro?.length) {
+                    <div><small class="text-muted">Já concluídas no SAP, nada a fazer; o sistema ainda vai registrar no histórico: {{c.correcoesSemRegistro.join(', ')}}</small></div>
+                  }
                   @if (c.decisao) {
                     <div class="text-break">{{c.decisao.motivo}}</div>
                     <small class="text-muted">{{c.decisao.nome || 'Autor não informado'}}{{quando(c) ? ' · ' + quando(c) : ''}}</small>
