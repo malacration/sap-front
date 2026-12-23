@@ -5,6 +5,7 @@ import {
   AdiantamentoContratoService, AdiantamentoDoContrato, CandidatoVinculo, OperacaoContrato, PreviaVinculo,
 } from '../../../service/adiantamento-contrato.service';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
+import { avisarFalhaNoEnvio } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 
 /**
@@ -122,7 +123,10 @@ export class VincularAdiantamentoComponent {
         valorConferido: this.previa.saldoNecessario,
       }).subscribe({
         next: op => this.acompanhar(op),
-        error: () => { this.executando = false; },
+        error: err => {
+          this.executando = false;
+          if (avisarFalhaNoEnvio(this.alertService, err, 'O vínculo do adiantamento foi recusado.')) this.carregar();
+        },
       });
     });
   }

@@ -508,6 +508,11 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('antes de repetir');
+    c.adiantamentoContratoService.devolver.and.returnValue(throwError(() => ({ status: 504 }))); c.carregarBoletos.calls.reset();
+    c.devolverAdiantamento(boleto({}));
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('pode ter sido enfileirada'); expect(c.alertService.error).not.toHaveBeenCalled();
+    expect(c.carregarBoletos).toHaveBeenCalledTimes(1); expect(c.devolvendoAdiantamento).toBeNull();
 
     const d = montar();
     d.alertService.confirm.and.resolveTo({ isConfirmed: false });
@@ -684,6 +689,15 @@ describe('Equalização - resultado do servidor', () => {
     expect(c.alertService.atencao).toHaveBeenCalledWith('Os títulos mudaram.');
     expect(c.adiantamentoContratoService.previaEqualizacao).toHaveBeenCalledTimes(2);
     expect(c.equalizando).toBeFalse();
+  });
+  it('sem resposta ao pedido: pode ter entrado na fila, avisa e relê os adiantamentos; recusa mostra o motivo', async () => {
+    for (const [erro, texto, releituras] of [[{ status: 0 }, 'pode ter sido enfileirada', 1], [{ status: 503, error: { mensagem: 'x' } }, 'antes de repetir', 1],
+      [{ status: 409, error: { message: 'Contrato ocupado' } }, 'Contrato ocupado', 0]] as [any, string, number][]) {
+      const c = montar({}, {}); c.adiantamentoContratoService.equalizar.and.returnValue(throwError(() => erro));
+      await new Promise(r => setTimeout(r));
+      expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain(texto); expect(c.alertService.error).not.toHaveBeenCalled();
+      expect(c.carregarBoletos).toHaveBeenCalledTimes(releituras); expect(c.equalizando).toBeFalse();
+    }
   });
   it('retomada avisa e permite concluir mesmo sem títulos novos ou a cancelar', async () => {
     const c = montar({ retomada: true, novos: [], assinatura: 'r' }, { situacao: 'CONCLUIDO' });

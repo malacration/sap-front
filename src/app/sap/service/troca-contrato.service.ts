@@ -2,7 +2,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
-import { SILENT_ERRORS } from '../../interceptors/error.interceptor';
+import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../interceptors/error.interceptor';
 import { PedidoTroca } from '../model/venda/pedido-troca';
 import { LiberacaoEmitida, PreviaTroca, RegraLiberacao } from '../model/venda/previa-troca';
 
@@ -25,10 +25,10 @@ export class TrocaContratoService {
       { context: new HttpContext().set(SILENT_ERRORS, true) })
   }
 
-  /** Silenciosa: o alerta global abriria por cima do da tela, em vermelho mesmo quando o resultado e incerto. */
+  /** O alerta global abriria por cima do da tela, em vermelho mesmo quando o resultado e incerto. */
   trocar(pedido: PedidoTroca): Observable<any> {
     return this.http.post<any>(this.url + '/troca', pedido,
-      { context: new HttpContext().set(SILENT_ERRORS, true) })
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
   }
 
   solicitarLiberacao(docEntry: number, regra: RegraLiberacao, detalhe: string | null): Observable<void> {

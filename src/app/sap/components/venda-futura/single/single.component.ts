@@ -17,7 +17,7 @@ import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
-import { mensagemErroVendaFutura } from '../mensagem-erro';
+import { avisarFalhaNoEnvio, mensagemErroVendaFutura } from '../mensagem-erro';
 import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
@@ -724,7 +724,10 @@ export class VendaFuturaSingleComponent implements OnInit {
                 },
               });
             },
-            error: () => { this.equalizando = false; },
+            error: err => {
+              this.equalizando = false;
+              if (avisarFalhaNoEnvio(this.alertService, err, 'A equalização foi recusada.')) this.carregarBoletos();
+            },
           });
         });
         } catch {
@@ -820,7 +823,10 @@ export class VendaFuturaSingleComponent implements OnInit {
             },
           });
         },
-        error: () => { this.devolvendoAdiantamento = null; },
+        error: err => {
+          this.devolvendoAdiantamento = null;
+          if (avisarFalhaNoEnvio(this.alertService, err, 'A devolução do adiantamento foi recusada.')) this.carregarBoletos();
+        },
       });
     });
   }

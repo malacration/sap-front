@@ -2,7 +2,7 @@ import { RetiradaComponent } from './retirada.component';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { NEVER, of, throwError } from 'rxjs';
-import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
+import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { AlertService } from '../../../../shared/service/alert.service';
@@ -148,6 +148,12 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
     await c.salvarPedido();
     expect(alert.error).toHaveBeenCalledOnceWith('Período fechado', 'Erro - abc'); expect(c.resultadoIncerto).toBeFalse(); expect(c.itensRetirados.length).toBe(1);
   });
+  it('401 é do interceptor: a tela não mostra outro aviso e mantém os itens', async () => {
+    const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
+    service.retirar.and.returnValue(throwError(() => ({ status: 401, error: { mensagem: 'x' } })));
+    await c.salvarPedido();
+    expect(alert.atencao).not.toHaveBeenCalled(); expect(alert.error).not.toHaveBeenCalled(); expect(c.itensRetirados.length).toBe(1);
+  });
   it('não envia duas vezes enquanto a primeira não responde', async () => {
     const { c, service } = criar(); c.quantity = 2; c.validateEhAdiciona(); service.retirar.and.returnValue(NEVER);
     await c.salvarPedido(); await c.salvarPedido();
@@ -156,7 +162,8 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   it('o envio não abre o alerta global por cima do da tela', () => {
     const http = { post: jasmine.createSpy('post').and.returnValue(of({})) };
     new VendaFuturaService({ getHost: () => '' } as any, http as any).retirar({} as any);
-    expect(http.post.calls.mostRecent().args[2].context.get(SILENT_ERRORS)).toBeTrue();
+    expect(http.post.calls.mostRecent().args[2].context.get(SCREEN_SHOWS_ERRORS)).toBeTrue();
+    expect(http.post.calls.mostRecent().args[2].context.get(SILENT_ERRORS)).toBeFalse();
   });
   it('a confirmação também avisa quando as autorizações não foram lidas', async () => {
     for (const [aguardando, avisa] of [[null, true], [0, false]] as const) {

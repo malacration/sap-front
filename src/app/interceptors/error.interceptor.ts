@@ -12,6 +12,9 @@ import { clearTokens, isKeycloakSession } from '../core/keycloak';
  */
 export const SILENT_ERRORS = new HttpContextToken<boolean>(() => false);
 
+/** A tela mostra o proprio erro, sem o alerta global por cima. O 401 segue o caminho normal (login), e a tela o ignora. */
+export const SCREEN_SHOWS_ERRORS = new HttpContextToken<boolean>(() => false);
+
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
   constructor(private alertService : AlertService, private router : Router) {}
@@ -40,6 +43,9 @@ export class ErrorInterceptor implements HttpInterceptor {
         if (error.status === 401 && isKeycloakSession()) {
           clearTokens();
           this.router.navigate(['/login']);
+          return throwError(error);
+        }
+        if (error.status !== 401 && req.context.get(SCREEN_SHOWS_ERRORS)) {
           return throwError(error);
         }
         if (error.status === 403) {

@@ -125,6 +125,17 @@ describe('VincularAdiantamentoComponent', () => {
     expect(service.previaVinculo.calls.count()).toBe(leituras + 1);
   });
 
+  it('sem resposta ao pedido avisa que pode ter entrado na fila e atualiza a previa; recusa mostra o motivo', async () => {
+    alert.confirm.and.resolveTo({ isConfirmed: true });
+    for (const [erro, texto, leituras] of [[{ status: 500, error: { mensagem: 'x' } }, 'pode ter sido enfileirada', 1], [{ status: 400, error: { mensagem: 'Valor mudou' } }, 'Valor mudou', 0]] as [any, string, number][]) {
+      component.escolher(component.previa.candidatos[0]); const antes = service.previaVinculo.calls.count();
+      service.vincular.and.returnValue(throwError(() => erro));
+      component.confirmar(); await Promise.resolve(); await Promise.resolve();
+      expect(alert.atencao.calls.mostRecent().args[0]).toContain(texto); expect(alert.error).not.toHaveBeenCalled();
+      expect(service.previaVinculo.calls.count()).toBe(antes + leituras); expect(component.executando).toBeFalse();
+    }
+  });
+
   it('cancelar a confirmacao nao envia nada', async () => {
     component.escolher(component.previa.candidatos[0]);
     alert.confirm.and.resolveTo({ isConfirmed: false });

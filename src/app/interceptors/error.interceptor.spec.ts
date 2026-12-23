@@ -1,6 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { throwError } from 'rxjs';
-import { ErrorInterceptor } from './error.interceptor';
+import { ErrorInterceptor, SCREEN_SHOWS_ERRORS } from './error.interceptor';
 
 describe('ErrorInterceptor.getMsgError', () => {
 
@@ -43,5 +43,30 @@ describe('ErrorInterceptor 403', () => {
       interceptor.intercept({ context: { get: () => false } } as any, handler as any).subscribe({ error: () => {} });
       expect(alert.error).toHaveBeenCalledWith(expected);
     }
+  });
+});
+
+describe('ErrorInterceptor - tela que mostra o próprio erro', () => {
+  const contexto = new HttpContext().set(SCREEN_SHOWS_ERRORS, true);
+  const responder = (status: number, error: any) => {
+    const alert = jasmine.createSpyObj('alert', ['error']); const router = jasmine.createSpyObj('router', ['navigate']); const recebido = jasmine.createSpy('erro');
+    new ErrorInterceptor(alert, router).intercept(new HttpRequest('POST', '/x', {}, { context: contexto }),
+      { handle: () => throwError(() => new HttpErrorResponse({ status, error })) }).subscribe({ error: recebido });
+    return { alert, router, recebido };
+  };
+  it('não abre o alerta global, e a tela recebe o erro', async () => {
+    for (const status of [0, 400, 403, 409, 500, 504]) {
+      const { alert, recebido } = responder(status, { mensagem: 'x' }); await Promise.resolve(); await Promise.resolve();
+      expect(alert.error).not.toHaveBeenCalled(); expect(recebido).toHaveBeenCalledTimes(1);
+    }
+  });
+  it('no 401 segue o caminho normal: alerta na sessão local, login na do SSO', async () => {
+    const local = responder(401, { mensagem: 'Sessão expirada' }); await Promise.resolve(); await Promise.resolve();
+    expect(local.alert.error).toHaveBeenCalledTimes(1); expect(local.router.navigate).not.toHaveBeenCalled();
+    const anterior = (window as any).keycloak; (window as any).keycloak = {};
+    try {
+      const sso = responder(401, { mensagem: 'x' }); await Promise.resolve(); await Promise.resolve();
+      expect(sso.router.navigate).toHaveBeenCalledOnceWith(['/login']); expect(sso.alert.error).not.toHaveBeenCalled(); expect(sso.recebido).toHaveBeenCalledTimes(1);
+    } finally { if (anterior === undefined) delete (window as any).keycloak; else (window as any).keycloak = anterior; }
   });
 });

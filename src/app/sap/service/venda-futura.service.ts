@@ -3,7 +3,7 @@ import { ConfigService } from "../../core/services/config.service";
 import { HttpClient, HttpContext } from "@angular/common/http";
 import { Page } from "../model/page.model";
 import { Observable, map } from "rxjs";
-import { SILENT_ERRORS } from "../../interceptors/error.interceptor";
+import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from "../../interceptors/error.interceptor";
 import { OperacaoContrato } from "./adiantamento-contrato.service";
 import { aguardarOperacao } from "./aguardar-operacao";
 import {LinhaItem, SaldoItemContrato, VendaFutura} from "../model/venda/venda-futura"
@@ -164,7 +164,8 @@ export class VendaFuturaService{
     }
 
     retirar(body : PedidoRetirada) : Observable<any>{
-      return this.http.post<any>(this.url+"/pedido-retirada",body, this.silencioso())
+      return this.http.post<any>(this.url+"/pedido-retirada",body,
+        { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
     }
 
     iniciarEmissao(docEntry: number, pedido: { chave: string; valorConferido: number }): Observable<OperacaoContrato | null> {

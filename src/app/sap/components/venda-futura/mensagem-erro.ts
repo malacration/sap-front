@@ -1,3 +1,5 @@
+import { AlertService } from '../../../shared/service/alert.service';
+
 /**
  * Show business errors while keeping internal diagnostics out of user-facing messages.
  * The server uses `mensagem` or `message`, depending on the handler that answered.
@@ -12,4 +14,19 @@ export function mensagemErroVendaFutura(err: any, padrao: string): string {
 export function textoDoServidor(err: any): string | null {
   const texto = err?.error?.mensagem || err?.error?.message;
   return typeof texto === 'string' && texto.trim() ? texto : null;
+}
+
+/**
+ * O pedido de uma operacao falhou antes de ela aparecer. Recusa (4xx) mostra o motivo; 5xx ou falta de resposta nao diz se
+ * ela entrou na fila. O 401 e do interceptor. Devolve se o resultado ficou incerto.
+ */
+export function avisarFalhaNoEnvio(alerta: Pick<AlertService, 'atencao'>, err: any, recusa: string): boolean {
+  const status = err?.status;
+  if (status === 401) return false;
+  if (status >= 400 && status < 500) {
+    alerta.atencao(textoDoServidor(err) ?? (status === 403 ? 'Você não tem permissão para esta operação.' : recusa));
+    return false;
+  }
+  alerta.atencao('A operação pode ter sido enfileirada: confira os adiantamentos do contrato antes de repetir.', 'Resultado não confirmado');
+  return true;
 }

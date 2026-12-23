@@ -206,13 +206,13 @@ export class RetiradaComponent implements OnInit {
         .then(() => this.fecharERecarregar(itens));
       return;
     }
+    if (e.status === 401) return; // o interceptor leva ao login
     const texto = textoDoServidor(e);
     if (e.status >= 500) {
       this.alertService.error(texto, e.error?.traceId ? `Erro - ${e.error.traceId}` : undefined);
       return;
     }
-    this.alertService.atencao(texto ?? (e.status === 401 ? 'Sua sessão expirou. Entre de novo para criar a retirada.'
-      : e.status === 403 ? 'Você não tem permissão para criar retirada neste contrato.' : 'A retirada foi recusada.'),
+    this.alertService.atencao(texto ?? (e.status === 403 ? 'Você não tem permissão para criar retirada neste contrato.' : 'A retirada foi recusada.'),
       // depois de um resultado incerto, a recusa desta tentativa nada diz sobre a anterior
       this.resultadoIncerto ? undefined : 'Retirada não criada');
   }

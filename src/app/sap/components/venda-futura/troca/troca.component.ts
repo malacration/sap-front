@@ -469,7 +469,8 @@ export class TrocaComponent implements OnInit, OnDestroy {
           })
           return
         }
-        this.alertService.atencao(this.motivoRecusa(e), 'Troca não gravada')
+        //401 e do interceptor, que leva ao login
+        if(e?.status !== 401) this.alertService.atencao(this.motivoRecusa(e), 'Troca não gravada')
         //valores mudaram entre a previa e a gravacao: o back devolve a previa recalculada dentro da trava,
         //que vira a previa da tela; o vendedor confere e confirma de novo (o botao volta com ela)
         const nova = e?.error?.codigo == 'PREVIA_DIVERGENTE' ? e.error.previa as PreviaTroca | undefined : undefined
@@ -492,7 +493,6 @@ export class TrocaComponent implements OnInit, OnDestroy {
   private motivoRecusa(e: any): string {
     const texto = textoDoServidor(e)
     if (texto) return texto
-    if (e?.status === 401) return 'Sua sessão expirou. Entre de novo para fazer a troca.'
     if (e?.status === 403) return 'Você não tem permissão para trocar produtos deste contrato.'
     return 'A troca foi recusada e nada foi gravado. Confira a nova prévia.'
   }

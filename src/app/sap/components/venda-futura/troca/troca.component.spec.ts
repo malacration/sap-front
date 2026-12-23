@@ -8,7 +8,7 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { CondicaoPagamentoService } from '../../../service/condicao-pagamento.service';
 import { TrocaContratoService } from '../../../service/troca-contrato.service';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
-import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
+import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { TrocaComponent } from './troca.component';
 import { Item } from '../../../model/item';
@@ -638,13 +638,17 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     retirar();
     for (const [erro, texto] of [[{ status: 400, error: { message: 'Item inválido.' } }, 'Item inválido.'],
       [{ status: 503, error: { mensagem: 'Liberação indisponível.' } }, 'Liberação indisponível.'],
-      [{ status: 403, error: {} }, 'Você não tem permissão'], [{ status: 401, error: null }, 'Sua sessão expirou'],
+      [{ status: 403, error: {} }, 'Você não tem permissão'],
       [{ status: 409, error: null }, 'nada foi gravado']] as [any, string][]) {
       component.carregarPrevia().subscribe();
       troca.trocar.and.returnValue(throwError(() => erro));
       component.salvarPedido();
       expect(avisos.calls.mostRecent().args[0]).toContain(texto);
     }
+    avisos.calls.reset(); component.carregarPrevia().subscribe();
+    troca.trocar.and.returnValue(throwError(() => ({ status: 401, error: { mensagem: 'x' } })));
+    component.salvarPedido();
+    expect(avisos).not.toHaveBeenCalled(); expect(component.loadingSalvar).toBeFalse();
   });
 
   for (const erro of [{ status: 504, error: { codigo: 'RESULTADO_INCERTO', mensagem: 'x' } }, { status: 409, error: { codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'java.net.X' } },
@@ -689,7 +693,8 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
   it('the exchange request does not raise the global alert over the one of the screen', () => {
     const http = { post: jasmine.createSpy('post').and.returnValue(of([])) };
     new TrocaContratoService({ getHost: () => '' } as any, http as any).trocar({} as any);
-    expect(http.post.calls.mostRecent().args[2].context.get(SILENT_ERRORS)).toBeTrue();
+    expect(http.post.calls.mostRecent().args[2].context.get(SCREEN_SHOWS_ERRORS)).toBeTrue();
+    expect(http.post.calls.mostRecent().args[2].context.get(SILENT_ERRORS)).toBeFalse();
   });
 });
 

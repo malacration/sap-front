@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
 import { aguardarOperacao } from './aguardar-operacao';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
 export type SituacaoOperacao = 'PENDENTE' | 'EXECUTANDO' | 'CONCLUIDO' | 'ERRO';
 
@@ -106,11 +107,11 @@ export class AdiantamentoContratoService {
   }
 
   vincular(contrato: number, pedido: PedidoVinculo): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/vincular`, pedido);
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/vincular`, pedido, this.erroNaTela());
   }
 
   devolver(contrato: number, docEntry: number): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamento/${docEntry}/devolver`, {});
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamento/${docEntry}/devolver`, {}, this.erroNaTela());
   }
 
   previaEqualizacao(contrato: number): Observable<PreviaEqualizacao> {
@@ -118,12 +119,15 @@ export class AdiantamentoContratoService {
   }
 
   equalizar(contrato: number, assinatura?: string | null): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/equalizar`, assinatura ? { assinatura } : {});
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/equalizar`, assinatura ? { assinatura } : {},
+      this.erroNaTela());
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {
-    return this.http.get<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/operacoes/${encodeURIComponent(id)}`);
+    return this.http.get<OperacaoContrato>(`${this.url}/${contrato}/adiantamentos/operacoes/${encodeURIComponent(id)}`, this.erroNaTela());
   }
+
+  private erroNaTela() { return { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }; }
 
   /** Consulta a operação até ela terminar (CONCLUIDO ou ERRO); desiste depois de `limiteMs`. */
   aguardar(contrato: number, inicial: OperacaoContrato, intervaloMs = 2000, limiteMs = 180000): Observable<OperacaoContrato> {
