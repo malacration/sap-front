@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 
 /**
  * Linha do historico do contrato de venda futura (GET /contrato-venda-futura/{id}/historico).
@@ -33,7 +34,9 @@ export class HistoricoContratoService {
     this.url = config.getHost() + '/contrato-venda-futura'
   }
 
+  /** A aba mostra o proprio erro, inclusive a falta de permissao. */
   listar(idContrato: number): Observable<EventoContrato[]> {
-    return this.http.get<EventoContrato[]>(`${this.url}/${idContrato}/historico`)
+    return this.http.get<EventoContrato[]>(`${this.url}/${idContrato}/historico`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
   }
 }

@@ -7,7 +7,9 @@
 @if (!loading && erro) {
   <div class="alert alert-warning py-2 mt-3">
     {{ erro }}
-    <button type="button" class="btn btn-link btn-sm p-0" (click)="carregar()">Tentar de novo</button>
+    @if (!semPermissao) {
+      <button type="button" class="btn btn-link btn-sm p-0" (click)="carregar()">Tentar de novo</button>
+    }
   </div>
 }
 @if (!loading && !erro && eventos.length === 0) {

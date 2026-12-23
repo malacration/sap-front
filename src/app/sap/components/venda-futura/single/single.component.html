@@ -452,8 +452,11 @@
                 </app-tab>
               }
 
-              <app-tab tabTitle="Histórico">
-                <app-historico-contrato [idContrato]="selected?.DocEntry"></app-historico-contrato>
+              <!-- Consulta so ao abrir a aba: quem ve o contrato nem sempre pode ver o historico. -->
+              <app-tab tabTitle="Histórico" #abaHistorico>
+                @if (abaHistorico.active) {
+                  <app-historico-contrato [idContrato]="selected?.DocEntry"></app-historico-contrato>
+                }
               </app-tab>
 
             </app-tabs>

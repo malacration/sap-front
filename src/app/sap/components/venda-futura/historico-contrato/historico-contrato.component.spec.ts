@@ -1,4 +1,7 @@
 import { of, throwError } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { SCREEN_SHOWS_ERRORS } from '../../../../interceptors/error.interceptor';
+import { HistoricoContratoService } from '../../../service/historico-contrato.service';
 import { HistoricoContratoComponent } from './historico-contrato.component';
 
 describe('HistoricoContratoComponent', () => {
@@ -53,5 +56,19 @@ describe('HistoricoContratoComponent', () => {
     const component = new HistoricoContratoComponent({ listar: () => { chamou = true; return of([]); } } as any, ref);
     component.ngOnChanges();
     expect(chamou).toBeFalse();
+  });
+
+  it('403 vira um aviso na aba, sem botão nem alerta global; outro erro deixa tentar de novo', () => {
+    const tela = (status: number): HTMLElement => {
+      TestBed.resetTestingModule().configureTestingModule({ declarations: [HistoricoContratoComponent],
+        providers: [{ provide: HistoricoContratoService, useValue: { listar: () => throwError(() => ({ status, error: { mensagem: 'x' } })) } }] });
+      const f = TestBed.createComponent(HistoricoContratoComponent); f.componentRef.setInput('idContrato', 700); f.detectChanges(); return f.nativeElement;
+    };
+    const negado = tela(403);
+    expect(negado.querySelector('.alert').textContent.trim()).toBe('Sem permissão para ver o histórico deste contrato.'); expect(negado.querySelector('button')).toBeNull();
+    expect(tela(500).querySelector('button').textContent).toContain('Tentar de novo');
+    const http = { get: jasmine.createSpy('get').and.returnValue(of([])) };
+    new HistoricoContratoService({ getHost: () => '' } as any, http as any).listar(700);
+    expect(http.get.calls.mostRecent().args[1].context.get(SCREEN_SHOWS_ERRORS)).toBeTrue();
   });
 });

@@ -25,6 +25,8 @@ export class HistoricoContratoComponent implements OnChanges {
   eventos: EventoContrato[] = []
   loading = false
   erro: string | null = null
+  /** Consultar de novo nao muda a permissao: o aviso vem sem o botao. */
+  semPermissao = false
 
   constructor(private service: HistoricoContratoService, private ref: ChangeDetectorRef) {}
 
@@ -37,12 +39,14 @@ export class HistoricoContratoComponent implements OnChanges {
       return
     this.loading = true
     this.erro = null
+    this.semPermissao = false
     this.service.listar(this.idContrato).subscribe({
       next: it => { this.eventos = [...(it ?? [])].reverse(); this.loading = false; this.ref.markForCheck() },
       error: e => {
         this.eventos = []
-        this.erro = e?.status === 403
-          ? 'Você não tem permissão para ver o histórico deste contrato.'
+        this.semPermissao = e?.status === 403
+        this.erro = this.semPermissao
+          ? 'Sem permissão para ver o histórico deste contrato.'
           : 'Não foi possível consultar o histórico do contrato.'
         this.loading = false
         this.ref.markForCheck()

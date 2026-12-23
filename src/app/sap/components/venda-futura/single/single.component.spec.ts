@@ -14,6 +14,10 @@ import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing
 import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
 import { TableComponent } from '../../../../shared/components/table/table.component';
 import { AlertService } from '../../../../shared/service/alert.service';
+import { TabsComponent } from '../../../../shared/components/tabs/tabs.component';
+import { TabComponent } from '../../../../shared/components/tabs/tab/tab.component';
+import { HistoricoContratoComponent } from '../historico-contrato/historico-contrato.component';
+import { HistoricoContratoService } from '../../../service/historico-contrato.service';
 
 /**
  * Status do boleto na aba do contrato. Casos reais do HOMOLOG: 172 (pago e devolvido),
@@ -998,5 +1002,25 @@ describe('VendaFuturaSingleComponent - aba Produtos', () => {
     f.detectChanges();
     const textos = (seletor: string) => Array.from(f.nativeElement.querySelectorAll(seletor) as NodeListOf<HTMLElement>).map(e => e.textContent!.trim());
     expect(textos('tbody td')[textos('thead th').indexOf('Qtd. Disponível')]).toBe('0');
+  });
+});
+
+describe('VendaFuturaSingleComponent - aba Histórico', () => {
+  it('só consulta o histórico quando a aba abre, e de novo a cada abertura', () => {
+    const listar = jasmine.createSpy('listar').and.returnValue(of([]));
+    const servicos = [DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService];
+    TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, TabsComponent, TabComponent, HistoricoContratoComponent], schemas: [NO_ERRORS_SCHEMA],
+      providers: [...servicos.map(provide => ({ provide, useValue: {} })), { provide: AuthService, useValue: { hasRole: () => false } },
+        { provide: HistoricoContratoService, useValue: { listar } }] });
+    spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+    const f = TestBed.createComponent(VendaFuturaSingleComponent);
+    f.componentInstance.selected = Object.assign(new VendaFutura(), { DocEntry: 700, U_status: 'aberto' }); f.detectChanges();
+    const abrir = (titulo: string) => {
+      Array.from<HTMLElement>(f.nativeElement.querySelectorAll('[role=tab]')).find(t => t.textContent.includes(titulo)).click(); f.detectChanges();
+    };
+    expect(listar).not.toHaveBeenCalled();
+    abrir('Entregas'); expect(listar).not.toHaveBeenCalled();
+    abrir('Histórico'); expect(listar).toHaveBeenCalledOnceWith(700); expect(f.nativeElement.textContent).toContain('Nenhum evento registrado');
+    abrir('Produtos'); abrir('Histórico'); expect(listar).toHaveBeenCalledTimes(2);
   });
 });
