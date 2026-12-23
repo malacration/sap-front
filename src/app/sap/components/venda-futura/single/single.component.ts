@@ -15,6 +15,8 @@ import { ActionReturn } from '../../../../shared/components/action/action.model'
 import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entrega.component';
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
+import { RetiradaComponent } from '../retirada/retirada.component';
+import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { avisarFalhaNoEnvio, envioIncerto, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
@@ -183,6 +185,8 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   @ViewChild('vincularDevolucao', { static: true }) vincularDevolucaoModal: ModalComponent;
   @ViewChild(GerarPdfComponent) gerarPdfComponent: GerarPdfComponent;
   @ViewChild('devolucaoEntrega', { static: true }) devolucaoEntrega: DevolucaoEntregaComponent;
+  @ViewChild('retiradaConteudo') retiradaConteudo: RetiradaComponent;
+  @ViewChild('trocaConteudo') trocaConteudo: TrocaComponent;
   @ViewChild('previewModal', { static: true }) previewModal: ModalComponent;
   @ViewChild('modalPagamentoPix', { static: true }) modalPagamentoPix: ModalComponent;
   @ViewChild('vincularAdiantamento', { static: true }) vincularAdiantamentoModal: ModalComponent;
@@ -1027,6 +1031,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   /** O "voltar" do navegador para a lista nao pode jogar fora o que o dialogo esta segurando. */
   get impedeVoltar(): boolean { return this.dialogosBloqueados.length > 0; }
+
+  /** Sair da tela com retirada ou troca aberta faz a pergunta do proprio dialogo; durante o envio, a tela fica. */
+  podeSair(): boolean | Promise<boolean> {
+    if (this.retiradaModal.modalRef) return this.retiradaConteudo.descartar();
+    if (this.trocaModal.modalRef) return this.trocaConteudo.descartar();
+    return true;
+  }
 
   ngOnDestroy(): void {
     // sem o contrato por tras, o dialogo ficaria preso na tela

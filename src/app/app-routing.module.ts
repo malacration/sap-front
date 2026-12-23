@@ -228,6 +228,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
               "usa:get:/contrato-venda-futura/*/produtos", "usa:get:/contrato-venda-futura/*/saldo", "usa:get:/contrato-venda-futura/entregas/*", "usa:get:/future-sales/pedidos/*", "usa:get:/down-payment/contrato-venda-futura/*",
               "usa:get:/contrato-venda-futura/*/negociacao", "usa:get:/business-partners/*", "usa:get:/pix/transaction/*"],
         canActivate: [authGuard, roleGuard],
+        canDeactivate: [podeSairGuard],
         component: VendaFuturaStatementComponent
       },
       {

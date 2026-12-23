@@ -16,6 +16,7 @@ import { ModalComponent } from '../../../../shared/components/modal/modal.compon
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
 import { RetiradaComponent } from '../retirada/retirada.component';
+import { TrocaComponent } from '../troca/troca.component';
 import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
 import { TableComponent } from '../../../../shared/components/table/table.component';
@@ -1169,5 +1170,31 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     expect(alerta.confirm).toHaveBeenCalledOnceWith('Descartar os dados desta retirada?'); expect(dialogo()).not.toBeNull();
     f.destroy(); expect(alerta.fechar).toHaveBeenCalled();
     await esperar(900); expect(dialogo()).toBeNull();
+  });
+  it('o diálogo e a rota perguntam juntos uma vez só; cancelar mantém o rascunho, aceitar fecha e libera a saída', async () => {
+    const { f, c, retirada, alerta } = abrir(); await esperar(400);
+    retirada.quantity = 2; f.changeDetectorRef.markForCheck(); f.detectChanges();
+    for (const isConfirmed of [false, true]) {
+      let responder: (r: any) => void; alerta.confirm.calls.reset(); alerta.confirm.and.returnValue(new Promise(r => responder = r));
+      window.dispatchEvent(new PopStateEvent('popstate')); const saida = c.podeSair();
+      expect(alerta.confirm).toHaveBeenCalledOnceWith('Descartar os dados desta retirada?');
+      responder!({ isConfirmed }); expect(await saida).toBe(isConfirmed);
+      expect(retirada.quantity).toBe(isConfirmed ? null : 2);
+      await esperar(900); expect(!!dialogo()).toBe(!isConfirmed);
+    }
+    expect(c.podeSair()).toBeTrue();
+  });
+  it('durante o envio a tela fica, sem pergunta; com a retirada aberta e vazia sai direto', async () => {
+    const { c, retirada, alerta } = abrir(); await esperar(400);
+    retirada.quantity = 2; retirada.loadingSalvar = true; expect(await c.podeSair()).toBeFalse();
+    retirada.quantity = null; retirada.loadingSalvar = false; expect(await c.podeSair()).toBeTrue();
+    expect(alerta.confirm).not.toHaveBeenCalled(); await esperar(900); expect(dialogo()).toBeNull();
+  });
+  it('com a troca aberta quem responde é a troca', async () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: false }) };
+    const troca = Object.create(TrocaComponent.prototype) as any; Object.assign(troca, { alertService: alerta, quantity: 1, itensRetirados: [], itensNovos: [] });
+    c.retiradaModal = {}; c.trocaModal = { modalRef: {} }; c.trocaConteudo = troca;
+    const respostas = [c.podeSair(), c.podeSair()]; expect(await Promise.all(respostas)).toEqual([false, false]);
+    expect(alerta.confirm).toHaveBeenCalledOnceWith('Descartar os dados desta troca?'); expect(troca.quantity).toBe(1);
   });
 });

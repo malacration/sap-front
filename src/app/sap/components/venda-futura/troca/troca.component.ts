@@ -129,7 +129,7 @@ export class TrocaComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.previaSub?.unsubscribe()
     // a pergunta aberta nao pode ficar na tela depois de sair do contrato
-    if (this.descartando || this.confirmando) this.alertService.fechar()
+    if (this.decisao || this.confirmando) this.alertService.fechar()
   }
 
   get temAlteracao() : boolean {
@@ -518,15 +518,18 @@ export class TrocaComponent implements OnInit, OnDestroy {
   }
 
   private confirmando = false;
-  private descartando = false;
-  async descartar(): Promise<void> {
-    if (this.loadingSalvar || this.descartando) return;
-    this.descartando = true;
-    let confirmado = true;
-    try { if (this.temRascunho) confirmado = (await this.alertService.confirm('Descartar os dados desta troca?')).isConfirmed; }
-    finally { this.descartando = false; }
-    if (!confirmado || this.loadingSalvar) return;
+  private decisao: Promise<boolean> | undefined;
+  /** Pergunta e fecha; false mantem os dados. O dialogo e a rota podem perguntar juntos: uma pergunta so, mesma resposta. */
+  descartar(): Promise<boolean> {
+    if (this.loadingSalvar) return Promise.resolve(false);
+    return this.decisao ??= this.perguntarDescarte().finally(() => (this.decisao = undefined));
+  }
+
+  private async perguntarDescarte(): Promise<boolean> {
+    if (this.temRascunho && !(await this.alertService.confirm('Descartar os dados desta troca?')).isConfirmed) return false;
+    if (this.loadingSalvar) return false;
     this.limparItens(); this.closeModal.emit();
+    return true;
   }
 
   /** A tela continua viva com o modal fechado: o que ficasse aqui reapareceria, pronto para reenviar, ao reabrir. */

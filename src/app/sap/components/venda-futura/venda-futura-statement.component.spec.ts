@@ -15,6 +15,7 @@ import { AlertService } from '../../../shared/service/alert.service';
 import { AuthService } from '../../../shared/service/auth.service';
 import { ParameterService } from '../../../shared/service/parameter.service';
 import { BranchSelectComponent } from '../../../modulos/sap-shared/componentes/branch/branch-select.component';
+import { podeSairGuard } from '../../../shared/components/relatorio-colunas/pode-sair.guard';
 import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
 describe('VendaFuturaStatementComponent - estados da listagem', () => {
@@ -163,12 +164,14 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
   describe('voltar do navegador', () => {
     @Component({ selector: 'app-venda-futura-single', template: '', standalone: false, providers: [{ provide: VendaFuturaSingleComponent, useExisting: ContratoFalsoComponent }] })
-    class ContratoFalsoComponent { static impede = false; @Input() selected: any; get impedeVoltar() { return ContratoFalsoComponent.impede; } }
+    class ContratoFalsoComponent { static impede = false; static sair: () => boolean | Promise<boolean> = () => true; podeSair() { return ContratoFalsoComponent.sair(); } @Input() selected: any; get impedeVoltar() { return ContratoFalsoComponent.impede; } }
+    @Component({ template: 'outra tela', standalone: false })
+    class OutraTelaComponent {}
     const abrir = async () => {
       const contrato = Object.assign(new VendaFutura(), { DocEntry: 681 });
       const service = { getAll: () => of(new Page()), get: jasmine.createSpy('get').and.callFake(() => of(contrato)) };
       TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, ContratoFalsoComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
-        provideRouter([{ path: 'c', component: VendaFuturaStatementComponent }]), { provide: VendaFuturaService, useValue: service },
+        provideRouter([{ path: 'c', component: VendaFuturaStatementComponent, canDeactivate: [podeSairGuard] }, { path: 'home', component: OutraTelaComponent }]), { provide: VendaFuturaService, useValue: service },
         { provide: AuthService, useValue: { getUser: () => '', hasRole: () => false } },
         ...[FutureDeliverySalesService, AlertService, UsuarioAtualService].map(provide => ({ provide, useValue: {} }))] });
       const h = await RouterTestingHarness.create('/c?id=681'); const router = TestBed.inject(Router);
@@ -183,6 +186,21 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       ContratoFalsoComponent.impede = true; const { h, router, service, naTela } = await abrir(); const antes = naTela();
       await h.navigateByUrl('/c'); await new Promise(r => setTimeout(r, 50));
       expect(router.url).toBe('/c?id=681'); expect(naTela()).toBe(antes); expect(service.get).toHaveBeenCalledTimes(1);
+    });
+    it('para outra página a resposta do contrato decide, e o segundo "voltar" pergunta de novo', async () => {
+      ContratoFalsoComponent.impede = true; const { router, naTela } = await abrir(); const antes = naTela();
+      const sair = ContratoFalsoComponent.sair = jasmine.createSpy('podeSair').and.resolveTo(false);
+      for (let vez = 1; vez <= 2; vez++) {
+        expect(await router.navigateByUrl('/home')).toBeFalse();
+        expect(router.url).toBe('/c?id=681'); expect(naTela()).toBe(antes); expect(sair).toHaveBeenCalledTimes(vez);
+      }
+      sair.and.resolveTo(true);
+      expect(await router.navigateByUrl('/home')).toBeTrue(); expect(router.url).toBe('/home');
+    });
+    it('na lista, sem contrato aberto, sai sem perguntar', async () => {
+      const { h, router, naTela } = await abrir(); ContratoFalsoComponent.impede = false; await h.navigateByUrl('/c'); expect(naTela()).toBeNull();
+      const sair = ContratoFalsoComponent.sair = jasmine.createSpy('podeSair').and.returnValue(false);
+      expect(await router.navigateByUrl('/home')).toBeTrue(); expect(sair).not.toHaveBeenCalled();
     });
   });
 });

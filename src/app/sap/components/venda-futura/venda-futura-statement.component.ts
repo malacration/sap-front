@@ -110,6 +110,11 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   abrindo = false;
   private abertura: Subscription;
 
+  /** canDeactivate: o contrato aberto pergunta antes de perder um rascunho de retirada ou troca. */
+  podeSair(): boolean | Promise<boolean> {
+    return this.contratoAberto?.podeSair() ?? true;
+  }
+
   abrirContrato(id: string | null): void {
     if (!id && this.contratoAberto?.impedeVoltar) {
       // o dialogo ja pergunta se descarta: ate la o contrato fica, com o id de volta na URL
