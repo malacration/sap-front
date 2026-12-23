@@ -14,6 +14,7 @@ import { ParameterService } from '../../../shared/service/parameter.service';
 import { AlertService } from '../../../shared/service/alert.service';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { DocumentLines } from '../../model/markting/future-delivery-sales';
+import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
 @Component({
     selector: 'app-venda-futura-statement',
@@ -35,6 +36,8 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   selected: VendaFutura = null;
   all = false;
 
+  /** Filiais oferecidas no filtro: null = todas; undefined enquanto o /me nao respondeu. */
+  filiaisDoFiltro: number[] | null | undefined = null;
   filialSelecioanda = '-1';
   idContrato = '';
   cardCode = '-1';
@@ -63,7 +66,8 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private alertService: AlertService,
     private parameterService: ParameterService,
-    private service: VendaFuturaService
+    private service: VendaFuturaService,
+    private usuarioAtual: UsuarioAtualService
   ) {
     this.nomeUsuario = auth.getUser();
   }
@@ -76,6 +80,20 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
       'id',
       (id) => this.abrirContrato(id)
     );
+    this.carregarFiliaisDoFiltro();
+  }
+
+  /**
+   * O backend so lista ao vendedor_admin os contratos das filiais dele e os proprios, mas o /branch devolve todas.
+   * Sem o /me o filtro oferece todas: quem limita o resultado e o backend.
+   */
+  private carregarFiliaisDoFiltro(): void {
+    if (this.auth.hasRole('admin') || !this.auth.hasRole('vendedor_admin')) return;
+    this.filiaisDoFiltro = undefined;
+    this.routeSubscriptions.push(this.usuarioAtual.get(true).subscribe({
+      next: (it) => (this.filiaisDoFiltro = it.bussinesPlace ?? []),
+      error: () => (this.filiaisDoFiltro = null),
+    }));
   }
 
   /** Contrato que nao abriu, ou abriu sem os itens: a tela diz o que faltou e oferece tentar de novo. */

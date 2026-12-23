@@ -2,6 +2,18 @@ import { VendaFuturaStatementComponent } from './venda-futura-statement.componen
 import { of, Subject, throwError } from 'rxjs';
 import { VendaFutura } from '../../model/venda/venda-futura';
 import { Page } from '../../model/page.model';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
+import { Branch } from '../../model/branch';
+import { BranchService } from '../../service/branch.service';
+import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
+import { VendaFuturaService } from '../../service/venda-futura.service';
+import { AlertService } from '../../../shared/service/alert.service';
+import { AuthService } from '../../../shared/service/auth.service';
+import { ParameterService } from '../../../shared/service/parameter.service';
+import { BranchSelectComponent } from '../../../modulos/sap-shared/componentes/branch/branch-select.component';
+import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
 describe('VendaFuturaStatementComponent - estados da listagem', () => {
   const novo = () => {
@@ -43,7 +55,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
   it('identifica a coluna financeira como valor do contrato', () => {
     const c = new VendaFuturaStatementComponent(null as any, { getUser: () => '' } as any,
-      null as any, null as any, null as any, null as any);
+      null as any, null as any, null as any, null as any, null as any);
     expect(c.definition.some(col => col.label === 'Valor do contrato')).toBe(true);
     expect(c.definition.some(col => col.label === 'Valor dos produtos')).toBe(false);
   });
@@ -63,6 +75,38 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     c.pageContent.content = [];
     c.erroBusca = true;
     expect(c.semResultado).toBe(false);
+  });
+
+  describe('filiais do filtro', () => {
+    /** Tela real com o seletor real; o /branch devolve as filiais 1, 2 e 3. */
+    const montar = (papeis: string[], me: any) => {
+      const get = jasmine.createSpy('me').and.returnValue(me);
+      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
+        { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
+        { provide: UsuarioAtualService, useValue: { get } },
+        { provide: BranchService, useValue: { get: () => of([1, 2, 3].map(id => Object.assign(new Branch(), { Bplid: String(id), Bplname: `Filial ${id}` }))) } },
+        { provide: VendaFuturaService, useValue: { getAll: () => of(new Page()) } },
+        { provide: ParameterService, useValue: { subscribeToParam: () => [] } },
+        ...[FutureDeliverySalesService, ActivatedRoute, AlertService].map(provide => ({ provide, useValue: {} }))] });
+      const f = TestBed.createComponent(VendaFuturaStatementComponent); f.detectChanges();
+      return { f, get, filiais: () => { f.detectChanges(); return f.componentInstance.filialSelect.branches.map(it => it.Bplid); } };
+    };
+    it('vendedor_admin vê só as próprias, e nenhuma enquanto o /me não responde', () => {
+      const me = new Subject<any>(); const { filiais, get } = montar(['vendedor_admin', 'vendedor'], me);
+      expect(get).toHaveBeenCalledOnceWith(true); expect(filiais()).toEqual([]);
+      me.next({ bussinesPlace: [1, 3] }); expect(filiais()).toEqual(['1', '3']);
+    });
+    it('sem o /me oferece todas: o backend limita o resultado', () => {
+      expect(montar(['vendedor_admin'], throwError(() => ({ status: 500 }))).filiais()).toEqual(['1', '2', '3']);
+    });
+    [['admin'], ['admin', 'vendedor_admin'], ['vendedor']].forEach(papeis => it(`${papeis.join(' + ')}: tudo o que o /branch devolve, sem consultar o /me`, () => {
+      const { filiais, get } = montar(papeis, of({ bussinesPlace: [1] }));
+      expect(filiais()).toEqual(['1', '2', '3']); expect(get).not.toHaveBeenCalled();
+    }));
+    it('sair da tela cancela a consulta', () => {
+      const me = new Subject<any>(); const { f } = montar(['vendedor_admin'], me);
+      expect(me.observed).toBeTrue(); f.destroy(); expect(me.observed).toBeFalse();
+    });
   });
 
   describe('abrir contrato', () => {

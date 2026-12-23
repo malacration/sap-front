@@ -5,7 +5,7 @@
   [initialSelect]="selectedBranch"
   [initialSelectMany]="filiaisIniciais"
   (selectedOut)="onChange($event)"
-  [loading]="loading">
+  [loading]="loading || somente === undefined">
 </app-select>
 @if (erro) {
   <div class="text-danger" role="alert">

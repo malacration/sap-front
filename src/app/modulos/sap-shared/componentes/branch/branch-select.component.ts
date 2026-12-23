@@ -36,6 +36,20 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
     return this.selectedValue
   }
 
+  /** So estas filiais (Bplid) entram na lista; null = todas; undefined = quem usa ainda esta descobrindo quais. */
+  @Input()
+  set somente(ids : Array<string | number> | null | undefined){
+    this.idsPermitidos = ids
+    this.montaOpcoes()
+  }
+
+  get somente() : Array<string | number> | null | undefined {
+    return this.idsPermitidos
+  }
+
+  private idsPermitidos : Array<string | number> | null | undefined = null
+  private todas : Array<Branch> = []
+
   @Input()
   multiple : boolean = false
 
@@ -87,10 +101,8 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.erro = '';
     this.service.get().pipe(takeUntil(this.destruir)).subscribe({next: data => {
-      this.branches = data;
-      this.opcoes = data.map(it => new Option(it, this.descricaoDe(it)));
-      this.recalculaSelecaoUnica();
-      this.recalculaPreSelecao();
+      this.todas = data;
+      this.montaOpcoes();
       this.loading = false;
     }, error: () => {
       this.loading = false;
@@ -101,6 +113,14 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destruir.next();
     this.destruir.complete();
+  }
+
+  private montaOpcoes(){
+    const ids = this.idsPermitidos === undefined ? [] : this.idsPermitidos?.map(String)
+    this.branches = ids ? this.todas.filter(it => ids.includes(String(it.Bplid ?? it.BPLID))) : this.todas
+    this.opcoes = this.branches.map(it => new Option(it, this.descricaoDe(it)))
+    this.recalculaSelecaoUnica()
+    this.recalculaPreSelecao()
   }
 
   // Referencia nova so aqui: e ela que o app-select observa pra reaplicar a selecao, entao

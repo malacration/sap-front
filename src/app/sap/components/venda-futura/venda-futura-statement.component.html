@@ -23,7 +23,7 @@
           <div class="form-row align-items-end mb-2">
             <!-- FILIAL -->
             <div class="col-auto">
-              <app-branch-select (selectedOut)="selectBranch($event)"></app-branch-select>
+              <app-branch-select [somente]="filiaisDoFiltro" (selectedOut)="selectBranch($event)"></app-branch-select>
             </div>
             <!-- PARCEIRO -->
             <div class="col-auto">

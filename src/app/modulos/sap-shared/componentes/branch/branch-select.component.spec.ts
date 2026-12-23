@@ -155,6 +155,19 @@ describe('Branch select component', () => {
     expect(recemCriado.filiaisIniciais).toEqual([filiais[0]]);
   });
 
+  it('somente limita a lista às filiais informadas; null volta a oferecer todas', () => {
+    component.somente = undefined;
+    fixture.detectChanges();
+    expect(component.opcoes).toEqual([]);
+    component.somente = [7, 99];
+    expect(component.branches).toEqual([filiais[1]]);
+    expect(component.opcoes.map((it) => it.description)).toEqual(['SUSTENNUTRI Matriz']);
+    component.somente = [];
+    expect(component.opcoes).toEqual([]);
+    component.somente = null;
+    expect(component.branches).toEqual(filiais);
+  });
+
   it('resolve a selecao unica por id mesmo quando o objeto veio do IndexedDB', () => {
     component.selected = Object.assign(new Branch(), { Bplid: '7', Bplname: 'copia local' });
 
