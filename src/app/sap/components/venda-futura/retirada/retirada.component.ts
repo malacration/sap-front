@@ -112,8 +112,11 @@ export class RetiradaComponent implements OnInit {
     // Filtra os itens que já foram retirados
     const retiradosCodes = this.itensRetirados.map(it => it.itemCode+'-'+it.LineId);
     return this.vendaFutura?.AR_CF_LINHACollection?.filter(
-      item => this.disponivel(item) > 0 && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
-    )?.map(it => new Option(it, it.rotuloComMaximo(this.disponivel(it))));
+      item => (this.disponivel(item) > 0 || item.motivoSemRetirada) && !retiradosCodes.includes(item.U_itemCode+'-'+item.LineId)
+    )?.map(it => it.motivoSemRetirada
+      // a aba Produtos mostra este item como disponivel: sumir daqui sem explicar parece erro
+      ? new Option(it, `${it.U_description} - ${it.motivoSemRetirada}`, true)
+      : new Option(it, it.rotuloComMaximo(this.disponivel(it))));
   }
 
   selecionado($event){

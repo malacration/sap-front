@@ -2,10 +2,14 @@
 export class Option{
     value : string
     description : string
+    /** Aparece na lista, mas não pode ser escolhida. Só no modo simples do app-select. */
+    disabled? : boolean
 
-    constructor(value, description){
+    constructor(value, description, disabled = false){
         this.value = value;
         this.description = description;
+        if(disabled)
+            this.disabled = true;
     }
 }
 

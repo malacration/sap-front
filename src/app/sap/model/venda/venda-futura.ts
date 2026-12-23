@@ -22,6 +22,8 @@ export interface SaldoItemContrato {
   entregue: number;
   /** Em cotacao ou pedido de retirada aberto; nao inclui retirada que ainda espera autorizacao. */
   reservado: number;
+  /** Em retirada que ainda espera autorizacao. Nulo ou ausente = o servidor nao soube dizer, e nao zero. */
+  aguardandoAutorizacao?: number | null;
   /** contratado - entregue; negativo quando foi entregue a mais. */
   aEntregar: number;
 }
@@ -274,9 +276,17 @@ export class LinhaItem {
     return this.saldo ? Math.min(this.U_quantity, quantidadePositiva(this.saldo.aEntregar)) : 0;
   }
 
-  /** O que ainda pode ser retirado do item: desconta tambem o que ja esta em outra retirada aberta. */
+  /** O que ainda pode ser retirado do item: desconta tambem o que ja esta em outra retirada, aberta ou esperando autorizacao. */
   get saldoRetiradaItem(): number {
-    return this.saldo ? quantidadePositiva(this.saldo.aEntregar - this.saldo.reservado) : 0;
+    return this.saldo ? quantidadePositiva(this.saldo.aEntregar - this.saldo.reservado - (this.saldo.aguardandoAutorizacao ?? 0)) : 0;
+  }
+
+  /** Falta entregar, mas outras retiradas ja tomaram tudo: diz quais. Nulo = ainda ha o que retirar, ou nada falta entregar. */
+  get motivoSemRetirada(): string | null {
+    if (!this.qtdDisponivel || this.saldoRetiradaItem > 0) return null;
+    if (!(this.saldo.aguardandoAutorizacao > 0)) return 'reservado em retiradas/pedidos abertos';
+    return this.saldo.reservado > 0 ? 'reservado em retiradas/pedidos abertos e em retiradas aguardando autorização'
+      : 'reservado em retiradas aguardando autorização';
   }
 
   get totalCurrency() {

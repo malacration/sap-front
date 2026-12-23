@@ -1,13 +1,19 @@
 import { RetiradaComponent } from './retirada.component';
+import { TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
 import { of, throwError } from 'rxjs';
+import { BusinessPartnerService } from '../../../../modulos/sap-shared/_services/business-partners.service';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { AlertService } from '../../../../shared/service/alert.service';
+import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 
 describe('RetiradaComponent - quantidade e confirmação', () => {
   /** Item A nas linhas com estas quantidades, com `aEntregar` por entregar no total. */
-  function contrato(linhas: number[], aEntregar: number, reservado = 0): VendaFutura {
+  function contrato(linhas: number[], aEntregar: number, reservado = 0, aguardandoAutorizacao: number | null = 0): VendaFutura {
     const contratado = linhas.reduce((s, q) => s + q, 0); const v = new VendaFutura();
     v.definirItens(linhas.map((U_quantity, i) => Object.assign(new LinhaItem(), { LineId: i + 1, U_itemCode: 'A', U_description: 'Produto', U_quantity })));
-    v.definirSaldo([{ item: 'A', contratado, entregue: contratado - aEntregar, reservado, aEntregar }]);
+    v.definirSaldo([{ item: 'A', contratado, entregue: contratado - aEntregar, reservado, aEntregar, aguardandoAutorizacao }]);
     return v;
   }
   function criar() {
@@ -38,8 +44,32 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   it('desconta o que já está em outra retirada aberta; sem saldo lido não oferece item', () => {
     const { c } = criar(); c.vendaFutura = contrato([10], 8, 5);
     expect(c.disponivel(c.vendaFutura.AR_CF_LINHACollection[0])).toBe(3);
-    c.vendaFutura = contrato([10], 8, 8); expect(c.filteredItems).toEqual([]);
     c.vendaFutura = contrato([10], 8); c.vendaFutura.definirSaldo(null); expect(c.filteredItems).toEqual([]);
+  });
+  it('item todo reservado continua na lista, desligado e com o motivo; entregue por completo sai dela', () => {
+    const { c } = criar();
+    const opcoes = (...args: [number, number, number?]) => { c.vendaFutura = contrato([10], ...args); return c.filteredItems.map(o => [o.description, !!o.disabled]); };
+    expect(opcoes(8, 8)).toEqual([['Produto - reservado em retiradas/pedidos abertos', true]]);
+    expect(opcoes(8, 5, 3)).toEqual([['Produto - reservado em retiradas/pedidos abertos e em retiradas aguardando autorização', true]]);
+    expect(opcoes(8, 0, 8)).toEqual([['Produto - reservado em retiradas aguardando autorização', true]]);
+    expect(opcoes(8, 5, 1)).toEqual([['Produto - Qtd: 2', false]]);
+    expect(opcoes(0, 0)).toEqual([]);
+  });
+  it('tela: a opção reservada vem desligada; sem saber das autorizações, avisa que o saldo pode ser menor', () => {
+    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
+      providers: [{ provide: AlertService, useValue: {} }, { provide: BusinessPartnerService, useValue: {} }, { provide: VendaFuturaService, useValue: {} }] });
+    const tela = (v: VendaFutura) => {
+      const f = TestBed.createComponent(RetiradaComponent); f.componentInstance.vendaFutura = v;
+      f.componentInstance.selectedItem = v.AR_CF_LINHACollection[0]; f.detectChanges(); return f.nativeElement as HTMLElement;
+    };
+    expect(tela(contrato([10], 8, 8)).querySelectorAll('option')[1].disabled).toBeTrue();
+    const conhecida = tela(contrato([10], 8, 0, 3));
+    expect(conhecida.querySelectorAll('option')[1].disabled).toBeFalse();
+    expect(conhecida.textContent).toContain('Aguardando autorização: 3'); expect(conhecida.textContent).not.toContain('podem diminuir');
+    for (const desconhecida of [null, undefined]) {
+      const v = contrato([10], 8, 0); v.saldo[0].aguardandoAutorizacao = desconhecida;
+      const t = tela(v).textContent; expect(t).toContain('Saldo disponível: 8'); expect(t).toContain('podem diminuir este saldo');
+    }
   });
   it('não envia a confirmação se os itens mudarem durante o diálogo', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();

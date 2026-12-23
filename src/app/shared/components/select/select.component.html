@@ -12,6 +12,7 @@
     @for (it of options; track trackByOption($index, it)) {
       <option
         [selected]="initialSelect == it.value"
+        [disabled]="!!it.disabled"
         [ngValue]="it.value">
         {{it.description }}
       </option>

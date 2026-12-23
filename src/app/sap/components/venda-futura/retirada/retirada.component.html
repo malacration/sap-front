@@ -44,7 +44,11 @@
             <small class="d-block">{{ selectedItem.itemRepetido ? 'Máximo nesta linha' : 'Saldo disponível' }}: {{ disponivel(selectedItem) }}
               @if (selectedItem.itemRepetido) { (o saldo do item vale para todas as linhas dele juntas) }
               @if (selectedItem.saldo?.reservado > 0) { · Já em outra retirada: {{ selectedItem.saldo.reservado }} }
+              @if (selectedItem.saldo?.aguardandoAutorizacao > 0) { · Aguardando autorização: {{ selectedItem.saldo.aguardandoAutorizacao }} }
             </small>
+            @if (selectedItem.saldo && selectedItem.saldo.aguardandoAutorizacao == null) {
+              <small class="d-block text-muted">Retiradas que ainda aguardam autorização podem diminuir este saldo.</small>
+            }
           }
           @if (erroQuantidade) { <small class="text-danger d-block" role="alert">{{ erroQuantidade }}</small> }
           <button type="button" class="btn btn-success" (click)="validateEhAdiciona()">
