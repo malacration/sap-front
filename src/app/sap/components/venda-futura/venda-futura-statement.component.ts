@@ -12,6 +12,7 @@ import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { ParameterService } from '../../../shared/service/parameter.service';
 import { AlertService } from '../../../shared/service/alert.service';
+import { mensagemErroVendaFutura } from './mensagem-erro';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { DocumentLines } from '../../model/markting/future-delivery-sales';
 import { VendaFuturaSingleComponent } from './single/single.component';
@@ -34,6 +35,13 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   carregado = false;
   /** A ultima busca falhou: nao mostra "nenhum contrato" de uma busca que nao terminou. */
   erroBusca = false;
+  mensagemBusca = '';
+  /** A pagina seguinte falhou: as linhas ja carregadas continuam valendo. */
+  erroMais = '';
+  /** O contrato cujo valor entregue nao carregou. */
+  erroEntregas: VendaFutura = null;
+  private listagem: Subscription;
+  private leiturasEntregas = new Subscription();
   pageContent: Page<VendaFutura> = new Page();
   selected: VendaFutura = null;
   all = false;
@@ -106,7 +114,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   }
 
   /** Contrato que nao abriu, ou abriu sem os itens: a tela diz o que faltou e oferece tentar de novo. */
-  erroAbertura: { id: string; mensagem: string } | null = null;
+  erroAbertura: { id: string; mensagem: string; semRepetir?: true } | null = null;
   abrindo = false;
   private abertura: Subscription;
 
@@ -136,7 +144,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
         .pipe(finalize(() => (contrato.itensLoading = false)))
         .subscribe({
           next: (it) => contrato.definirItens(it),
-          error: () => (this.erroAbertura = { id, mensagem: 'Não foi possível carregar os itens do contrato.' }),
+          error: (err) => (this.erroAbertura = { id, mensagem: mensagemErroVendaFutura(err, 'Não foi possível carregar os itens do contrato.') }),
         });
       return;
     }
@@ -145,14 +153,18 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.abrindo = true;
     this.abertura = this.service.get(id).pipe(finalize(() => (this.abrindo = false))).subscribe({
       next: (it) => (this.selected = it),
-      error: () => (this.erroAbertura = { id, mensagem: `Não foi possível abrir o contrato ${id}.` }),
+      // 400: o id da URL nao e de contrato, e repetir daria no mesmo
+      error: (err) => (this.erroAbertura = { id, mensagem: mensagemErroVendaFutura(err, `Não foi possível abrir o contrato ${id}.`), ...(err?.status === 400 && { semRepetir: true as const }) }),
     });
   }
 
   loadInicial() {
+    this.listagem?.unsubscribe();
     this.loading = true;
+    this.erroMais = '';
+    this.erroEntregas = null;
     const idContrato = this.idContrato == '' ? '-1' : this.idContrato;
-    this.service
+    this.listagem = this.service
       .getAll(this.filialSelecioanda, idContrato, this.status, this.cardCode)
       .subscribe({
         next: (it: Page<any>) => {
@@ -160,8 +172,9 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
           this.carregado = true;
           this.erroBusca = false;
         },
-        error: () => {
+        error: (err) => {
           this.erroBusca = true;
+          this.mensagemBusca = mensagemErroVendaFutura(err, 'Não foi possível carregar os contratos.');
           this.loading = false;
         },
         complete: () => {
@@ -171,14 +184,17 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   }
 
   changePageFunction(nextLink) {
+    this.listagem?.unsubscribe();
     this.loading = true;
-    this.service.getNextLink(nextLink).subscribe({
+    this.erroMais = '';
+    this.listagem = this.service.getNextLink(nextLink).subscribe({
       next: (it) => {
         it.content = [...this.pageContent.content, ...it.content];
         this.pageContent = it;
         this.loading = false;
       },
-      error: () => {
+      error: (err) => {
+        this.erroMais = mensagemErroVendaFutura(err, 'Não foi possível carregar mais contratos.');
         this.loading = false;
       },
     });
@@ -195,15 +211,17 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   carregaEntregas(vendaFutura: VendaFutura) {
     vendaFutura.entregaLoading = true;
-    this.service.getEntregas(vendaFutura.DocEntry).subscribe({
+    if (this.erroEntregas === vendaFutura) this.erroEntregas = null;
+    this.leiturasEntregas.add(this.service.getEntregas(vendaFutura.DocEntry).subscribe({
       next: (notas) => {
         vendaFutura.entregas = notas;
         vendaFutura.entregaLoading = false;
       },
       error: () => {
         vendaFutura.entregaLoading = false;
+        this.erroEntregas = vendaFutura;
       },
-    });
+    }));
   }
 
   close(): void {
@@ -214,6 +232,8 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.routeSubscriptions.forEach((it) => it.unsubscribe());
     this.abertura?.unsubscribe();
+    this.listagem?.unsubscribe();
+    this.leiturasEntregas.unsubscribe();
   }
 
   /** Com ID informado a busca ignora o status (o back tambem). */

@@ -1,6 +1,13 @@
-import { Observable, timer } from 'rxjs';
-import { exhaustMap, filter, take, timeout } from 'rxjs/operators';
+import { Observable, throwError, timer } from 'rxjs';
+import { exhaustMap, filter, retry, take, timeout } from 'rxjs/operators';
 import { OperacaoContrato } from './adiantamento-contrato.service';
+
+/** O servidor respondeu antes do limite do proxy e continua lendo o SAP. */
+export const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO';
+
+/** Repetir o mesmo pedido espera pela mesma leitura; so EM_ANDAMENTO repete, qualquer outro erro segue para a tela. */
+export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => consulta.pipe(
+  retry({ count: 5, delay: err => emAndamento(err) ? timer(2000) : throwError(() => err) }));
 
 /**
  * Consulta a operacao ate ela terminar (CONCLUIDO ou ERRO); desiste com erro depois de `limiteMs`.

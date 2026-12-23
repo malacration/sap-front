@@ -2,7 +2,9 @@
 <section class="content">
   @if (erroAbertura) {
     <div class="alert alert-danger erro-abertura" role="alert">{{ erroAbertura.mensagem }}
-      <button type="button" class="btn btn-sm btn-light" (click)="abrirContrato(erroAbertura.id)">Tentar novamente</button>
+      @if (!erroAbertura.semRepetir) {
+        <button type="button" class="btn btn-sm btn-light" (click)="abrirContrato(erroAbertura.id)">Tentar novamente</button>
+      }
     </div>
   }
   @if (!selected || selected == null) {
@@ -123,8 +125,13 @@
             (actionOutput)="action($event)">
           </app-table>
           @if (erroBusca && !loading) {
-            <div class="alert alert-danger erro-busca" role="alert">Não foi possível carregar os contratos.
+            <div class="alert alert-danger erro-busca" role="alert">{{ mensagemBusca }}
               <button type="button" class="btn btn-sm btn-light" (click)="loadInicial()">Tentar novamente</button>
+            </div>
+          }
+          @if (erroEntregas) {
+            <div class="alert alert-danger erro-entregas" role="alert">Não foi possível carregar o valor entregue do contrato {{ erroEntregas.DocEntry }}.
+              <button type="button" class="btn btn-sm btn-light" (click)="carregaEntregas(erroEntregas)">Tentar novamente</button>
             </div>
           }
           @if (semResultado) {
@@ -137,8 +144,9 @@
         <div class="card-footer clearfix">
           @if (!loading && pageContent.nextLink) {
             <div class="col text-center">
+              @if (erroMais) { <div class="text-danger mb-2 erro-mais" role="alert">{{ erroMais }}</div> }
               <button class="btn btn-primary" (click)="changePageFunction(pageContent.nextLink)">
-                Carregar Mais
+                {{ erroMais ? 'Tentar novamente' : 'Carregar Mais' }}
                 <i class="far fa-plus-square"></i>
               </button>
             </div>

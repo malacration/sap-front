@@ -741,6 +741,24 @@ describe('VendaFuturaSingleComponent - recarregar depois de uma operacao', () =>
     expect(c.selected.AR_CF_LINHACollection).toEqual(linhas as any);
     expect(c.ngOnInit).toHaveBeenCalled();
   });
+  it('enquanto relê, as abas ficam carregando; se não consegue, avisa e tenta de novo', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const contrato = new Subject<any>(); const itens = of([]);
+    c.selected = { DocEntry: 5, U_status: 'concluido' }; c.ngOnInit = jasmine.createSpy('ngOnInit');
+    c.vendaFuturaService = { get: jasmine.createSpy().and.returnValues(contrato, of({ U_status: 'aberto' })), getAllItens: () => itens };
+    c.recarregar();
+    expect([c.loadingSaldo, c.loadingBoletos, c.loadingEntregas, c.loadingPedidos, c.loadingPendentes]).toEqual([true, true, true, true, true]); expect(c.ngOnInit).not.toHaveBeenCalled();
+    contrato.error({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }); expect(c.erroContrato).toBeTrue(); expect(c.ngOnInit).toHaveBeenCalledTimes(1);
+    c.recarregar(); expect(c.erroContrato).toBeFalse(); expect(c.selected.U_status).toBe('aberto');
+  });
+  it('a leitura antiga não responde por cima da nova, e sair cancela todas', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const [velha, nova, contrato] = [new Subject<any>(), new Subject<any>(), new Subject<any>()];
+    c.selected = { DocEntry: 5 }; c.downPaymentService = { getByContrato: jasmine.createSpy().and.returnValues(velha, nova, throwError(() => ({ status: 504 }))) };
+    c.carregarBoletos(); c.carregarBoletos(); expect(velha.observed).toBeFalse(); expect(c.loadingBoletos).toBeTrue();
+    nova.next([{ DocEntry: 1 }]); nova.complete(); expect(c.boletos.length).toBe(1); expect(c.loadingBoletos).toBeFalse();
+    c.recarregarBoletosBackground(); expect(c.erroBoletos).toBeTrue(); // depois de consultar o PIX, a lista antiga nao passa por atual
+    c.vendaFuturaService = { get: () => contrato, getAllItens: () => of([]) }; c.recarregar(); expect(contrato.observed).toBeTrue();
+    Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); expect(contrato.observed).toBeFalse();
+  });
 });
 });
 

@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
 import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
+import { aguardarPrevia } from './aguardar-operacao';
 
 export interface BoletoVf {
   DocEntry: number;
@@ -43,7 +44,8 @@ export class DownPaymentService {
   }
 
   getByContrato(id: number): Observable<BoletoVf[]> {
-    return this.hppCliente.get<BoletoVf[]>(`${this.url}/contrato-venda-futura/${id}`);
+    return aguardarPrevia(this.hppCliente.get<BoletoVf[]>(`${this.url}/contrato-venda-futura/${id}`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }));
   }
 
   gerarPixContrato(contratoId: number, comJuros: boolean = true): Observable<BoletoVf[]> {

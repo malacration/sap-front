@@ -2,6 +2,7 @@ import {
   Component,
   EventEmitter,
   Input,
+  OnDestroy,
   OnInit,
   Output,
   ViewChild,
@@ -26,6 +27,8 @@ import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { VendaFutura } from '../../../model/venda/venda-futura';
 import { SalesPersonService } from '../../../service/sales-person.service';
 import { AuthService } from '../../../../shared/service/auth.service';
+import { Subscription } from 'rxjs';
+import { mensagemErroVendaFutura } from '../../venda-futura/mensagem-erro';
 
 @Component({
     selector: 'app-parceiro-negocio-single',
@@ -34,7 +37,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class ParceiroNegocioSingleComponent implements OnInit {
+export class ParceiroNegocioSingleComponent implements OnInit, OnDestroy {
   constructor(
     private businessPartnerService: BusinessPartnerService,
     private orderSales: OrderSalesService,
@@ -62,6 +65,10 @@ export class ParceiroNegocioSingleComponent implements OnInit {
   contratosVendaFutura: Array<VendaFutura> = [];
   contratosVendaFuturaPage: Page<VendaFutura> = new Page();
   contratosVendaFuturaLoading = false;
+  erroContratos = '';
+  /** O que falhou foi a pagina seguinte: as linhas ja carregadas continuam valendo. */
+  erroMaisContratos = '';
+  private leituraContratos: Subscription;
   contratoVendaFuturaStatus: 'aberto' | 'entregue' | 'concluido' | 'cancelado' = 'aberto';
   pedidoDetalhe: PedidoVenda = null;
   cotacaoDetalhe: PedidoVenda = null;
@@ -162,8 +169,10 @@ export class ParceiroNegocioSingleComponent implements OnInit {
   }
 
   loadContratosVendaFutura() {
+    this.leituraContratos?.unsubscribe();
     this.contratosVendaFuturaLoading = true;
-    this.vendaFuturaService
+    this.erroContratos = this.erroMaisContratos = '';
+    this.leituraContratos = this.vendaFuturaService
       .getAll('-1', '-1', this.contratoVendaFuturaStatus, this.selected.CardCode)
       .subscribe({
         next: (response) => {
@@ -173,22 +182,31 @@ export class ParceiroNegocioSingleComponent implements OnInit {
             this.contratoDetalhe = null;
         },
         complete: () => this.contratosVendaFuturaLoading = false,
-        error: () => this.contratosVendaFuturaLoading = false,
+        error: (err) => {
+          this.contratosVendaFuturaLoading = false;
+          this.erroContratos = mensagemErroVendaFutura(err, 'Não foi possível carregar os contratos.');
+        },
       });
   }
 
   carregarMaisContratosVendaFutura() {
     if(!this.contratosVendaFuturaPage?.nextLink) return;
     this.contratosVendaFuturaLoading = true;
-    this.vendaFuturaService.getNextLink(this.contratosVendaFuturaPage.nextLink).subscribe({
+    this.erroMaisContratos = '';
+    this.leituraContratos = this.vendaFuturaService.getNextLink(this.contratosVendaFuturaPage.nextLink).subscribe({
       next: (response) => {
         this.contratosVendaFutura = [...this.contratosVendaFutura, ...(response.content || [])];
         this.contratosVendaFuturaPage = response;
       },
       complete: () => this.contratosVendaFuturaLoading = false,
-      error: () => this.contratosVendaFuturaLoading = false,
+      error: (err) => {
+        this.contratosVendaFuturaLoading = false;
+        this.erroMaisContratos = mensagemErroVendaFutura(err, 'Não foi possível carregar mais contratos.');
+      },
     });
   }
+
+  ngOnDestroy(): void { this.leituraContratos?.unsubscribe(); }
 
   selecionaVendedorPedido(vendedor: SalesPerson) {
     this.pedidoFiltro.salesPersonCode = vendedor?.SalesEmployeeCode || null;

@@ -5,7 +5,7 @@ import { Page } from "../model/page.model";
 import { Observable, map } from "rxjs";
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from "../../interceptors/error.interceptor";
 import { OperacaoContrato } from "./adiantamento-contrato.service";
-import { aguardarOperacao } from "./aguardar-operacao";
+import { aguardarOperacao, aguardarPrevia } from "./aguardar-operacao";
 import {LinhaItem, SaldoItemContrato, VendaFutura} from "../model/venda/venda-futura"
 import { PedidoRetirada } from "../model/venda/pedido-retirada";
 import { PedidoTroca } from "../model/venda/pedido-troca";
@@ -61,7 +61,7 @@ export class VendaFuturaService{
 
     get(id : string): Observable<VendaFutura> {
       let url = this.url+"/"+id
-      return this.http.get<VendaFutura>(url).pipe(
+      return aguardarPrevia(this.http.get<VendaFutura>(url, this.erroNaTela())).pipe(
         map((venda) => {
           return this.vendaFuturaAssing(venda);
         })
@@ -70,7 +70,7 @@ export class VendaFuturaService{
 
     getNextLink(nextLink: string): Observable<Page<VendaFutura>> {
       let url = this.url+"/nextlink"
-      return this.http.post<Page<VendaFutura>>(url,nextLink).pipe(
+      return aguardarPrevia(this.http.post<Page<VendaFutura>>(url,nextLink, this.erroNaTela())).pipe(
         map((page) => {
           page.content = page.content.map((venda) => {
             return this.vendaFuturaAssing(venda);
@@ -88,8 +88,9 @@ export class VendaFuturaService{
           'status' : status,
           'cliente' : cardCode,
         },
+        ...this.erroNaTela(),
       }
-      return this.http.get<Page<VendaFutura>>(this.url,parans).pipe(
+      return aguardarPrevia(this.http.get<Page<VendaFutura>>(this.url,parans)).pipe(
         map((page) => {
           page.content = page.content.map((venda) => {
             return this.vendaFuturaAssing(venda);
@@ -101,7 +102,7 @@ export class VendaFuturaService{
 
     getAllItens(docEntry : number): Observable<Array<LinhaItem>> {
       let url =  this.url+`/${docEntry}/produtos`
-      return this.http.get<Array<LinhaItem>>(url).pipe(
+      return aguardarPrevia(this.http.get<Array<LinhaItem>>(url, this.erroNaTela())).pipe(
         map((items) => {
           return items.map(it => Object.assign(new LinhaItem(), it))
         })
@@ -114,7 +115,7 @@ export class VendaFuturaService{
     }
 
     getEntregas(docEntry: number): Observable<Array<FutureDeliverySales>> {
-      return this.http.get<Array<FutureDeliverySales>>(this.url + "/entregas/"+docEntry)
+      return aguardarPrevia(this.http.get<Array<FutureDeliverySales>>(this.url + "/entregas/"+docEntry, this.erroNaTela()))
         .pipe(
           map((it) => {
             return it.map(i => Object.assign(new FutureDeliverySales(), i));
@@ -127,7 +128,7 @@ export class VendaFuturaService{
     }
 
     listarPendentesBaixa(docEntryContrato: number): Observable<EntregaPendenteBaixa[]> {
-      return this.http.get<EntregaPendenteBaixa[]>(this.url + "/pendentes-baixa/" + docEntryContrato).pipe(
+      return aguardarPrevia(this.http.get<EntregaPendenteBaixa[]>(this.url + "/pendentes-baixa/" + docEntryContrato, this.erroNaTela())).pipe(
         map(list => list.map(it => Object.assign(new EntregaPendenteBaixa(), it)))
       );
     }

@@ -154,6 +154,12 @@
             <button type="button" class="btn btn-sm btn-light ml-2" (click)="cienteDoVencido(aviso.nome)">Entendi</button>
           </div>
         }
+        @if (erroContrato) {
+          <div class="alert alert-danger erro-contrato" role="alert">
+            Não foi possível atualizar o contrato: o status e os itens na tela podem ser os de antes da operação.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="recarregar()">Tentar de novo</button>
+          </div>
+        }
         @if (emissaoDemorou) {
           <div class="alert alert-warning emissao-demorou" role="alert">
             A consulta dos adiantamentos está demorando mais que o normal. Nenhuma emissão foi iniciada agora.

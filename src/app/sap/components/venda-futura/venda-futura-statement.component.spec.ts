@@ -126,6 +126,28 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       tela.querySelector<HTMLButtonElement>('.erro-busca button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
       expect(getAll).toHaveBeenCalledTimes(2); expect(tela.querySelector('.erro-busca')).toBeNull();
     });
+    it('próxima página e valor entregue que não carregam: avisam na tela, mantêm a lista e tentam de novo', () => {
+      const { f } = montar(['admin'], of({})); const tela: HTMLElement = f.nativeElement; const c = f.componentInstance; const service: any = TestBed.inject(VendaFuturaService);
+      const ver = () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); }; const contrato = (DocEntry: number) => Object.assign(new VendaFutura(), { DocEntry });
+      const falha = throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }));
+      c.pageContent = Object.assign(new Page<any>(), { content: [contrato(1)], nextLink: 'n' });
+      service.getNextLink = jasmine.createSpy().and.returnValues(falha, of(Object.assign(new Page<any>(), { content: [contrato(2)] })));
+      c.changePageFunction('n'); ver(); expect(tela.querySelector('.erro-mais').textContent).toContain('mais contratos'); expect(c.pageContent.content.length).toBe(1);
+      tela.querySelector<HTMLButtonElement>('.card-footer button').click(); ver(); expect(c.pageContent.content.length).toBe(2); expect(tela.querySelector('.erro-mais')).toBeNull();
+      service.getEntregas = jasmine.createSpy().and.returnValues(falha, of([]));
+      c.carregaEntregas(c.pageContent.content[1]); ver(); expect(tela.querySelector('.erro-entregas').textContent).toContain('contrato 2'); expect(c.pageContent.content[1].entregaLoading).toBeFalse();
+      tela.querySelector<HTMLButtonElement>('.erro-entregas button').click(); ver(); expect(tela.querySelector('.erro-entregas')).toBeNull(); expect(c.pageContent.content[1].entregas).toEqual([]);
+    });
+    it('id inválido na URL: mostra o motivo, sem oferecer nova tentativa', () => {
+      const { f } = montar(['admin'], of({})); const service: any = TestBed.inject(VendaFuturaService);
+      const abrir = (status: number) => { service.get = () => throwError(() => ({ status, error: { mensagem: 'Motivo do servidor' } })); f.componentInstance.abrirContrato('abc'); f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.querySelector('.erro-abertura'); };
+      expect(abrir(400).textContent).toContain('Motivo do servidor'); expect(abrir(400).querySelector('button')).toBeNull(); expect(abrir(409).querySelector('button')).not.toBeNull();
+    });
+    it('sair da tela cancela a lista e o valor entregue', () => {
+      const { f } = montar(['admin'], of({})); const service: any = TestBed.inject(VendaFuturaService); const lista = new Subject<any>(); const entregas = new Subject<any>();
+      service.getAll = () => lista; service.getEntregas = () => entregas; f.componentInstance.loadInicial(); f.componentInstance.carregaEntregas(new VendaFutura());
+      expect([lista.observed, entregas.observed]).toEqual([true, true]); f.destroy(); expect([lista.observed, entregas.observed]).toEqual([false, false]);
+    });
     it('sair da tela cancela a consulta', () => {
       const me = new Subject<any>(); const { f } = montar(['vendedor_admin'], me);
       expect(me.observed).toBeTrue(); f.destroy(); expect(me.observed).toBeFalse();

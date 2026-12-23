@@ -1,4 +1,4 @@
-import { forkJoin, finalize, Observable, retry, Subscription, throwError, timer } from 'rxjs';
+import { forkJoin, finalize, Subscription } from 'rxjs';
 import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
@@ -21,17 +21,10 @@ import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
 import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { avisarFalhaNoEnvio, envioIncerto, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
-import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
+import { aguardarPrevia, emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
-
-/** Espera entre as consultas de uma previa (cancelamento ou emissao), enquanto o servidor ainda le o SAP. */
-const INTERVALO_PREVIA_MS = 2000;
-const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO';
-/** Repetir o GET espera pela mesma leitura; so EM_ANDAMENTO repete, as outras recusas nao tem codigo. */
-const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => consulta.pipe(
-  retry({ count: 5, delay: err => emAndamento(err) ? timer(INTERVALO_PREVIA_MS) : throwError(() => err) }));
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; incerto?: true; }
 
@@ -204,13 +197,31 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   recarregar(): void {
     const id = this.selected?.DocEntry;
     if (id == null || !this.vendaFuturaService?.get) { this.ngOnInit(); return; }
-    forkJoin({ contrato: this.vendaFuturaService.get(String(id)), itens: this.vendaFuturaService.getAllItens(id) }).subscribe({
+    // a leitura pode levar varios segundos: ate la as abas mostram que estao carregando, e nao o que valia antes
+    this.cancelarLeituras();
+    this.erroContrato = false;
+    this.loadingSaldo = this.loadingBoletos = this.loadingEntregas = this.loadingPedidos = this.loadingPendentes = true;
+    this.leituraContrato = forkJoin({ contrato: this.vendaFuturaService.get(String(id)), itens: this.vendaFuturaService.getAllItens(id) }).subscribe({
       next: ({ contrato, itens }) => {
         Object.assign(this.selected, contrato, { AR_CF_LINHACollection: itens });
         this.ngOnInit();
       },
-      error: () => this.ngOnInit(),
+      error: () => { this.erroContrato = true; this.ngOnInit(); },
     });
+  }
+
+  /** O contrato nao pode ser relido depois de uma operacao: status e itens na tela podem ser os de antes. */
+  erroContrato = false;
+  private leituraContrato: Subscription;
+  private leituraBoletos: Subscription;
+  private leituraEntregas: Subscription;
+  private leituraPedidos: Subscription;
+  private leituraPendentes: Subscription;
+
+  /** Uma leitura que ainda repete nao pode responder por cima da nova, nem continuar depois de sair. */
+  private cancelarLeituras(): void {
+    [this.leituraContrato, this.leituraSaldo, this.leituraBoletos, this.leituraEntregas, this.leituraPedidos, this.leituraPendentes]
+      .forEach(it => it?.unsubscribe());
   }
 
   ngOnInit(): void {
@@ -272,8 +283,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   }
 
   carregarEntregas(): void {
+    this.leituraEntregas?.unsubscribe();
     this.loadingEntregas = true; this.erroEntregas = false;
-    this.vendaFuturaService.getEntregas(this.selected.DocEntry).pipe(finalize(() => {
+    this.leituraEntregas = this.vendaFuturaService.getEntregas(this.selected.DocEntry).pipe(finalize(() => {
       this.loadingEntregas = false;
       this.atualizarBloqueioDasLinhas();
     })).subscribe({ next: response => {
@@ -294,8 +306,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   }
 
   carregarPedidos(): void {
+    this.leituraPedidos?.unsubscribe();
     this.loadingPedidos = true; this.erroPedidos = false;
-    this.futureDeliverySalesService.getPedidosByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingPedidos = false)).subscribe({ next: response => {
+    this.leituraPedidos = this.futureDeliverySalesService.getPedidosByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingPedidos = false)).subscribe({ next: response => {
       this.pedidos = response.flatMap(entrega =>
         entrega.DocumentLines.map(line => {
           return Object.assign(new DocumentLines(), line, entrega)
@@ -305,16 +318,18 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   }
 
   carregarPendentesBaixa(): void {
+    this.leituraPendentes?.unsubscribe();
     this.loadingPendentes = true; this.erroPendentes = false;
-    this.vendaFuturaService.listarPendentesBaixa(this.selected.DocEntry).pipe(finalize(() => this.loadingPendentes = false)).subscribe({
+    this.leituraPendentes = this.vendaFuturaService.listarPendentesBaixa(this.selected.DocEntry).pipe(finalize(() => this.loadingPendentes = false)).subscribe({
       next: (it) => { this.pendentesBaixa = it; this.atualizarBloqueioDasLinhas(); },
       error: () => { this.erroPendentes = true; this.pendentesBaixa = []; }
     });
   }
 
   carregarBoletos(): void {
+    this.leituraBoletos?.unsubscribe();
     this.loadingBoletos = true; this.erroBoletos = false;
-    this.downPaymentService.getByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingBoletos = false)).subscribe({
+    this.leituraBoletos = this.downPaymentService.getByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingBoletos = false)).subscribe({
       next: (it) => { this.boletos = it; },
       error: () => { this.erroBoletos = true; this.boletos = []; }
     });
@@ -351,7 +366,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (this.contratoEncerrado) return;
     this.gerarPixLoading = true;
     this.downPaymentService.gerarPixContrato(this.selected.DocEntry, comJuros).subscribe({
-      next: (boletos) => { this.boletos = boletos; },
+      next: (boletos) => { this.leituraBoletos?.unsubscribe(); this.boletos = boletos; },
       error: err => {
         this.gerarPixLoading = false;
         if (semSessao(err)) return;
@@ -395,8 +410,12 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   }
 
   private recarregarBoletosBackground(): void {
-    this.downPaymentService.getByContrato(this.selected.DocEntry).subscribe({
-      next: (it) => { this.boletos = it; }
+    if (this.loadingBoletos) { this.carregarBoletos(); return; }
+    this.leituraBoletos?.unsubscribe();
+    this.leituraBoletos = this.downPaymentService.getByContrato(this.selected.DocEntry).subscribe({
+      next: (it) => { this.boletos = it; },
+      // a lista na tela e de antes da consulta do pagamento
+      error: () => { this.erroBoletos = true; },
     });
   }
 
@@ -1091,6 +1110,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     // nenhuma pergunta pode abrir, nem ficar aberta, depois de sair do contrato
     this.saiu = true;
     if (this.perguntaAberta) this.alertService.fechar();
+    this.cancelarLeituras();
     this.consultaEqualizacao?.unsubscribe();
     this.consultaEncerramento?.unsubscribe();
     this.consultaEmissao?.unsubscribe();
