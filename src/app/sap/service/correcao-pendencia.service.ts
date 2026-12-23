@@ -16,10 +16,17 @@ export interface CorrecaoPendencia {
 export interface PreviaCorrecoes { habilitada: boolean; data: string; impedimento: string | null; itens: CorrecaoPendencia[]; }
 
 export interface DecisaoContrato { contrato: number; motivo: string | null; nome: string | null; data: string | null; hora: string | null; }
-/** Contrato fora das rotinas automáticas até um admin decidir. `liberado`: tem decisão e nenhuma correção pendente. */
+/**
+ * Contrato fora das rotinas automáticas: espera a decisão de um admin ou tem correção feita à mão no SAP.
+ * `liberado`: não falta nada, e pode ser true sem decisão.
+ */
 export interface ContratoExcluido {
   contrato: number; motivo: string; documentos: { tipo: string; docEntry: number; docNum: string }[];
   decisao: DecisaoContrato | null; correcoesPendentes: string[]; liberado: boolean;
+  /** As pendentes que um admin pode aceitar como feitas à mão no SAP. */
+  correcoesDivergentes: string[];
+  /** Notas e devoluções que as rotinas estão pulando agora. */
+  documentosPulados: number;
 }
 
 /** Correção das pendências da lista fixa do backend (CorrecaoPendenciaController). A tela mostra o próprio erro. */
@@ -36,8 +43,9 @@ export class CorrecaoPendenciaService {
   }
 
   /** Repetir é seguro: a decisão não entra duas vezes, e a resposta traz a que está gravada. */
-  liberarContrato(contrato: number, motivo: string): Observable<ContratoExcluido> {
-    return this.http.post<ContratoExcluido>(`${this.url}/contratos-excluidos/${contrato}/liberar`, { motivo }, this.silencioso());
+  liberarContrato(contrato: number, motivo: string, resolvidasAMao: string[] = []): Observable<ContratoExcluido> {
+    return this.http.post<ContratoExcluido>(`${this.url}/contratos-excluidos/${contrato}/liberar`,
+      resolvidasAMao.length ? { motivo, resolvidasAMao } : { motivo }, this.silencioso());
   }
 
   aplicar(id: string): Observable<OperacaoContrato> {

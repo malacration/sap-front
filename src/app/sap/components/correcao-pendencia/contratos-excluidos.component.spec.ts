@@ -1,7 +1,7 @@
 import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AlertService } from '../../../shared/service/alert.service';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 import { ContratosExcluidosComponent } from './contratos-excluidos.component';
@@ -14,7 +14,8 @@ describe('ContratosExcluidosComponent', () => {
   const decisao = (contrato: number) => ({ contrato, motivo: 'Sobra devolvida ao cliente', nome: 'Pessoa Exemplo', data: '2026-12-22', hora: '20:15:30' });
   const excluido = (contrato: number, extra: Partial<ContratoExcluido> = {}): ContratoExcluido => ({
     contrato, motivo: 'Sobra de adiantamento', documentos: [{ tipo: 'NOTA', docEntry: 1, docNum: '3537' }, { tipo: 'ORIN', docEntry: 2, docNum: '40' },
-      { tipo: 'ODPI', docEntry: 3, docNum: '5001' }], decisao: null, correcoesPendentes: [], liberado: false, ...extra });
+      { tipo: 'ODPI', docEntry: 3, docNum: '5001' }], decisao: null, correcoesPendentes: [], liberado: false,
+    correcoesDivergentes: [], documentosPulados: 0, ...extra });
   const linhas = () => { fixture.detectChanges(); return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('tbody tr')); };
   const linha = (contrato: number) => linhas().find(l => l.querySelector('strong')!.textContent === String(contrato))!;
 
@@ -48,7 +49,7 @@ describe('ContratosExcluidosComponent', () => {
     const [texto, tipo] = alert.confirmWithInput.calls.mostRecent().args;
     expect(tipo).toBe('textarea'); expect(texto).toContain('Não há como desfazer');
     expect(texto).toContain('visível também para quem não é admin'); expect(texto).toContain('CPF e CNPJ são mascarados');
-    expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente');
+    expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', []);
     expect(linhas()[0].textContent).toContain('Outra Pessoa'); expect(linhas()[0].textContent).toContain('Decidido antes');
     expect(linhas()[0].querySelector('button')).toBeNull(); expect(c.ocupado).toBeFalse();
     expect(service.contratosExcluidos).toHaveBeenCalledTimes(1);
@@ -70,6 +71,81 @@ describe('ContratosExcluidosComponent', () => {
   it('valida o tamanho como o servidor: sem espaços sobrando, de 10 a 254', () => {
     expect(c.validar('  123456789  ')).toContain('agora: 9'); expect(c.validar('a          b')).toContain('agora: 3');
     expect(c.validar('1234567890')).toBeNull(); expect(c.validar('x'.repeat(254))).toBeNull(); expect(c.validar('x'.repeat(255))).toContain('255');
+  });
+
+  describe('correções feitas à mão no SAP', () => {
+    const divergente = (extra: Partial<ContratoExcluido> = {}) => excluido(1, { correcoesPendentes: ['C2-1', 'C2-2', 'C3-9'],
+      correcoesDivergentes: ['C2-1', 'C2-2'], documentosPulados: 7, ...extra });
+    const caixas = () => Array.from(linha(1).querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
+    const abrir = async (item: ContratoExcluido) => { service.contratosExcluidos.and.returnValue(of([item])); await c.consultar(); };
+
+    it('uma caixa por correção divergente, nenhuma marcada; mostra quantos documentos estão sendo pulados', async () => {
+      await abrir(divergente());
+      expect(caixas().map(x => x.checked)).toEqual([false, false]);
+      expect(Array.from(linha(1).querySelectorAll('label')).map(l => l.textContent)).toEqual(['C2-1', 'C2-2']);
+      expect(linha(1).querySelectorAll('td')[3].textContent).toBe('7');
+    });
+
+    it('envia só as marcadas, com limite de 200, e avisa o que ainda falta', async () => {
+      await abrir(divergente());
+      caixas()[1].click();
+      service.liberarContrato.and.returnValue(of(divergente({ decisao: decisao(1), correcoesPendentes: ['C2-1', 'C3-9'], correcoesDivergentes: ['C2-1'] })));
+      await c.registrar(c.contratos[0]);
+      const [texto, , opcoes] = alert.confirmWithInput.calls.mostRecent().args;
+      expect(texto).toContain('feitas à mão no SAP: C2-2.'); expect(texto).toContain('depois destas correções: C2-1, C3-9.');
+      expect(texto).toContain('Não há como desfazer'); expect(texto).toContain('CPF e CNPJ são mascarados');
+      expect((opcoes!.inputAttributes as any).maxlength).toBe('200');
+      expect((opcoes!.inputValidator as any)('x'.repeat(200))).toBeNull(); expect((opcoes!.inputValidator as any)('x'.repeat(201))).toContain('10 a 200');
+      expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', ['C2-2']);
+      expect(linha(1).querySelector('.alert-success')!.textContent).toContain('C2-2');
+      expect(caixas().map(x => x.checked)).toEqual([false]);
+    });
+
+    it('com a decisão já gravada o botão continua, mas pede ao menos uma marcada', async () => {
+      await abrir(divergente({ decisao: decisao(1) }));
+      const botao = linha(1).querySelector<HTMLButtonElement>('button')!;
+      expect(botao.textContent).toContain('Aceitar correções marcadas'); expect(botao.disabled).toBeFalse();
+      await c.registrar(c.contratos[0]);
+      expect(alert.confirmWithInput).not.toHaveBeenCalled(); expect(linha(1).querySelector('.alert-warning')!.textContent).toContain('Marque as correções');
+      caixas()[0].click();
+      service.liberarContrato.and.returnValue(of(excluido(1, { decisao: decisao(1), liberado: true })));
+      await c.registrar(c.contratos[0]);
+      expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', ['C2-1']);
+      expect(linha(1).textContent).toContain('Liberado'); expect(linha(1).querySelector('button')).toBeNull();
+    });
+
+    it('sem decisão e sem marcar, quem decide é o servidor; a recusa aparece e o que foi marcado depois não se perde', async () => {
+      await abrir(divergente());
+      service.liberarContrato.and.returnValue(throwError(() => ({ status: 400, error: { message: 'Confirme quais: C2-1, C2-2' } })));
+      await c.registrar(c.contratos[0]);
+      expect(service.liberarContrato).toHaveBeenCalledOnceWith(1, 'Sobra devolvida ao cliente', []);
+      expect(linha(1).querySelector('.alert-danger')!.textContent).toContain('Confirme quais: C2-1, C2-2');
+      caixas()[0].click(); await c.registrar(c.contratos[0]);
+      expect(caixas().map(x => x.checked)).toEqual([true, false]);
+    });
+
+    it('consultar de novo desmarca tudo', async () => {
+      await abrir(divergente()); caixas()[0].click();
+      expect(caixas().map(x => x.checked)).toEqual([true, false]);
+      await c.consultar();
+      expect(caixas().map(x => x.checked)).toEqual([false, false]);
+    });
+
+    it('liberado sem decisão: não quebra nem oferece o botão', async () => {
+      await abrir(excluido(1, { liberado: true }));
+      expect(linha(1).querySelector('.badge')!.textContent).toBe('Liberado'); expect(linha(1).querySelector('button')).toBeNull();
+      await c.registrar(c.contratos[0]); expect(alert.confirmWithInput).not.toHaveBeenCalled();
+    });
+  });
+
+  it('mostra que está consultando enquanto o SAP não responde', async () => {
+    const resposta = new Subject<ContratoExcluido[]>();
+    service.contratosExcluidos.and.returnValue(resposta);
+    const consulta = c.consultar(); fixture.detectChanges();
+    const botao = fixture.nativeElement.querySelector('button');
+    expect(botao.textContent).toContain('Consultando o SAP...'); expect(botao.disabled).toBeTrue();
+    resposta.next([]); await consulta; fixture.detectChanges();
+    expect(botao.disabled).toBeFalse();
   });
 
   const erros: [string, any, string, string][] = [
@@ -114,5 +190,7 @@ describe('ContratosExcluidosComponent', () => {
     real.contratosExcluidos(); real.liberarContrato(131, 'Texto da decisão');
     expect(http.get.calls.mostRecent().args[0]).toBe('/back/correcao-pendencias/contratos-excluidos');
     expect(http.post.calls.mostRecent().args.slice(0, 2)).toEqual(['/back/correcao-pendencias/contratos-excluidos/131/liberar', { motivo: 'Texto da decisão' }]);
+    real.liberarContrato(131, 'Texto da decisão', ['C2-65175']);
+    expect(http.post.calls.mostRecent().args[1]).toEqual({ motivo: 'Texto da decisão', resolvidasAMao: ['C2-65175'] });
   });
 });
