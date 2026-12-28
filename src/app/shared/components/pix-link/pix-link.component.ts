@@ -23,6 +23,8 @@ export class PixLinkComponent implements OnInit, OnDestroy {
   invalido = false;
 
   countdown = '';
+  /** Ultimo minuto. */
+  acabando = false;
   expirado = false;
   private timer: any;
 
@@ -52,11 +54,15 @@ export class PixLinkComponent implements OnInit, OnDestroy {
         return;
       }
 
-      const horas = Math.floor(diff / 3600000);
+      const dias = Math.floor(diff / 86400000);
+      const horas = Math.floor((diff % 86400000) / 3600000);
       const minutos = Math.floor((diff % 3600000) / 60000);
       const segundos = Math.floor((diff % 60000) / 1000);
 
-      if (horas > 0) {
+      this.acabando = diff <= 60000;
+      if (dias > 0) {
+        this.countdown = `${dias} ${dias === 1 ? 'dia' : 'dias'}, ${this.pad(horas)}:${this.pad(minutos)}:${this.pad(segundos)}`;
+      } else if (horas > 0) {
         this.countdown = `${this.pad(horas)}:${this.pad(minutos)}:${this.pad(segundos)}`;
       } else {
         this.countdown = `${this.pad(minutos)}:${this.pad(segundos)}`;

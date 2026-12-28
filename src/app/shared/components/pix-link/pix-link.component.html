@@ -38,8 +38,8 @@
           <div class="text-center mb-3">
             <span
               class="badge badge-pill px-3 py-2"
-              [ngClass]="countdown <= '01:00' ? 'badge-danger' : 'badge-success'"
-              style="font-size: 1.1rem; letter-spacing: 2px;"
+              [ngClass]="acabando ? 'badge-danger' : 'badge-success'"
+              style="font-size: 1.1rem; letter-spacing: 1px; white-space: normal;"
               >
               <i class="far fa-clock mr-1"></i>{{ countdown }}
             </span>
