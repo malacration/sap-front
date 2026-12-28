@@ -170,7 +170,7 @@
           lista dos contratos.
         </p>
         <p>O perfil de consulta (<code>vendedor_viewer</code>) vê os contratos das suas filiais e baixa a segunda
-          via dos boletos, sem os botões de ação.</p>
+          via dos boletos, sem os botões de ação. É também o perfil para quem trabalha na cobrança.</p>
         <figure class="shot">
           <img class="shot__img" src="img/menu.png" alt="Menu lateral com o grupo Venda aberto e o item Contratos destacado">
           <figcaption class="shot__cap">No menu lateral, abra o grupo <strong>Venda</strong> e clique em <strong>Contratos</strong>.</figcaption>
@@ -739,7 +739,7 @@
                 <tr><td><strong>Valor da Nota</strong></td><td>Total da nota.</td></tr>
                 <tr><td><strong>Adiantamento Aplicável</strong></td><td>Quanto dos adiantamentos em aberto o sistema consegue apropriar hoje.</td></tr>
                 <tr><td><strong>Diferença</strong></td><td>O que os adiantamentos pagos não cobrem da nota. É esse valor que precisa caber no spread.</td></tr>
-                <tr><td><strong>Orientação</strong></td><td>Mostra <em>“Sem adiantamento pago para apropriar”</em> quando a entrega ainda espera pagamento. Nesse caso não há baixa com spread a fazer.</td></tr>
+                <tr><td><strong>Orientação</strong></td><td>Mostra <em>“Sem adiantamento pago para apropriar”</em> quando a entrega ainda espera pagamento. Nesse caso não há baixa com spread a fazer. Quando os adiantamentos já cobrem a nota, avisa que a <strong>rotina automática</strong> faz a baixa. Se a nota continuar na lista, por exemplo porque o contrato tem uma correção pendente, use a tela <strong>Correção de pendências</strong>.</td></tr>
               </tbody>
             </table>
             <p>Se não houver nada travado, a aba mostra
@@ -872,7 +872,7 @@
         <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar. Se um adiantamento que a equalização vai devolver tiver <strong>PIX ainda válido</strong>, a prévia avisa, mas não impede.</p>
         <p>O mesmo vale para <strong>devolver um adiantamento</strong> e para <strong>Vincular / substituir adiantamento</strong>, que devolve o adiantamento substituído. O PIX ainda válido não impede: se o cliente pagar depois, o pagamento vai para a <strong>conferência manual</strong>, porque o adiantamento já não existe no contrato. Em Vincular / substituir, o aviso aparece junto do adiantamento. Se o PIX já tiver sido pago, o sistema baixa o pagamento no SAP e não devolve o adiantamento. Se o banco não responder, nada é devolvido: tente novamente.</p>
         <p>Em trocas, situações como inadimplência ou alteração de frete podem exigir um código de liberação fornecido pelo responsável autorizado. Confira o resultado financeiro e os avisos antes de confirmar.</p>
-        <p id="historico">A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação. Podem ver: o administrador, o vendedor do contrato e, na filial do contrato, o administrador de vendas, os perfis de venda futura (financeiro e devolução) e o perfil de consulta. Para quem é só da cobrança, a aba não aparece. Os demais veem um aviso no lugar da lista. O login de quem fez cada ação aparece só para o administrador.</p>
+        <p id="historico">A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação. Podem ver: o administrador, o vendedor do contrato e, na filial do contrato, o administrador de vendas, os perfis de venda futura (financeiro e devolução) e o perfil de consulta. Quem é só da cobrança não abre os contratos: precisa do perfil de consulta. O login de quem fez cada ação aparece só para o administrador.</p>
         <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Um contrato concluído que voltou a ter saldo mostra “com saldo disponível” no topo e aceita todas as ações: ele volta para Aberto na primeira que for confirmada.</p>
         <p id="link-cadastro">Para pedir ao cliente que atualize o cadastro, abra o cliente em <strong>Clientes</strong> &gt; <strong>Parceiro Negocio</strong> e clique em <strong>Gerar link de atualização cadastral</strong>. O botão só aparece para o administrador e para quem tem o perfil <code>atualizacao_cadastral</code>. Esse perfil é um <strong>complemento</strong>: sozinho, não abre a tela de clientes, e a pessoa precisa ter também o perfil de vendedor, administrador de vendas ou cobrança. O vendedor gera só para os clientes da sua carteira; o administrador de vendas, também para os das suas filiais; a cobrança, para qualquer cliente. Ao confirmar, o <strong>link anterior deixa de funcionar</strong>, e o novo é enviado por e-mail ao vendedor e ao comercial e publicado no grupo do Telegram. Copie o link e envie ao cliente. Ele vale para <strong>uma única atualização</strong>: depois que o cliente salva, é preciso gerar outro.</p>
         <p>As imagens desta página usam dados fictícios.</p>
