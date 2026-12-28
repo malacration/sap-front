@@ -82,6 +82,12 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     expect(tela.nativeElement.querySelectorAll('.baixar-boleto').length).toBe(2);
   });
 
+  it('só quem retira monta o formulário de retirada, que lê os endereços do cliente', () => {
+    const formulario = () => tela.nativeElement.querySelector('app-venda-futura-retirada');
+    for (const papel of ['vendedor_viewer', 'cobranca', 'vf_adiantamento', 'vf_devolucao_entrega']) { acoes(papel); expect(formulario()).withContext(papel).toBeNull(); }
+    for (const papel of ['admin', 'vendedor', 'vendedor_admin']) { acoes(papel); expect(formulario()).withContext(papel).not.toBeNull(); }
+  });
+
   it('a aba Histórico some só para quem é apenas cobrança', () => {
     const aba = () => tela.nativeElement.querySelector('app-tab[tabTitle="Histórico"]');
     acoes('cobranca'); expect(aba()).toBeNull();
