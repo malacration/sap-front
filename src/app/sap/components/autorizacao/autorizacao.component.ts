@@ -18,7 +18,9 @@ export class AutorizacaoComponent implements OnInit, OnDestroy {
   loadingPendentes = false
   loadingHistorico = false
   erroPendentes = ''
+  erroHistorico = ''
   private leituraPendentes : Subscription
+  private leituraHistorico : Subscription
   pendentes : Array<Autorizacao> = []
   historico : Array<Autorizacao> = []
 
@@ -66,14 +68,20 @@ export class AutorizacaoComponent implements OnInit, OnDestroy {
 
   //sem isto a consulta seguiria repetindo depois de sair da tela
   ngOnDestroy(): void {
+    this.leituraHistorico?.unsubscribe()
     this.leituraPendentes?.unsubscribe()
   }
 
   carregarHistorico(){
+    this.leituraHistorico?.unsubscribe()
     this.loadingHistorico = true
-    this.service.getTodas().subscribe({
+    this.erroHistorico = ''
+    this.leituraHistorico = this.service.getTodas().subscribe({
       next : (it) => { this.historico = it; this.loadingHistorico = false },
-      error : (e) => { this.loadingHistorico = false; this.alert.error(this.mensagemErro(e)) }
+      error : (e) => {
+        this.loadingHistorico = false
+        this.erroHistorico = mensagemErroVendaFutura(e, 'Não foi possível carregar o histórico de autorizações.')
+      }
     })
   }
 

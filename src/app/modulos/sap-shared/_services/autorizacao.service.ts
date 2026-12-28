@@ -31,8 +31,8 @@ export class AutorizacaoService {
 
   //historico completo, pra auditoria
   getTodas() : Observable<Array<Autorizacao>>{
-    return this.httpCliente
-      .get<Array<Autorizacao>>(this.url)
+    return aguardarPrevia(this.httpCliente
+      .get<Array<Autorizacao>>(this.url, { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }))
       .pipe(map(it => (it || []).map(a => this.toAutorizacao(a))))
   }
 

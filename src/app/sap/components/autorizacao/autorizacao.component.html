@@ -22,7 +22,12 @@
 
           <app-tab tabTitle="Histórico">
             <app-table [content]="historico" [definition]="definicaoHistorico"></app-table>
-            @if (!loadingHistorico && historico?.length == 0) {
+            @if (erroHistorico) {
+              <div class="alert alert-danger" role="alert">{{ erroHistorico }}
+                <button type="button" class="btn btn-sm btn-light" (click)="carregarHistorico()">Tentar novamente</button>
+              </div>
+            }
+            @if (!loadingHistorico && !erroHistorico && historico?.length == 0) {
               <div class="text-center text-muted p-3">
                 Nenhuma autorização registrada.
               </div>

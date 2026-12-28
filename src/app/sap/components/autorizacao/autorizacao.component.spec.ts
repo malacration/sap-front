@@ -33,6 +33,13 @@ describe('AutorizacaoComponent - fila de pendentes com o SAP lento', () => {
     c.carregar(); expect(c.erroPendentes).toBe('');
   });
 
+  it('o histórico também repete e, se falhar, deixa tentar de novo sem alerta', fakeAsync(() => {
+    const { c, contextos, alerta } = criar([ocupado, [{ Code: 2 }], { status: 504 }]);
+    c.carregarHistorico(); tick(500); expect(c.historico.map(h => h.Code)).toEqual([2]); expect(c.loadingHistorico).toBeFalse();
+    c.carregarHistorico(); expect(c.erroHistorico).toBe('Não foi possível carregar o histórico de autorizações.'); expect(c.loadingHistorico).toBeFalse();
+    expect(contextos.length).toBe(3); expect(alerta.error).not.toHaveBeenCalled();
+  }));
+
   it('sair da tela para de repetir', fakeAsync(() => {
     const { c, contextos } = criar([ocupado, []]);
     c.carregar(); c.ngOnDestroy(); tick(5000);
