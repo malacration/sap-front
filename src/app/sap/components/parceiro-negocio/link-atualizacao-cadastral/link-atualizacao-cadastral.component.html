@@ -16,7 +16,11 @@
           </button>
         </div>
       </div>
-      <small class="text-muted">O aviso por e-mail e Telegram está sendo enviado.</small>
+      @if (gerado.avisado) {
+        <small class="text-muted">O aviso por e-mail e Telegram está sendo enviado.</small>
+      } @else {
+        <div class="alert alert-warning mb-0">Este ambiente não envia avisos. Envie o link você mesmo.</div>
+      }
     </div>
   }
 </app-modal>

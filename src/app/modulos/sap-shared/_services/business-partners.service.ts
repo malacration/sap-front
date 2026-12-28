@@ -15,6 +15,8 @@ export interface LinkAtualizacaoCadastral {
   cardCode: string;
   cardName: string | null;
   link: string;
+  /** false = este ambiente nao envia e-mail nem Telegram. true = o aviso esta na fila, e nao entregue. */
+  avisado: boolean;
 }
 
 @Injectable({

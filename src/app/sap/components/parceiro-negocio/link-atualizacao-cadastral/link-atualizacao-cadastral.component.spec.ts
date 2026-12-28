@@ -2,7 +2,7 @@ import { of, throwError } from 'rxjs';
 import { LinkAtualizacaoCadastralComponent } from './link-atualizacao-cadastral.component';
 
 describe('LinkAtualizacaoCadastralComponent', () => {
-  const LINK = { cardCode: 'C1', cardName: 'CLIENTE DE TESTE', link: 'https://exemplo/cadastro/abc' };
+  const LINK = { cardCode: 'C1', cardName: 'CLIENTE DE TESTE', link: 'https://exemplo/cadastro/abc', avisado: true };
   function criar(resposta: any = of(LINK), isConfirmed = true) {
     const service = { gerarLinkAtualizacao: jasmine.createSpy('gerar').and.returnValue(resposta) };
     const alerta = { confirm: jasmine.createSpy('confirm').and.resolveTo({ isConfirmed }), atencao: jasmine.createSpy('atencao') };
