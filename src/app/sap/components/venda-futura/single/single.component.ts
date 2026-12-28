@@ -84,11 +84,16 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     return podeEmitirAdiantamentos(this.selected, this.usuario, papel => this.authService.hasRole(papel));
   }
 
+  /** Uma vez montado, o formulario fica: os papeis somem com o token quando a sessao cai, e o rascunho iria junto. */
+  montarRetirada = false;
+  private definirRetirada(): void { this.montarRetirada ||= this.respondePeloContrato; }
+
   /** Filial e codigo de vendedor nao vem no token do SSO; admin e quem nao tem papel que dependa deles nao precisam. */
   private carregarUsuario(): void {
     if (this.usuario || this.authService.hasRole('admin')) return;
     if (!['vendedor', 'vendedor_admin', 'vf_adiantamento'].some(papel => this.authService.hasRole(papel))) return;
-    this.usuarioAtualService.get(true).subscribe({ next: it => this.usuario = it, error: () => this.usuario = null });
+    const definir = (it: QuemUsa | null) => { this.usuario = it; this.definirRetirada(); };
+    this.usuarioAtualService.get(true).subscribe({ next: definir, error: () => definir(null) });
   }
 
   /** Sem nenhuma acao dentro, o menu nem aparece. */
@@ -243,6 +248,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
     this.lerVencidos();
     this.carregarUsuario();
+    this.definirRetirada();
     this.carregarBoletos();
 
     this.carregarSaldo();
@@ -1135,7 +1141,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
    * resultado incerto conta mesmo com o dialogo fechado. `semSessao`: indo ao login, nada segura a saida.
    */
   podeSair(semSessao = false): boolean | Promise<boolean> {
-    if (this.retiradaModal.modalRef || this.retiradaConteudo?.resultadoIncerto) return this.retiradaConteudo.podeSair(semSessao);
+    if (this.retiradaModal.modalRef || this.retiradaConteudo?.resultadoIncerto) return this.retiradaConteudo?.podeSair(semSessao) ?? true;
     if (this.trocaModal.modalRef) return semSessao || this.trocaConteudo.descartar();
     return true;
   }

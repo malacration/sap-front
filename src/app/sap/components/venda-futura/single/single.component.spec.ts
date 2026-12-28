@@ -1263,7 +1263,7 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     let retirada: RetiradaComponent;
     spyOn(RetiradaComponent.prototype, 'ngOnInit').and.callFake(function (this: RetiradaComponent) { retirada = this; });
     const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
-    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); f.detectChanges();
+    c.montarRetirada = true; c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); f.detectChanges();
     c.retiradaModal.openModal(); f.detectChanges();
     return { f, c, retirada, alerta };
   }
@@ -1346,6 +1346,8 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     c.retiradaConteudo = { resultadoIncerto: true, podeSair: jasmine.createSpy('podeSair').and.returnValue(false) };
     expect(c.podeSair()).toBeFalse(); c.podeSair(true); expect(c.retiradaConteudo.podeSair.calls.allArgs()).toEqual([[false], [true]]);
     c.retiradaConteudo.resultadoIncerto = false; expect(c.podeSair()).toBeTrue();
+    const conteudo = c.retiradaConteudo; c.retiradaModal.modalRef = {}; c.retiradaConteudo = undefined; expect(c.podeSair()).toBeTrue();
+    c.retiradaModal.modalRef = undefined; c.retiradaConteudo = conteudo;
     c.trocaModal.modalRef = {}; c.trocaConteudo = { descartar: jasmine.createSpy('descartar') }; expect(c.podeSair(true)).toBeTrue(); expect(c.trocaConteudo.descartar).not.toHaveBeenCalled();
   });
   it('F5 ou fechar a aba avisa só com rascunho ou envio em curso, e nunca depois de sair da tela', () => {

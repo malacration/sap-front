@@ -541,7 +541,7 @@
 
   <app-modal #retirada [perguntarAoFecharBloqueado]="true" (fechamentoSolicitado)="retiradaConteudo?.descartar()" [title]="'Retirada de Produtos'" [fechamentoBloqueado]="!!(retiradaConteudo?.temRascunho || retiradaConteudo?.loadingSalvar || retiradaConteudo?.confirmando)">
     <!-- le os enderecos ao nascer: para quem nao retira, o servidor recusaria -->
-    @if (respondePeloContrato) {
+    @if (montarRetirada) {
       <app-venda-futura-retirada #retiradaConteudo
         (fecharSemSalvar)="closeModal($event)"
         [vendaFutura]="selected"

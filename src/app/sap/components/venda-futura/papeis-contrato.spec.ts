@@ -88,6 +88,16 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     for (const papel of ['admin', 'vendedor', 'vendedor_admin']) { acoes(papel); expect(formulario()).withContext(papel).not.toBeNull(); }
   });
 
+  it('a sessão cai com a retirada aberta: o formulário e o rascunho ficam na tela', () => {
+    for (const papel of ['admin', 'vendedor']) {
+      const papeis = [papel]; acoes(...papeis);
+      const formulario = () => tela.nativeElement.querySelector('app-venda-futura-retirada'); const antes = formulario();
+      spyOn(TestBed.inject(AuthService), 'hasRole').and.returnValue(false);
+      tela.changeDetectorRef.markForCheck(); tela.detectChanges();
+      expect(tela.componentInstance.respondePeloContrato).toBeFalse(); expect(antes).not.toBeNull(); expect(formulario()).withContext(papel).toBe(antes);
+    }
+  });
+
   it('a aba Histórico some só para quem é apenas cobrança', () => {
     const aba = () => tela.nativeElement.querySelector('app-tab[tabTitle="Histórico"]');
     acoes('cobranca'); expect(aba()).toBeNull();
