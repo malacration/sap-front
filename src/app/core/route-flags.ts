@@ -73,7 +73,7 @@ export function dependenciasDaRota(route: ComData | null | undefined): ApiDaRota
  */
 export const ACOES_DE_TELA = {
   gerarLinkCadastro: {
-    data: ['role:vendedor', 'role:vendedor_admin', 'role:cobranca', 'api:post:/business-partners/key/*/create'],
+    data: ['role:atualizacao_cadastral', 'api:post:/business-partners/key/*/create'],
   },
 };
 export type AcaoDeTela = keyof typeof ACOES_DE_TELA;

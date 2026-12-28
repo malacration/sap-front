@@ -15,8 +15,6 @@ export interface LinkAtualizacaoCadastral {
   cardCode: string;
   cardName: string | null;
   link: string;
-  /** O e-mail e o Telegram tambem sairam. O link vale mesmo sem eles. */
-  avisado: boolean;
 }
 
 @Injectable({
