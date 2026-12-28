@@ -15,7 +15,7 @@ describe('AppRoutingModule - contratos de venda futura', () => {
     const venda = TestBed.inject(Router).config.find(r => r.path === 'venda');
     const contratos = venda.children.find(r => r.path === 'venda-futura');
     for (const rota of [venda, contratos])
-      expect(flagsDaRota(rota, 'role')).toEqual(['vendedor', 'vendedor_admin', 'cobranca', 'vf_adiantamento', 'vf_devolucao_entrega']);
+      expect(flagsDaRota(rota, 'role')).toEqual(['vendedor', 'vendedor_admin', 'cobranca', 'vf_adiantamento', 'vf_devolucao_entrega', 'vendedor_viewer']);
     expect(contratos.canDeactivate).toEqual([podeSairGuard]);
   });
 
@@ -36,5 +36,6 @@ describe('AppRoutingModule - contratos de venda futura', () => {
     expect(abre('cobranca')).toEqual([false, false, true, true, false]);
     expect(abre('vf_adiantamento')).toEqual([false, false, false, false, false]);
     expect(abre('vf_devolucao_entrega')).toEqual([false, false, false, false, false]);
+    expect(abre('vendedor_viewer')).toEqual([false, false, false, false, false]);
   });
 });

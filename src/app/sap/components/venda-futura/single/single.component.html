@@ -360,6 +360,14 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
+                            @if (podeBaixarBoleto(boleto)) {
+                              <button type="button" class="btn btn-xs btn-outline-secondary mt-1 mr-1 baixar-boleto"
+                                [disabled]="baixandoBoleto !== null" [attr.aria-label]="'Baixar boleto do adiantamento ' + boleto.DocNum + ', parcela ' + boleto.InstallmentId"
+                                (click)="baixarBoleto(boleto)">
+                                <i class="fas" [ngClass]="baixandoBoleto === boleto ? 'fa-sync-alt fa-spin' : 'fa-barcode'" aria-hidden="true"></i>
+                                Baixar boleto
+                              </button>
+                            }
                             @if (podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
                               <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
                                 [disabled]="devolvendoAdiantamento === boleto.DocEntry"
@@ -496,11 +504,13 @@
               }
 
               <!-- Consulta so ao abrir a aba: quem ve o contrato nem sempre pode ver o historico. -->
-              <app-tab tabTitle="Histórico" #abaHistorico>
-                @if (abaHistorico.active) {
-                  <app-historico-contrato [idContrato]="selected?.DocEntry"></app-historico-contrato>
-                }
-              </app-tab>
+              @if (podeVerHistorico) {
+                <app-tab tabTitle="Histórico" #abaHistorico>
+                  @if (abaHistorico.active) {
+                    <app-historico-contrato [idContrato]="selected?.DocEntry"></app-historico-contrato>
+                  }
+                </app-tab>
+              }
 
             </app-tabs>
           </dd>

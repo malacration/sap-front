@@ -35,8 +35,8 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
         provide(VendaFuturaService, { getEntregas: () => of([]), getSaldo: () => of([]), listarPendentesBaixa: () => of([]) }),
         provide(FutureDeliverySalesService, { getPedidosByContrato: () => of([]) }),
         provide(DownPaymentService, { getByContrato: () => of([
-          { DocEntry: 1, DocNum: '1', DocStatus: 'O', StatusPagamento: 'ABERTO' },
-          { DocEntry: 2, DocNum: '2', DocStatus: 'O', StatusPagamento: 'ABERTO', U_pix_reference: 'ref' },
+          { DocEntry: 1, DocNum: '1', InstallmentId: 1, DocStatus: 'O', StatusPagamento: 'ABERTO' },
+          { DocEntry: 2, DocNum: '2', InstallmentId: 1, DocStatus: 'O', StatusPagamento: 'ABERTO', U_pix_reference: 'ref' },
         ]) }),
       ],
     });
@@ -74,6 +74,18 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     expect(acoes('vf_adiantamento')).toEqual({
       visiveis: ['Gerar adiantamentos', 'Vincular / substituir'], menus: ['Financeiro'],
     });
+  });
+
+  it('vendedor_viewer: só consulta, sem nenhuma ação nem menu, com a segunda via do boleto', () => {
+    expect(acoes('vendedor_viewer')).toEqual({ visiveis: [], menus: [] });
+    expect(tela.nativeElement.querySelectorAll('.devolver-adiantamento').length).toBe(0);
+    expect(tela.nativeElement.querySelectorAll('.baixar-boleto').length).toBe(2);
+  });
+
+  it('a aba Histórico some só para quem é apenas cobrança', () => {
+    const aba = () => tela.nativeElement.querySelector('app-tab[tabTitle="Histórico"]');
+    acoes('cobranca'); expect(aba()).toBeNull();
+    for (const papeis of [['cobranca', 'vendedor_viewer'], ['vendedor_viewer'], ['vendedor'], ['admin']]) { acoes(...papeis); expect(aba()).withContext(papeis.join()).not.toBeNull(); }
   });
 
   it('mapa de relações só para admin, o único que o backend aceita', () => {

@@ -24,7 +24,7 @@ import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/
 import { avisarFalhaNoEnvio, envioIncerto, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { aguardarPrevia, emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
+import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa, podeVerHistorico } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; incerto?: true; }
@@ -67,6 +67,10 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** So esconde o que o papel nao pode fazer; o 403 do backend continua tratado. */
   pode(acao: AcaoContrato): boolean {
     return podeNoContrato(acao, papel => this.authService.hasRole(papel));
+  }
+
+  get podeVerHistorico(): boolean {
+    return podeVerHistorico(papel => this.authService.hasRole(papel));
   }
 
   private usuario: QuemUsa | null | undefined;
@@ -366,6 +370,34 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   possuiPix(boleto: BoletoVf): boolean {
     // Quitado por credito de devolucao: nao ha o que pagar, esconde PIX antigo (QR, copia e cola, link).
     return boleto.StatusPagamento !== 'CREDITO_DEVOLUCAO' && Boolean(boleto.U_pix_reference);
+  }
+
+  /** Parcela em aberto pode ter boleto no banco; se nao tiver, o servidor diz. */
+  podeBaixarBoleto(boleto: BoletoVf): boolean {
+    return boleto.DocStatus === 'O' && !boleto.Devolucao && boleto.InstallmentId != null;
+  }
+
+  baixandoBoleto: BoletoVf | null = null;
+
+  /** Segunda via: so le, nunca emite nem cancela. */
+  baixarBoleto(boleto: BoletoVf): void {
+    this.baixandoBoleto = boleto;
+    this.vendaFuturaService.boletoPdf(this.selected.DocEntry, boleto.DocEntry, boleto.InstallmentId)
+      .pipe(finalize(() => this.baixandoBoleto = null))
+      .subscribe({
+        next: pdf => {
+          const url = URL.createObjectURL(pdf);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `boleto-${boleto.DocNum}-parcela-${boleto.InstallmentId}.pdf`;
+          link.click();
+          // revogar antes de o clique processar cancela o download
+          setTimeout(() => URL.revokeObjectURL(url));
+        },
+        error: err => {
+          if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, 'Não foi possível baixar o boleto. Tente de novo.'));
+        },
+      });
   }
 
   gerarPixContrato(comJuros: boolean = true): void {
@@ -969,7 +1001,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     const id = this.selected.DocEntry;
     this.perguntaAberta = true;
     this.alertService.confirmWithInput(
-      `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (ex.: 0,10).`,
+      `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (máximo: 0,10).`,
       // texto, nao 'number': o campo numerico do navegador so aceita a virgula conforme o idioma dele
       'text',
       { inputValue: '0,10', inputAttributes: { inputmode: 'decimal', 'aria-label': 'Spread em R$' } }

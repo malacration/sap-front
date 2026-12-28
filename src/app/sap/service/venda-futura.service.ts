@@ -2,7 +2,7 @@ import { Injectable } from "@angular/core";
 import { ConfigService } from "../../core/services/config.service";
 import { HttpClient, HttpContext } from "@angular/common/http";
 import { Page } from "../model/page.model";
-import { Observable, map } from "rxjs";
+import { Observable, catchError, from, map, switchMap, throwError } from "rxjs";
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from "../../interceptors/error.interceptor";
 import { OperacaoContrato } from "./adiantamento-contrato.service";
 import { aguardarOperacao, aguardarPrevia } from "./aguardar-operacao";
@@ -147,6 +147,14 @@ export class VendaFuturaService{
             return it.map(i => Object.assign(new FutureDeliverySales(), i));
           })
         );
+    }
+
+    /** PDF do boleto ja emitido. A recusa chega como Blob, pelo responseType: volta a ser JSON para a tela ler a mensagem. */
+    boletoPdf(contrato: number, adiantamento: number, parcela: number): Observable<Blob> {
+      return this.http.get(`${this.url}/${contrato}/adiantamentos/${adiantamento}/parcelas/${parcela}/boleto`, { ...this.erroNaTela(), responseType: 'blob' }).pipe(
+        catchError(err => err?.error instanceof Blob
+          ? from(err.error.text().then(JSON.parse).catch((): null => null)).pipe(switchMap(error => throwError(() => ({ status: err.status, error }))))
+          : throwError(() => err)));
     }
 
     baixarComSpread(docEntry: number, spread: number): Observable<any> {
