@@ -43,6 +43,9 @@
               <small class="text-muted ml-1">venc. {{ a.vencimento | date:'dd/MM/yyyy':'':'pt-BR' }}; conta {{ moeda(a.valorConsiderado) }}</small>
             </label>
           </div>
+          @if (a.aviso) {
+            <small class="d-block text-warning">{{ a.aviso }}</small>
+          }
           @for (m of a.motivos; track m) {
             <small class="d-block text-muted motivo">⚠️ {{ m }}</small>
           }

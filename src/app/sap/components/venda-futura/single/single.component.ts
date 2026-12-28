@@ -846,6 +846,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
           `Mantidos (com pagamento):\n${previa.mantidos.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
           `Cancelados (sem pagamento):\n${previa.cancelar.map(linha).map(t => '• ' + t).join('\n') || 'nenhum'}`,
           `Novos:\n${previa.novos.map(n => `• venc. ${data(n.vencimento)} · ${moeda(n.valor)}`).join('\n') || 'nenhum'}`,
+          previa.avisos?.length && `Atenção:\n${previa.avisos.map(a => '• ' + a).join('\n')}`,
           'Confirmar a equalização?',
         ].filter(Boolean).join('\n');
         this.perguntar(texto, 'Equalizar títulos').then(res => {
@@ -998,24 +999,35 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       this.devolucaoEntrega.abrir(this.selected.DocEntry, event.data.DocEntry, event.data.SequenceSerial ?? event.data.DocNum);
     }
     if (event.type === 'baixarSpread') {
-      this.baixarComSpread(event.data.DocEntry, event.data.DocNum);
+      this.baixarComSpread(event.data.DocEntry, event.data.DocNum, Number(event.data.Diferenca));
     }
   }
 
-  baixarComSpread(docEntry: number, docNum: number): void {
+  /** O limite que vale (R$ 0,10 ou R$ 1,00) e decidido no servidor, na hora da baixa; a recusa dele aparece na tela. */
+  baixarComSpread(docEntry: number, docNum: number, diferenca: number): void {
     if (this.contratoEncerrado) return;
     const id = this.selected.DocEntry;
+    const valor = diferenca.toFixed(2).replace('.', ',');
+    if (diferenca > 1) {
+      this.alertService.atencao(`Faltam R$ ${valor} para cobrir a nota Nº ${docNum}. A baixa com spread vale só até R$ 1,00: confira os adiantamentos do contrato.`);
+      return;
+    }
     this.perguntaAberta = true;
     this.alertService.confirmWithInput(
-      `Baixar a nota Nº ${docNum} com tolerância de centavos? Informe o spread em R$ (máximo: 0,10).`,
+      `Baixar a nota Nº ${docNum} com tolerância de centavos? Faltam R$ ${valor} para cobrir a nota.\n` +
+      'Informe o spread em R$. O máximo é 0,10, ou 1,00 quando o cliente pagou menos que o contrato.',
       // texto, nao 'number': o campo numerico do navegador so aceita a virgula conforme o idioma dele
       'text',
-      { inputValue: '0,10', inputAttributes: { inputmode: 'decimal', 'aria-label': 'Spread em R$' } }
+      { inputValue: valor, inputAttributes: { inputmode: 'decimal', 'aria-label': 'Spread em R$' } }
     ).then(res => {
       if (!this.confirmou(res, id)) return;
       const spread = Number(String(res.value).replace(',', '.'));
       if (!Number.isFinite(spread) || spread <= 0) {
         this.alertService.info('Spread inválido.');
+        return;
+      }
+      if (spread > 1) {
+        this.alertService.info('O spread não pode passar de R$ 1,00.');
         return;
       }
       this.alertService.loading(this.vendaFuturaService.baixarComSpread(docEntry, spread))
@@ -1190,8 +1202,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         }
         const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const devolver = (previa.devolver ?? []).map(a => `• Nº ${a.docNum} · venc. ${this.dataCurta(a.vencimento)} · ${moeda(a.valor)}`).join('\n');
+        const avisos = previa.avisos?.length ? `\nAtenção:\n${previa.avisos.map(a => '• ' + a).join('\n')}` : '';
         this.perguntar('Deseja cancelar este contrato? Essa ação é irreversível.' +
-          (devolver && `\nOs adiantamentos sem pagamento abaixo serão devolvidos (nota de crédito):\n${devolver}`), 'Cancelar contrato', true, 'Voltar')
+          (devolver && `\nOs adiantamentos sem pagamento abaixo serão devolvidos (nota de crédito):\n${devolver}`) + avisos, 'Cancelar contrato', true, 'Voltar')
           .then(res => { if (this.confirmou(res, id)) this.enviarEncerramento(id); else this.encerrando = false; });
       },
       error: err => {

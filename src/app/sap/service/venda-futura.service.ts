@@ -56,12 +56,13 @@ export interface PreviaAdiantamentos {
   }>;
 }
 
-/** O que cancelar o contrato vai fazer: `devolver` sao os adiantamentos sem pagamento; `bloqueios` impede. */
+/** O que cancelar o contrato vai fazer: `devolver` sao os adiantamentos sem pagamento; `bloqueios` impede, `avisos` nao. */
 export interface PreviaEncerramento {
   contrato: number;
   status: string;
   devolver: Array<{ docEntry: number; docNum: number; vencimento: string; valor: number }>;
   bloqueios: string[];
+  avisos?: string[];
 }
 
 @Injectable({

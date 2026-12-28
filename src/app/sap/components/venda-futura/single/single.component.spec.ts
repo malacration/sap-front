@@ -1,3 +1,4 @@
+import { EntregaPendenteBaixa } from '../../../model/venda/entrega-pendente-baixa';
 import { RascunhosAbertosService } from '../../../../core/nova-versao/rascunhos-abertos.service';
 import { apagarGuardadosVencidos, chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { VendaFuturaSingleComponent } from './single.component';
@@ -211,6 +212,15 @@ describe('VendaFuturaSingleComponent - emissão interrompida', () => {
     const parcelas = [{ parcela: 2, vencimento: '2027-02-10', valor: 100 }];
     expect(montar({ parcelas, retomada: true })[0]).toContain('Uma emissão anterior foi interrompida');
     expect(montar({ parcelas, retomada: false })[0]).not.toContain('interrompida');
+  });
+  it('PIX ainda válido só avisa na confirmação de equalizar e de cancelar', () => {
+    const AVISO = 'O PIX do adiantamento Nº 5 ainda está válido';
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };
+    c.perguntar = jasmine.createSpy('perguntar').and.returnValue(new Promise(() => undefined));
+    c.adiantamentoContratoService = { previaEqualizacao: () => of({ total: 1, mantidos: [], cancelar: [], novos: [], retomada: true, bloqueios: [], avisos: [AVISO] }) };
+    c.equalizarTitulos(); expect(c.perguntar.calls.mostRecent().args[0]).toContain(`Atenção:\n• ${AVISO}`);
+    c.vendaFuturaService = { previaEncerramento: () => of({ devolver: [], bloqueios: [], avisos: [AVISO] }) };
+    c.encerrarContrato(); expect(c.perguntar).toHaveBeenCalledTimes(2); expect(c.perguntar.calls.mostRecent().args[0]).toContain(`Atenção:\n• ${AVISO}`);
   });
   it('recusa da equalização é aviso, não erro', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
@@ -891,7 +901,7 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       c.alertService = { confirm: () => Promise.resolve({ isConfirmed: true }), confirmWithInput: () => Promise.resolve({ isConfirmed: true, value: '1' }),
         loading: () => Promise.reject(erro), info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
       c.vendaFuturaService = { baixarComSpread: () => of(null), vincularDevolucao: () => of(null) };
-      c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r));
+      c.baixarComSpread(9, 90, 0.72); await new Promise(r => setTimeout(r));
       c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
       expect(c.alertService.error.calls.allArgs()).toEqual([['A nota não é deste contrato'], ['A nota não é deste contrato']]);
       expect(c.vinculandoDevolucao).toBeFalse();
@@ -914,18 +924,26 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
     expect(c.alertService.atencao).toHaveBeenCalledWith('Não foi possível baixar o boleto. Tente de novo.');
     expect(c.podeBaixarBoleto(parcela)).toBeTrue(); expect(c.podeBaixarBoleto({ ...parcela, DocStatus: 'C' })).toBeFalse(); expect(c.podeBaixarBoleto({ ...parcela, Devolucao: '9' })).toBeFalse();
   });
-  it('o spread é sugerido e aceito com vírgula; texto que não é valor não vai ao servidor', async () => {
+  it('o spread sugerido é a diferença real, aceito com vírgula; valor inválido ou acima de R$ 1,00 não vai ao servidor', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let digitado = '0,25';
     c.selected = { DocEntry: 1, U_status: 'aberto' }; c.recarregar = () => {};
     const confirmWithInput = jasmine.createSpy('confirmWithInput').and.callFake(() => Promise.resolve({ isConfirmed: true, value: digitado }));
     c.alertService = { confirmWithInput, loading: () => Promise.resolve(), info: jasmine.createSpy('info') };
     c.vendaFuturaService = { baixarComSpread: jasmine.createSpy('baixarComSpread') };
-    c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r));
-    expect(confirmWithInput.calls.mostRecent().args[2].inputValue).toBe('0,10');
+    c.baixarComSpread(9, 90, 0.72); await new Promise(r => setTimeout(r));
+    expect(confirmWithInput.calls.mostRecent().args[2].inputValue).toBe('0,72'); expect(confirmWithInput.calls.mostRecent().args[0]).toContain('Faltam R$ 0,72');
     expect(c.vendaFuturaService.baixarComSpread).toHaveBeenCalledOnceWith(9, 0.25);
-    for (digitado of ['', 'abc', '0', '-1']) { c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r)); }
+    for (digitado of ['', 'abc', '0', '-1', '1,01']) { c.baixarComSpread(9, 90, 0.72); await new Promise(r => setTimeout(r)); }
     expect(c.vendaFuturaService.baixarComSpread).toHaveBeenCalledTimes(1);
-    expect(c.alertService.info).toHaveBeenCalledWith('Spread inválido.');
+    expect(c.alertService.info).toHaveBeenCalledWith('Spread inválido.'); expect(c.alertService.info).toHaveBeenCalledWith('O spread não pode passar de R$ 1,00.');
+    confirmWithInput.calls.reset(); c.alertService.atencao = jasmine.createSpy('atencao'); c.baixarComSpread(9, 90, 250);
+    expect(confirmWithInput).not.toHaveBeenCalled(); expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('Faltam R$ 250,00');
+  });
+  it('a baixa com spread só aparece quando os adiantamentos não cobrem a nota', () => {
+    const nota = (Diferenca: number, extra = {}) => Object.assign(new EntregaPendenteBaixa(), { DocEntry: 9, TemAdiantamento: true, ValorAplicavel: 100, Diferenca, ...extra });
+    expect(nota(0.72).getActions().length).toBe(1); expect(nota(0.72).orientacao).toBe('');
+    expect(nota(0).getActions()).toEqual([]); expect(nota(0).orientacao).toContain('cobrem a nota');
+    expect(nota(100, { ValorAplicavel: 0 }).getActions()).toEqual([]); expect(nota(100, { ValorAplicavel: 0 }).orientacao).toContain('Sem adiantamento pago');
   });
   it('sem resposta do servidor a gravação pode ter terminado: avisa e relê o contrato; 401 é do interceptor', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let erro: any = { status: 504, error: null };
@@ -934,7 +952,7 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       loading: () => Promise.reject(erro), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
     c.vendaFuturaService = { baixarComSpread: () => of(null), vincularDevolucao: () => of(null) };
     c.recarregar = jasmine.createSpy('recarregar'); c.vincularDevolucaoModal = { closeModal: jasmine.createSpy('fechar') };
-    c.baixarComSpread(9, 90); await new Promise(r => setTimeout(r));
+    c.baixarComSpread(9, 90, 0.72); await new Promise(r => setTimeout(r));
     c.confirmarVincularDevolucao(); await new Promise(r => setTimeout(r));
     const textos = c.alertService.atencao.calls.allArgs().map((a: any[]) => a[0]);
     expect(textos[0]).toContain('se a nota foi baixada'); expect(textos[1]).toContain('se a devolução foi vinculada');

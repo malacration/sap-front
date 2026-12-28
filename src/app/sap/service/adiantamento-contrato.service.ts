@@ -38,6 +38,8 @@ export interface AdiantamentoDoContrato {
   substituivel: boolean;
   motivos: string[];
   boletos: Array<{ nossoNumero: string | null; status: string | null }>;
+  /** Nao impede: o PIX que ainda pode ser pago. */
+  aviso?: string | null;
 }
 
 export interface CandidatoVinculo {
@@ -80,6 +82,8 @@ export interface PreviaEqualizacao {
   cancelar: TituloEqualizacao[];
   novos: Array<{ vencimento: string | number[]; valor: number }>;
   bloqueios: string[];
+  /** Nao impedem: o PIX que ainda pode ser pago. */
+  avisos?: string[];
   /** Impressao digital da previa: volta no POST para o back recusar se os titulos mudaram. */
   assinatura?: string | null;
   /** Uma equalizacao anterior parou no meio: confirmar conclui o que faltou. */

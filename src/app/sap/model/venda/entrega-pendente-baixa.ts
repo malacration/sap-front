@@ -6,6 +6,7 @@ export class EntregaPendenteBaixa {
   DocNum: number;
   ValorNota: number;
   ValorAplicavel: number;
+  /** O que os adiantamentos pagos nao cobrem da nota; 0 = cobrem tudo. A sobra do cliente nunca vem aqui, nem e baixada. */
   Diferenca: number;
   TemAdiantamento: boolean;
   acoesBloqueadas = false;
@@ -22,10 +23,16 @@ export class EntregaPendenteBaixa {
     return formatCurrency(this.Diferenca, 'pt', 'R$');
   }
 
-  get orientacao(): string { return this.TemAdiantamento && Number(this.ValorAplicavel) > 0 ? '' : 'Sem adiantamento pago para apropriar'; }
+  private get temSaldo(): boolean { return this.TemAdiantamento && Number(this.ValorAplicavel) > 0; }
+  private get falta(): boolean { return Number(this.Diferenca) > 0; }
+
+  get orientacao(): string {
+    if (!this.temSaldo) return 'Sem adiantamento pago para apropriar';
+    return this.falta ? '' : 'Os adiantamentos cobrem a nota: não há diferença a baixar';
+  }
 
   getActions(): Action[] {
-    if (this.acoesBloqueadas || !this.TemAdiantamento || Number(this.ValorAplicavel) <= 0)
+    if (this.acoesBloqueadas || !this.temSaldo || !this.falta)
       return [];
     return [
       new Action("Baixar c/ Spread", new ActionReturn("baixarSpread", this), "fa-solid fa-coins", "warning"),
