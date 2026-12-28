@@ -1,3 +1,4 @@
+import { of, throwError } from 'rxjs';
 import { OfflineQueueService } from './offline-queue.service';
 import { offlineDb } from './offline.database';
 import { PedidoVenda } from '../../sap/model/document/pedido-venda.model';
@@ -97,6 +98,34 @@ describe('OfflineQueueService', () => {
 
     expect((await offlineDb.queue.get(registros[0].localId)).status).toBe('TRANSMITTED');
     expect((await offlineDb.queue.get(registros[1].localId)).status).toBe('ERROR');
+  });
+
+  describe('falha de uma cotacao no meio da rodada', () => {
+    async function transmitir(falha: any) {
+      const http = { post: jasmine.createSpy('post').and.callFake((_url: string, corpo: any) => corpo.quotation.CardCode === 'CLI001'
+        ? throwError(() => falha) : of({ transmissionId: corpo.transmissionId, status: 'CREATED', docEntry: 9, docNum: '9' })) };
+      Object.assign(context, { offlineEnabled: true, backendOnline: true, checkBackend: () => Promise.resolve() });
+      const fila = new OfflineQueueService({ getHost: () => 'http://backend' } as any, http as any, context, { isLoggedIn: () => true } as any);
+      await fila.enqueue([quotation('CLI001', 1, 10, 0)], 'Cliente');
+      await offlineDb.queue.toCollection().modify({ createdAt: 1 }); // a que falha vai primeiro
+      await fila.enqueue([quotation('CLI002', 1, 10, 0)], 'Cliente');
+      await fila.synchronize();
+      const registros = await offlineDb.queue.orderBy('createdAt').toArray();
+      return { envios: http.post.calls.count(), registros, situacoes: registros.map(it => it.status) };
+    }
+
+    it('recusada (409): fica com o motivo e as outras seguem', async () => {
+      const { envios, registros, situacoes } = await transmitir({ status: 409, error: { mensagem: 'O contrato 7 está cancelado.' } });
+      expect(envios).toBe(2); expect(situacoes).toEqual(['ERROR', 'TRANSMITTED']);
+      expect(registros[0].lastError).toBe('O contrato 7 está cancelado.');
+    });
+
+    it('erro do servidor ou queda da rede continua parando a rodada', async () => {
+      expect((await transmitir({ status: 500 })).situacoes).toEqual(['ERROR', 'PENDING']);
+      await offlineDb.queue.clear();
+      const { envios, situacoes } = await transmitir({ status: 0 });
+      expect(envios).toBe(1); expect(situacoes).toEqual(['PENDING', 'PENDING']);
+    });
   });
 
   /**
