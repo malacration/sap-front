@@ -1280,6 +1280,22 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
     c.openModalVincularAdiantamento(); expect(respostas.map(r => r.observed)).toEqual([false, true]);
     await esperar(400); c.vincularAdiantamentoModal.closeModal(); await esperar(900); f.destroy();
   });
+  it('diálogo aberto por um menu devolve o foco ao botão do menu', async () => {
+    TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, ModalComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [BsModalService, { provide: AuthService, useValue: { hasRole: () => true } },
+        ...[DownPaymentService, AlertService, VendaFuturaService, FutureDeliverySalesService, PixService, AdiantamentoContratoService, UsuarioAtualService].map(provide => ({ provide, useValue: {} }))] });
+    spyOn(VendaFuturaSingleComponent.prototype, 'ngOnInit');
+    const f = TestBed.createComponent(VendaFuturaSingleComponent); const c = f.componentInstance;
+    c.selected = Object.assign(new VendaFutura(), { DocEntry: 1, U_status: 'aberto' }); f.detectChanges();
+    const botoes = (dentroDe: string) => Array.from<HTMLButtonElement>(f.nativeElement.querySelectorAll(dentroDe));
+    const grupo = botoes('.acoes-dropdown > button').find(it => it.textContent.includes('Reversões'));
+    grupo.click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
+    const item = botoes('.dropdown-item').find(it => it.textContent.includes('Vincular Devolução')); item.focus();
+    item.click(); f.changeDetectorRef.markForCheck(); f.detectChanges(); await esperar(400);
+    expect(c.menuAberto).toBeNull(); expect(dialogo()).not.toBeNull(); expect(document.activeElement).not.toBe(grupo);
+    c.vincularDevolucaoModal.fecharPeloX(); await esperar(900); expect(dialogo()).toBeNull(); expect(document.activeElement).toBe(grupo);
+    f.destroy();
+  });
   it('minuta: sem acesso mostra o motivo do servidor, sem oferecer nova tentativa; outra falha oferece e se recupera', async () => {
     const respostas = [throwError(() => ({ status: 403, error: { mensagem: 'Contrato de outro vendedor.' } })), throwError(() => ({ status: 500 })), of({ cliente: null })];
     TestBed.configureTestingModule({ declarations: [VendaFuturaSingleComponent, ModalComponent, GerarPdfComponent], imports: [CommonModule], schemas: [NO_ERRORS_SCHEMA],

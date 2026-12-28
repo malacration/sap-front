@@ -151,6 +151,12 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.menuAberto = this.menuAberto === nome ? null : nome;
   }
 
+  /** O item some com o menu: o foco vai antes para o botao do grupo, e e a ele que o dialogo o devolve ao fechar. */
+  fecharMenuDoItem(evento: Event): void {
+    (evento.currentTarget as HTMLElement).closest('.acoes-dropdown')?.querySelector<HTMLElement>('.dropdown-toggle')?.focus();
+    this.menuAberto = null;
+  }
+
   @HostListener('document:keydown.escape') fecharMenu(): void { this.menuAberto = null; }
 
   @HostListener('document:click', ['$event'])

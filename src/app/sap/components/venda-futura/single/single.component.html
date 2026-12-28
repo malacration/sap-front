@@ -42,7 +42,7 @@
               <span class="d-block" [title]="motivoBloqueioEncerrado">
                 <button class="dropdown-item gerar-adiantamentos" type="button"
                   [disabled]="loadingCriaBoletos || (contratoEncerrado && !temEmissaoPendente)"
-                  (click)="menuAberto = null; confirmEmitirBoletos()">
+                  (click)="fecharMenuDoItem($event); confirmEmitirBoletos()">
                   @if (!loadingCriaBoletos) {
                     <i class="fa-solid fa-barcode"></i>
                   }
@@ -55,14 +55,14 @@
               }
               @if (podeVerPendentesBaixa) {
                 <button class="dropdown-item" type="button" [disabled]="equalizando || contratoEncerrado" [title]="motivoBloqueioEncerrado"
-                  (click)="menuAberto = null; equalizarTitulos()">
+                  (click)="fecharMenuDoItem($event); equalizarTitulos()">
                   <i class="fas" [ngClass]="equalizando ? 'fa-sync-alt fa-spin' : 'fa-scale-balanced'"></i>
                   {{ consultandoEqualizacao ? 'Consultando...' : equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
                 </button>
               }
               @if (podeGerarPix && pode('gerarPix')) {
                 <button class="dropdown-item" type="button" [disabled]="gerarPixLoading || contratoEncerrado"
-                  (click)="menuAberto = null; gerarPixContrato(true)">
+                  (click)="fecharMenuDoItem($event); gerarPixContrato(true)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.emitir"></i>
                   }
@@ -75,7 +75,7 @@
               @if (podeGerarPix && autorizadoPixSemJuros) {
                 <button class="dropdown-item" type="button"
                   [disabled]="gerarPixLoading || contratoEncerrado"
-                  (click)="menuAberto = null; gerarPixContrato(false)">
+                  (click)="fecharMenuDoItem($event); gerarPixContrato(false)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.semJuros"></i>
                   }
@@ -87,7 +87,7 @@
               }
               @if (podeGerirAdiantamentos) {
                 <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado"
-                  (click)="menuAberto = null; openModalVincularAdiantamento()">
+                  (click)="fecharMenuDoItem($event); openModalVincularAdiantamento()">
                   <i class="fa-solid fa-link"></i> Vincular / substituir adiantamento
                 </button>
               }
@@ -103,10 +103,10 @@
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
-              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalRetirada()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="fecharMenuDoItem($event); openModalRetirada()">
                 <i class="fa-solid fa-box-open"></i> Retirar
               </button>
-              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalTroca()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="fecharMenuDoItem($event); openModalTroca()">
                 <i class="fa-solid fa-right-left"></i> Troca
               </button>
             </div>
@@ -127,7 +127,7 @@
             </button>
             <div class="dropdown-menu dropdown-menu-right" [class.show]="menuAberto === 'reversoes'">
               @if (pode('vincularDevolucao')) {
-              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="menuAberto = null; openModalVincularDevolucao()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="fecharMenuDoItem($event); openModalVincularDevolucao()">
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
               }
@@ -136,7 +136,7 @@
                 <button class="dropdown-item cancelar-contrato" type="button"
                   [class.text-danger]="!contratoEncerrado"
                   [disabled]="contratoEncerrado || encerrando"
-                  (click)="menuAberto = null; encerrarContrato()">
+                  (click)="fecharMenuDoItem($event); encerrarContrato()">
                   <i class="fas" [ngClass]="encerrando ? 'fa-sync-alt fa-spin' : 'fa-ban'"></i>
                   {{ consultandoEncerramento ? 'Consultando...' : encerrando ? 'Cancelando...' : 'Cancelar Contrato' }}
                 </button>
