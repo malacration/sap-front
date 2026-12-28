@@ -181,6 +181,13 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
   describe('abrir contrato', () => {
     const montar = (service: any) => { const c: any = novo(); c.selected = null; c.erroAbertura = null; c.service = service; return c; };
+    it('recusa e contrato inexistente mostram o motivo sem oferecer tentar de novo; queda oferece', () => {
+      for (const daLista of [true, false]) for (const [status, semRepetir] of [[403, true], [404, true], [400, true], [504, undefined]] as const) {
+        const falha = () => throwError(() => ({ status, error: { mensagem: 'Motivo.' } }));
+        const c = montar({ get: falha, getAllItens: falha }); c.pageContent = { content: daLista ? [Object.assign(new VendaFutura(), { DocEntry: 9 })] : [] };
+        c.abrirContrato('9'); expect(c.erroAbertura.mensagem).toBe('Motivo.'); expect(c.erroAbertura.semRepetir).withContext(`${status} ${daLista}`).toBe(semRepetir);
+      }
+    });
     it('itens que não carregam: para o indicador, diz o que faltou e tenta de novo', () => {
       const contrato = Object.assign(new VendaFutura(), { DocEntry: 658 }); const itens = [{ LineId: 1 }] as any;
       const service = { getAllItens: jasmine.createSpy().and.returnValues(throwError(() => ({ status: 500 })), of(itens)) };

@@ -144,7 +144,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
         .pipe(finalize(() => (contrato.itensLoading = false)))
         .subscribe({
           next: (it) => contrato.definirItens(it),
-          error: (err) => (this.erroAbertura = { id, mensagem: mensagemErroVendaFutura(err, 'Não foi possível carregar os itens do contrato.') }),
+          error: (err) => this.falhaAoAbrir(id, err, 'Não foi possível carregar os itens do contrato.'),
         });
       return;
     }
@@ -153,9 +153,13 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.abrindo = true;
     this.abertura = this.service.get(id).pipe(finalize(() => (this.abrindo = false))).subscribe({
       next: (it) => (this.selected = it),
-      // 400: o id da URL nao e de contrato; 403: nao pode ver este; 404: nao existe. Repetir daria no mesmo
-      error: (err) => (this.erroAbertura = { id, mensagem: mensagemErroVendaFutura(err, `Não foi possível abrir o contrato ${id}.`), ...([400, 403, 404].includes(err?.status) && { semRepetir: true as const }) }),
+      error: (err) => this.falhaAoAbrir(id, err, `Não foi possível abrir o contrato ${id}.`),
     });
+  }
+
+  /** 400: o id da URL nao e de contrato; 403: nao pode ver este; 404: nao existe. Repetir daria no mesmo. */
+  private falhaAoAbrir(id: string, err: any, padrao: string): void {
+    this.erroAbertura = { id, mensagem: mensagemErroVendaFutura(err, padrao), ...([400, 403, 404].includes(err?.status) && { semRepetir: true as const }) };
   }
 
   loadInicial() {
