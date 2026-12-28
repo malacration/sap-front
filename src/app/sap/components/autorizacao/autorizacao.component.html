@@ -8,7 +8,12 @@
         <app-tabs>
           <app-tab tabTitle="Pendentes" [active]="true">
             <app-table [content]="pendentes" [definition]="definicaoPendentes" (actionOutput)="onAction($event)"></app-table>
-            @if (!loadingPendentes && pendentes?.length == 0) {
+            @if (erroPendentes) {
+              <div class="alert alert-danger" role="alert">{{ erroPendentes }}
+                <button type="button" class="btn btn-sm btn-light" (click)="carregar()">Tentar novamente</button>
+              </div>
+            }
+            @if (!loadingPendentes && !erroPendentes && pendentes?.length == 0) {
               <div class="text-center text-muted p-3">
                 Nenhuma autorização pendente pra você decidir.
               </div>
@@ -27,7 +32,10 @@
       </div>
       @if (loadingPendentes || loadingHistorico) {
         <div class="overlay">
-          <i class="fas fa-2x fa-sync-alt fa-spin"></i>
+          <div class="text-center">
+            <i class="fas fa-2x fa-sync-alt fa-spin"></i>
+            <app-sap-lento></app-sap-lento>
+          </div>
         </div>
       }
     </div>
