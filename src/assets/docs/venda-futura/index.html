@@ -169,6 +169,8 @@
           (ícone de contrato). Você verá a tela <strong>Venda Futura</strong>, com a
           lista dos contratos.
         </p>
+        <p>O perfil de consulta (<code>vendedor_viewer</code>) vê os contratos das suas filiais e baixa a segunda
+          via dos boletos, sem os botões de ação.</p>
         <figure class="shot">
           <img class="shot__img" src="img/menu.png" alt="Menu lateral com o grupo Venda aberto e o item Contratos destacado">
           <figcaption class="shot__cap">No menu lateral, abra o grupo <strong>Venda</strong> e clique em <strong>Contratos</strong>.</figcaption>
@@ -744,8 +746,7 @@
                 linha. O botão só aparece quando existe adiantamento pago com saldo para
                 apropriar.</li>
               <li>Informe o <strong>spread em R$</strong> — a tolerância que você autoriza.
-                O padrão sugerido é <strong>0,10</strong> e o máximo aceito é
-                <strong>1,00</strong>.</li>
+                O máximo aceito é <strong>0,10</strong>, que já vem sugerido.</li>
               <li>Confirme. Em caso de sucesso: <em>”Nota baixada com sucesso.”</em> e a
                 tela recarrega.</li>
             </ol>
@@ -865,9 +866,9 @@
         <p>Em <strong>Financeiro</strong>, administradores podem usar <strong>Equalizar títulos financeiros</strong> para revisar as parcelas, e usuários autorizados podem <strong>Vincular / substituir adiantamento</strong> ou devolver um adiantamento elegível. Confira a prévia antes de confirmar. A equalização também fica bloqueada enquanto um adiantamento que ela vai devolver tiver <strong>PIX ainda válido</strong>; a prévia mostra até quando ele vale.</p>
         <p>O mesmo vale para <strong>devolver um adiantamento</strong> e para <strong>Vincular / substituir adiantamento</strong>, que devolve o adiantamento substituído. Em Vincular / substituir, o adiantamento aparece com <em>“PIX ainda válido”</em> e não pode ser marcado; ao devolver, o sistema recusa com <em>“O adiantamento Nº … tem PIX ainda válido; aguarde expirar”</em>. Se o PIX já tiver sido pago, o sistema baixa o pagamento no SAP e não devolve o adiantamento; em Vincular / substituir, isso só acontece depois que o PIX vence.</p>
         <p>Em trocas, situações como inadimplência ou alteração de frete podem exigir um código de liberação fornecido pelo responsável autorizado. Confira o resultado financeiro e os avisos antes de confirmar.</p>
-        <p id="historico">A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação. Podem ver: o administrador e, na filial do contrato, o administrador de vendas, os perfis de venda futura (financeiro e devolução) e o vendedor do contrato. Os demais veem um aviso no lugar da lista. O login de quem fez cada ação aparece só para o administrador.</p>
+        <p id="historico">A aba <strong>Histórico</strong> mostra eventos registrados após sua ativação. Podem ver: o administrador, o vendedor do contrato e, na filial do contrato, o administrador de vendas, os perfis de venda futura (financeiro e devolução) e o perfil de consulta. Para quem é só da cobrança, a aba não aparece. Os demais veem um aviso no lugar da lista. O login de quem fez cada ação aparece só para o administrador.</p>
         <p>Contratos cancelados e concluídos sem saldo são apenas para consulta. Um contrato concluído que voltou a ter saldo mostra “com saldo disponível” no topo e aceita todas as ações: ele volta para Aberto na primeira que for confirmada.</p>
-        <p id="link-cadastro">Para pedir ao cliente que atualize o cadastro, abra o cliente em <strong>Clientes</strong> &gt; <strong>Parceiro Negocio</strong> e clique em <strong>Gerar link de atualização cadastral</strong>. O vendedor gera para os clientes da sua carteira; o administrador de vendas, também para os das suas filiais; a cobrança e o administrador, para qualquer cliente. Ao confirmar, o <strong>link anterior deixa de funcionar</strong>, e o novo é enviado por e-mail ao vendedor e ao comercial e publicado no grupo do Telegram. Copie o link e envie ao cliente. Ele vale para <strong>uma única atualização</strong>: depois que o cliente salva, é preciso gerar outro.</p>
+        <p id="link-cadastro">Para pedir ao cliente que atualize o cadastro, abra o cliente em <strong>Clientes</strong> &gt; <strong>Parceiro Negocio</strong> e clique em <strong>Gerar link de atualização cadastral</strong>. O botão só aparece para o administrador e para quem tem o perfil <code>atualizacao_cadastral</code>. Ao confirmar, o <strong>link anterior deixa de funcionar</strong>, e o novo é enviado por e-mail ao vendedor e ao comercial e publicado no grupo do Telegram. Copie o link e envie ao cliente. Ele vale para <strong>uma única atualização</strong>: depois que o cliente salva, é preciso gerar outro.</p>
         <p>As imagens desta página usam dados fictícios.</p>
       </section>
 
@@ -929,6 +930,8 @@
           pagamento. Ao lado do QR Code aparece o <strong>valor cobrado pelo PIX</strong>, com os juros. Ele
           pode ser diferente do valor do boleto: um PIX emitido antes de um pagamento parcial continua
           cobrando o valor antigo. Se o sistema não souber quanto o PIX cobra, nenhum valor é mostrado.</p>
+        <p class="mt">Nas parcelas em aberto, <strong>Baixar boleto</strong> traz a segunda via em PDF do boleto já
+          emitido. O botão não emite nem cancela boleto; se não houver um ativo, o sistema avisa.</p>
       </section>
 
       <!-- 8. AUTOMÁTICO -->
