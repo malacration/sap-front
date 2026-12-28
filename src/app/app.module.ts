@@ -85,6 +85,7 @@ import { RetiradaComponent } from './sap/components/venda-futura/retirada/retira
 import { FutureDeliverySalesService } from './sap/service/FutureDeliverySales.service';
 import { FormaPagamentoService } from './sap/service/forma-pagamento.service';
 import { ParceiroNegocioComponent } from './sap/components/parceiro-negocio/parceiro-negocio.component';
+import { LinkAtualizacaoCadastralComponent } from './sap/components/parceiro-negocio/link-atualizacao-cadastral/link-atualizacao-cadastral.component';
 import { ParceiroNegocioSingleComponent } from './sap/components/parceiro-negocio/single-parceiro-negocio/single-parceiro-negocio.component';
 import { RegiaoComponent } from './sap/components/regiao/regiao.component';
 import { NormalizacaoCadastroComponent } from './sap/components/normalizacao-cadastro/normalizacao-cadastro.component';
@@ -201,6 +202,7 @@ registerLocaleData(localeBr);
     VincularAdiantamentoComponent,
     ParceiroNegocioComponent,
     ParceiroNegocioSingleComponent,
+    LinkAtualizacaoCadastralComponent,
     RegiaoComponent,
     NormalizacaoCadastroComponent,
     LancamentoRetornoComponent,

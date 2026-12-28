@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { AuthService } from '../shared/service/auth.service';
 import { OfflineContextService } from './offline/offline-context.service';
 import { PermissoesApiService } from './permissoes-api.service';
+import { ACOES_DE_TELA, AcaoDeTela } from './route-flags';
 import { papeisAtuais, rotaLiberada, usaRoleGuard } from './role.guard';
 
 /**
@@ -30,6 +31,11 @@ export class RotaAcessivelService {
     }
     const papeis = papeisAtuais(this.auth, this.offline);
     return rotas.every(rota => rotaLiberada(rota, papeis, this.permissoes));
+  }
+
+  /** Mostra o botao? Quem barra de fato e o backend. */
+  podeFazer(acao: AcaoDeTela): boolean {
+    return rotaLiberada(ACOES_DE_TELA[acao], papeisAtuais(this.auth, this.offline), this.permissoes);
   }
 
   /** A rota do caminho e as que a contem, na ordem em que o Router casa (a primeira que serve). */

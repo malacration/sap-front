@@ -62,6 +62,19 @@ describe('RotaAcessivelService', () => {
     expect(service.podeAbrir('/clientes/parceiro-negocio/C0001')).toBeFalse();
   });
 
+  it('botao segue a mesma decisao: a resposta do backend; sem ela, o papel', () => {
+    for (const papel of ['admin', 'vendedor', 'vendedor_admin', 'cobranca']) {
+      papeis = [papel];
+      expect(service.podeFazer('gerarLinkCadastro')).withContext(papel).toBeTrue();
+    }
+    papeis = ['logistica'];
+    expect(service.podeFazer('gerarLinkCadastro')).toBeFalse();
+    ativo = true; resposta = true;
+    expect(service.podeFazer('gerarLinkCadastro')).toBeTrue();
+    papeis = ['vendedor']; resposta = false;
+    expect(service.podeFazer('gerarLinkCadastro')).toBeFalse();
+  });
+
   it('role-not barra; rota sem roleGuard ou desconhecida nao e escondida', () => {
     papeis = ['business_partner'];
     expect(service.podeAbrir('/relatorios')).toBeFalse();

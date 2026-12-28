@@ -11,6 +11,14 @@ import { ContaReceber } from '../../../sap/model/contas-receber.model';
 import { OfflineContextService } from '../../../core/offline/offline-context.service';
 import { OfflineCatalogRepository } from '../../../core/offline/offline-catalog.repository';
 
+export interface LinkAtualizacaoCadastral {
+  cardCode: string;
+  cardName: string | null;
+  link: string;
+  /** O e-mail e o Telegram tambem sairam. O link vale mesmo sem eles. */
+  avisado: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -50,6 +58,12 @@ export class BusinessPartnerService implements SearchService<BusinessPartner> {
 
   save(hashCode : string, pn : BusinessPartner) : Observable<BusinessPartner> {
     return this.hppCliente.post<BusinessPartner>(this.url+"/key/"+hashCode,pn,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
+  }
+
+  /** Cada chamada troca a chave do cliente: o link anterior deixa de valer. */
+  gerarLinkAtualizacao(cardCode : string) : Observable<LinkAtualizacaoCadastral> {
+    return this.hppCliente.post<LinkAtualizacaoCadastral>(`${this.url}/key/${encodeURIComponent(cardCode)}/create`, null,
       { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
   }
 

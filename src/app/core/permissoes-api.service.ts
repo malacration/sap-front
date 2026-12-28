@@ -5,7 +5,7 @@ import { MAXIMO_CONSULTAS_POR_CHAMADA, MinhasPermissoesService } from '../sap/se
 import { AuthService } from '../shared/service/auth.service';
 import { OfflineContextService } from './offline/offline-context.service';
 import { ConfigService } from './services/config.service';
-import { ApiDaRota, apisDaRota } from './route-flags';
+import { ACOES_DE_TELA, ApiDaRota, apisDaRota } from './route-flags';
 
 /** Ultima resposta do backend, guardada para o F5 e para o modo offline. */
 interface Guardado {
@@ -309,7 +309,7 @@ export class PermissoesApiService {
     return respostas;
   }
 
-  /** Todas as "api:" do router.config, inclusive filhos e rotas escondidas do menu (o guard tambem usa). */
+  /** Todas as "api:" do router.config, inclusive filhos e rotas escondidas do menu (o guard tambem usa), e as dos botoes. */
   private listaDeApis(): ApiDaRota[] {
     if (this.apis) {
       return this.apis;
@@ -322,6 +322,7 @@ export class PermissoesApiService {
       }
     };
     visitar(this.router.config);
+    Object.values(ACOES_DE_TELA).forEach(acao => apisDaRota(acao).forEach(api => porChave.set(api.chave, api)));
     this.apis = [...porChave.values()].sort((a, b) => a.chave.localeCompare(b.chave));
     return this.apis;
   }

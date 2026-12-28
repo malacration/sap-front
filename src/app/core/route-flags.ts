@@ -66,3 +66,14 @@ export function dependenciasDaRota(route: ComData | null | undefined): ApiDaRota
     .map(lerApi)
     .filter((it): it is ApiDaRota => it !== null);
 }
+
+/**
+ * Botoes que seguem a mesma decisao do menu, com as marcacoes das rotas: a resposta do backend para a chamada do "api:" e, sem
+ * ela, o "role:". Ver RotaAcessivelService.podeFazer.
+ */
+export const ACOES_DE_TELA = {
+  gerarLinkCadastro: {
+    data: ['role:vendedor', 'role:vendedor_admin', 'role:cobranca', 'api:post:/business-partners/key/*/create'],
+  },
+};
+export type AcaoDeTela = keyof typeof ACOES_DE_TELA;

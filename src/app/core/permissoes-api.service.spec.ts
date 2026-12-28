@@ -104,6 +104,7 @@ describe('PermissoesApiService', () => {
     expect(chamadas[0].corpo).toEqual([
       { metodo: 'get', caminho: '/carregamento' },
       { metodo: 'get', caminho: '/cobranca/titulos' },
+      { metodo: 'post', caminho: '/business-partners/key/*/create' },
       { metodo: 'post', caminho: '/locais/search' },
     ]);
     expect(service.permitido(carregamento)).toBeTrue();
@@ -257,6 +258,7 @@ describe('PermissoesApiService', () => {
     doNovo.next([
       { metodo: 'get', caminho: '/carregamento', permitido: true },
       { metodo: 'get', caminho: '/cobranca/titulos', permitido: true },
+      { metodo: 'post', caminho: '/business-partners/key/*/create', permitido: true },
       { metodo: 'post', caminho: '/locais/search', permitido: true },
     ]);
     doNovo.complete();
