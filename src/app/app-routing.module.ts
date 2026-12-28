@@ -183,7 +183,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
   {
     title: 'Venda',
     canActivate: [authGuard],
-    data: ["icon:fas fa-shopping-bag", "role:vendedor", "role:vendedor_admin", "role:cobranca", "role:vf_adiantamento", "role:vf_devolucao_entrega", "role:vendedor_viewer"],
+    data: ["icon:fas fa-shopping-bag", "role:vendedor", "role:vendedor_admin", "role:vf_adiantamento", "role:vf_devolucao_entrega", "role:vendedor_viewer"],
     path: 'venda',
     children: [
       {
@@ -223,7 +223,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
       {
         path: 'venda-futura',
         title: 'Contratos',
-        data: ["icon:fas fa-file-contract", "role:vendedor", "role:vendedor_admin", "role:cobranca", "role:vf_adiantamento", "role:vf_devolucao_entrega", "role:vendedor_viewer", "api:get:/contrato-venda-futura",
+        data: ["icon:fas fa-file-contract", "role:vendedor", "role:vendedor_admin", "role:vf_adiantamento", "role:vf_devolucao_entrega", "role:vendedor_viewer", "api:get:/contrato-venda-futura",
               "usa:get:/branch", "usa:post:/business-partners/search", "usa:post:/contrato-venda-futura/nextlink", "usa:get:/contrato-venda-futura/*",
               "usa:get:/contrato-venda-futura/*/produtos", "usa:get:/contrato-venda-futura/*/saldo", "usa:get:/contrato-venda-futura/entregas/*", "usa:get:/future-sales/pedidos/*", "usa:get:/down-payment/contrato-venda-futura/*",
               "usa:get:/contrato-venda-futura/*/negociacao", "usa:get:/contrato-venda-futura/*/adiantamentos/*/parcelas/*/boleto", "usa:get:/business-partners/*", "usa:get:/pix/transaction/*"],

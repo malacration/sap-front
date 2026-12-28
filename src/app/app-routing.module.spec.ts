@@ -15,7 +15,7 @@ describe('AppRoutingModule - contratos de venda futura', () => {
     const venda = TestBed.inject(Router).config.find(r => r.path === 'venda');
     const contratos = venda.children.find(r => r.path === 'venda-futura');
     for (const rota of [venda, contratos])
-      expect(flagsDaRota(rota, 'role')).toEqual(['vendedor', 'vendedor_admin', 'cobranca', 'vf_adiantamento', 'vf_devolucao_entrega', 'vendedor_viewer']);
+      expect(flagsDaRota(rota, 'role')).toEqual(['vendedor', 'vendedor_admin', 'vf_adiantamento', 'vf_devolucao_entrega', 'vendedor_viewer']);
     expect(contratos.canDeactivate).toEqual([podeSairGuard]);
   });
 
@@ -28,6 +28,8 @@ describe('AppRoutingModule - contratos de venda futura', () => {
       { provide: PermissoesApiService, useValue: { ativo: false } },
     ] });
     const rotas = TestBed.inject(RotaAcessivelService);
+    papel = 'cobranca'; expect(rotas.podeAbrir('/venda/venda-futura')).toBeFalse();
+    papel = 'vendedor_viewer'; expect(rotas.podeAbrir('/venda/venda-futura')).toBeTrue();
     const destinos = ['/venda/pedidos-venda', '/venda/cotacao', '/clientes/parceiro-negocio/C1', '/financeiro/notas-fiscais', '/financeiro/devolucoes'];
     const abre = (p: string) => { papel = p; return destinos.map(d => rotas.podeAbrir(d)); };
     expect(abre('admin')).toEqual([true, true, true, true, true]);
