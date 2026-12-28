@@ -801,10 +801,10 @@
               <div class="callout__title">O sistema só permite cancelar um contrato “redondo”</div>
               <p><strong>Contrato todo entregue não é cancelado</strong>: <em>”O contrato já foi entregue por
                 completo; ele será concluído, não cancelado.”</em> O sistema o conclui sozinho quando o
-                financeiro fecha. Se sobrou um adiantamento em aberto e sem pagamento, ele precisa ser
-                devolvido à parte: na aba <strong>Adiantamentos</strong>, use <strong>Devolver</strong> (financeiro de
-                venda futura da filial ou administrador). Faça isso antes de o contrato ser concluído: depois,
-                o portal não permite mais. O contrato entregue só em parte pode ser cancelado.</p>
+                financeiro fecha. Se sobrou um adiantamento em aberto e sem pagamento, o contrato não é
+                concluído enquanto ele não for devolvido: na aba <strong>Adiantamentos</strong>, use
+                <strong>Devolver</strong> (financeiro de venda futura da filial ou administrador). Antes, o boleto
+                precisa estar cancelado no banco e o PIX, vencido. O contrato entregue só em parte pode ser cancelado.</p>
               <p>O cancelamento também é bloqueado se houver:</p>
               <ul>
                 <li><strong>Entregas não conciliadas</strong> — <em>”Existem entregas que
@@ -986,7 +986,7 @@
             <tr><td>Vincular Devolução — total diverge</td><td><em>”O total da devolução (…) não bate com a nota de saída informada (…)”</em></td></tr>
             <tr><td>Vincular Devolução — nota já conciliada com devolução</td><td><em>”A nota de saída já está conciliada com uma devolução (provável cancelamento em duplicidade)”</em></td></tr>
             <tr><td>Vincular Devolução — reclassificação já apropriada</td><td><em>”A reclassificação desta nota já teve o adiantamento apropriado; faça o acerto dessa devolução manualmente no SAP por enquanto”</em></td></tr>
-            <tr><td>Cancelar contrato já entregue por completo</td><td><em>”O contrato já foi entregue por completo; ele será concluído, não cancelado.”</em> Adiantamento em aberto e sem pagamento: devolva à parte, com <strong>Devolver</strong> na aba Adiantamentos, antes de o contrato ser concluído.</td></tr>
+            <tr><td>Cancelar contrato já entregue por completo</td><td><em>”O contrato já foi entregue por completo; ele será concluído, não cancelado.”</em> Adiantamento em aberto e sem pagamento: devolva à parte, com <strong>Devolver</strong> na aba Adiantamentos, para o contrato poder ser concluído. Antes, o boleto precisa estar cancelado no banco e o PIX, vencido.</td></tr>
             <tr><td>Cancelar contrato com entregas não conciliadas</td><td><em>”Existem entregas que não foram conciliadas.”</em></td></tr>
             <tr><td>Cancelar contrato com entrega sem apropriação</td><td><em>”Há entregas sem apropriação (R$ …, NF …); quite ou aproprie antes de encerrar.”</em></td></tr>
             <tr><td>Cancelar contrato com adiantamento sem pagamento</td><td>O adiantamento é devolvido no próprio cancelamento, desde que o boleto já esteja cancelado no banco e não haja PIX ainda válido.</td></tr>
