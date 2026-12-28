@@ -98,12 +98,6 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     }
   });
 
-  it('a aba Histórico some só para quem é apenas cobrança', () => {
-    const aba = () => tela.nativeElement.querySelector('app-tab[tabTitle="Histórico"]');
-    acoes('cobranca'); expect(aba()).toBeNull();
-    for (const papeis of [['cobranca', 'vendedor_viewer'], ['vendedor_viewer'], ['vendedor'], ['admin']]) { acoes(...papeis); expect(aba()).withContext(papeis.join()).not.toBeNull(); }
-  });
-
   it('mapa de relações só para admin, o único que o backend aceita', () => {
     const mapa = () => tela.nativeElement.querySelector('app-mapa-relacoes-modal-button');
     acoes('admin'); expect(mapa()).not.toBeNull();

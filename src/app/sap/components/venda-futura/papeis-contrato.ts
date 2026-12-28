@@ -57,13 +57,6 @@ export function podeVincularAdiantamentos(contrato: Contrato, usuario: QuemUsa |
   return usuario === null || daFilial(contrato, usuario);
 }
 
-const LEEM_HISTORICO = ['admin', 'vendedor', 'vendedor_admin', 'vf_adiantamento', 'vf_devolucao_entrega', 'vendedor_viewer'];
-
-/** GET {id}/historico: a cobranca abre o contrato, mas nao o historico. Nos outros casos a propria aba mostra a recusa. */
-export function podeVerHistorico(temPapel: TemPapel): boolean {
-  return !temPapel('cobranca') || LEEM_HISTORICO.some(temPapel);
-}
-
 export type AcaoContrato = keyof typeof PAPEIS_CONTRATO;
 
 export function podeNoContrato(acao: AcaoContrato, temPapel: (papel: string) => boolean): boolean {

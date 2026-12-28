@@ -24,7 +24,7 @@ import { AdiantamentoContratoService, OperacaoContrato } from '../../../service/
 import { avisarFalhaNoEnvio, envioIncerto, mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { aguardarPrevia, emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { rotuloClasseAdiantamento } from '../classe-adiantamento';
-import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa, podeVerHistorico } from '../papeis-contrato';
+import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; incerto?: true; }
@@ -67,10 +67,6 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** So esconde o que o papel nao pode fazer; o 403 do backend continua tratado. */
   pode(acao: AcaoContrato): boolean {
     return podeNoContrato(acao, papel => this.authService.hasRole(papel));
-  }
-
-  get podeVerHistorico(): boolean {
-    return podeVerHistorico(papel => this.authService.hasRole(papel));
   }
 
   private usuario: QuemUsa | null | undefined;
@@ -934,13 +930,20 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     return i === 0 || this.boletos[i - 1]?.DocEntry !== boleto.DocEntry;
   }
 
+  /** Alguma parcela do adiantamento tem PIX que o cliente ainda pode pagar; sem data que se leia, vale como o backend: ainda pode. */
+  private pixAindaPagavel(docEntry: BoletoVf['DocEntry']): boolean {
+    return this.boletos.some(it => it.DocEntry === docEntry && Boolean(it.U_pix_reference?.trim()) && !this.pixExpirado(it));
+  }
+
   devolverAdiantamento(boleto: BoletoVf): void {
     if (this.contratoEncerrado) return;
     const id = this.selected.DocEntry;
     this.perguntar(
       `Devolver o adiantamento Nº ${boleto.DocNum} (DocEntry ${boleto.DocEntry})? Ele será desvinculado do contrato ` +
       'e receberá uma nota de crédito na sequência Cancelado. Isso não gera um novo adiantamento: ' +
-      'para cobrar o saldo use "Gerar adiantamentos".'
+      'para cobrar o saldo use "Gerar adiantamentos".' +
+      (this.pixAindaPagavel(boleto.DocEntry)
+        ? `\nAtenção: o PIX do adiantamento Nº ${boleto.DocNum} ainda está válido; se o cliente pagar, o pagamento vai para a conferência manual.` : '')
     ).then(res => {
       if (!this.confirmou(res, id)) return;
       this.devolvendoAdiantamento = boleto.DocEntry;

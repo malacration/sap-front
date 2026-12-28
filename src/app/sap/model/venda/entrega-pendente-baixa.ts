@@ -28,7 +28,7 @@ export class EntregaPendenteBaixa {
 
   get orientacao(): string {
     if (!this.temSaldo) return 'Sem adiantamento pago para apropriar';
-    return this.falta ? '' : 'Os adiantamentos cobrem a nota: não há diferença a baixar';
+    return this.falta ? '' : 'Os adiantamentos cobrem a nota: a rotina automática faz a baixa. Se ela continuar aqui, use "Correção de pendências"';
   }
 
   getActions(): Action[] {

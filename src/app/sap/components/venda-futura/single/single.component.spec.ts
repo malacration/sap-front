@@ -213,6 +213,19 @@ describe('VendaFuturaSingleComponent - emissão interrompida', () => {
     expect(montar({ parcelas, retomada: true })[0]).toContain('Uma emissão anterior foi interrompida');
     expect(montar({ parcelas, retomada: false })[0]).not.toContain('interrompida');
   });
+  it('devolver avisa do PIX que o cliente ainda pode pagar, em qualquer parcela do adiantamento', () => {
+    const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };
+    c.perguntar = jasmine.createSpy('perguntar').and.returnValue(new Promise(() => undefined));
+    const data = (dias: number) => new Date(Date.now() + dias * 86400000).toISOString();
+    const avisa = (...parcelas: any[]) => {
+      c.boletos = parcelas.map(p => ({ DocEntry: 5, DocNum: '50', ...p })); c.devolverAdiantamento(c.boletos[0]);
+      return c.perguntar.calls.mostRecent().args[0].includes('o PIX do adiantamento Nº 50 ainda está válido');
+    };
+    const pix = (validade?: string) => ({ U_pix_reference: 'ref', U_pix_consultar_ate: validade });
+    expect(avisa(pix(data(1)))).toBeTrue(); expect(avisa(pix(data(-1)))).toBeFalse(); expect(avisa({})).toBeFalse();
+    expect(avisa(pix())).toBeTrue(); expect(avisa(pix('sem data'))).toBeTrue();
+    expect(avisa(pix(data(-1)), pix(data(1)))).toBeTrue(); expect(avisa({}, { ...pix(data(1)), DocEntry: 6 })).toBeFalse();
+  });
   it('PIX ainda válido só avisa na confirmação de equalizar e de cancelar', () => {
     const AVISO = 'O PIX do adiantamento Nº 5 ainda está válido';
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };
@@ -573,7 +586,7 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
 
   const montar = () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
-    c.selected = { DocEntry: 1 };
+    c.boletos = []; c.selected = { DocEntry: 1 };
     c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error']);
     c.alertService.info.and.resolveTo({});
     c.alertService.error.and.resolveTo({});
@@ -942,7 +955,7 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
   it('a baixa com spread só aparece quando os adiantamentos não cobrem a nota', () => {
     const nota = (Diferenca: number, extra = {}) => Object.assign(new EntregaPendenteBaixa(), { DocEntry: 9, TemAdiantamento: true, ValorAplicavel: 100, Diferenca, ...extra });
     expect(nota(0.72).getActions().length).toBe(1); expect(nota(0.72).orientacao).toBe('');
-    expect(nota(0).getActions()).toEqual([]); expect(nota(0).orientacao).toContain('cobrem a nota');
+    expect(nota(0).getActions()).toEqual([]); expect(nota(0).orientacao).toContain('Correção de pendências');
     expect(nota(100, { ValorAplicavel: 0 }).getActions()).toEqual([]); expect(nota(100, { ValorAplicavel: 0 }).orientacao).toContain('Sem adiantamento pago');
   });
   it('sem resposta do servidor a gravação pode ter terminado: avisa e relê o contrato; 401 é do interceptor', async () => {
