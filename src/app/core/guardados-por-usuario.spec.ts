@@ -31,6 +31,14 @@ describe('guardados por usuario', () => {
     expect(Object.keys(localStorage).sort()).toEqual([...ficam, ilegivel, 'auth_config_cache'].sort());
   });
 
+  it('devolucao guardada sem a chave sai, de qualquer usuario; com a chave ou ilegivel fica', () => {
+    const guardar = (nome: string, valor: string) => { const k = chaveGuardada('2', nome); localStorage.setItem(k, valor); return k; };
+    guardar('devolucao-entrega:1:1', JSON.stringify({ em: Date.now(), incerto: true }));
+    const ficam = [guardar('devolucao-entrega:1:2', JSON.stringify({ em: 1, chave: 'k' })), guardar('devolucao-entrega:1:3', '{')];
+    apagarGuardadosVencidos();
+    expect(Object.keys(localStorage).filter(it => it.includes('devolucao-entrega')).sort()).toEqual(ficam.sort());
+  });
+
   it('do envio incerto que venceu sobra so a data, para o aviso; o de um mes atras sai', () => {
     const dia = 24 * 3600 * 1000; const agora = Date.now(); spyOn(Date, 'now').and.returnValue(agora);
     const guardar = (nome: string, em: number) => localStorage.setItem(chaveGuardada('1', nome), JSON.stringify({ em, incerto: true, chave: 'k', itens: [1] }));

@@ -45,14 +45,19 @@ export function guardadasCom<T extends { em: number }>(usuario: string | null, n
 }
 
 /**
- * Ao abrir o sistema: apaga o que venceu, de qualquer usuario, menos as devolucoes de entrega, e as entradas sem dono. As sem data legivel ficam: a tela trata.
+ * Ao abrir o sistema: apaga o que venceu, de qualquer usuario, menos as devolucoes de entrega que ainda tem a chave, e as entradas sem dono. As sem data legivel ficam: a tela trata.
  * De um envio `incerto` sobra so a data, para a tela avisar o dono; se ele nao abrir o contrato, ela tambem sai depois de um tempo.
  */
 export function apagarGuardadosVencidos(): void {
   try {
     for (const entrada of Object.keys(localStorage)) {
       if (ANTIGAS.test(entrada)) { localStorage.removeItem(entrada); continue; }
-      if (SEM_PRAZO.test(entrada)) continue;
+      if (SEM_PRAZO.test(entrada)) {
+        // so a data, deixada pela limpeza antiga: sem a chave nao ha o que retomar
+        const devolucao = ler(entrada);
+        if (devolucao && !devolucao.chave) localStorage.removeItem(entrada);
+        continue;
+      }
       const valor = entrada.startsWith(PREFIXO) ? ler(entrada) : null;
       if (!valor || !venceu(Number(valor.em ?? NaN))) continue;
       if (valor.incerto && Date.now() - valor.em < AVISO_MS) localStorage.setItem(entrada, JSON.stringify({ em: valor.em, incerto: true }));
