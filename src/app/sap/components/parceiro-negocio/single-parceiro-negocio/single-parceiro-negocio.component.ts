@@ -373,7 +373,6 @@ changePageFunction(nextLink: string) {
       qrCode,
       valor,
       vencimento,
-      nome: this.selected?.CardName,
     };
     const encoded = btoa(JSON.stringify(payload));
     return `${window.location.origin}/pix-link?d=${encoded}`;

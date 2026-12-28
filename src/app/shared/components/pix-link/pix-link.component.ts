@@ -6,7 +6,6 @@ interface PixLinkData {
   qrCode: string;
   valor: number;
   vencimento: string;
-  nome?: string;
 }
 
 @Component({

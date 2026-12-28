@@ -105,7 +105,6 @@ export class GerarPixComponent {
       qrCode: this.pixData.U_QrCodePix,
       valor: this.pixData.ValorTotal ?? this.pixData.Total,
       vencimento: this.pixData.U_pix_due_date ?? this.pixData.DueDate,
-      nome: this.pedido?.CardName ?? null,
     };
     const encoded = btoa(JSON.stringify(payload));
     window.open(`${window.location.origin}/pix-link?d=${encoded}`, '_blank');

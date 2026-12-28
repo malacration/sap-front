@@ -448,7 +448,6 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       qrCode,
       valor: boleto.JurosValor > 0 ? boleto.ValorTotal : parseFloat(boleto.DocTotal),
       vencimento: boleto.U_pix_due_date || boleto.DocDueDate,
-      nome: this.selected?.U_cardName ?? null,
     };
     const encoded = btoa(JSON.stringify(payload));
     window.open(`${window.location.origin}/pix-link?d=${encoded}`, '_blank');

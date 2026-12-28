@@ -94,6 +94,14 @@ describe('VendaFuturaSingleComponent - status do boleto', () => {
       expect(c.possuiPix(boleto({ StatusPagamento: 'ABERTO', DocStatus: 'O', U_pix_reference: 'ref' }))).toBe(true);
     });
 
+    it('o link do PIX não leva o nome do cliente', () => {
+      const abrir = spyOn(window, 'open'); const cc = Object.create(VendaFuturaSingleComponent.prototype) as VendaFuturaSingleComponent;
+      cc.selected = { U_cardName: 'CLIENTE DE TESTE' } as any;
+      cc.abrirLinkPix(boleto({ U_pix_textContent: 'copia-e-cola', DocTotal: '10.5', U_pix_due_date: '2026-12-30' } as any));
+      const dados = JSON.parse(atob(String(abrir.calls.mostRecent().args[0]).split('?d=')[1]));
+      expect(dados).toEqual({ qrCode: 'copia-e-cola', valor: 10.5, vencimento: '2026-12-30' });
+    });
+
     it('null cai no comportamento legado', () => {
       const b = boleto({ StatusPagamento: null, DocStatus: 'O', Recebimento: '1' });
       expect(c.statusBoletoLabel(b)).toBe('Aberto');
