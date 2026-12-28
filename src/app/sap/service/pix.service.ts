@@ -19,6 +19,8 @@ export interface PixGeradoItem {
   JurosValor: number;
   ValorTitulo: number;
   ValorTotal: number;
+  /** Quanto o PIX emitido cobra de fato, com juros. Ausente = nao se sabe: nao mostrar outro valor no lugar. */
+  ValorCobradoPix?: number | null;
 }
 
 export interface PixPagamentoStatus {
@@ -48,6 +50,7 @@ export interface PixAdiantamentoResponse {
   JurosValor?: number | null;
   ValorTitulo?: number | null;
   ValorTotal?: number | null;
+  ValorCobradoPix?: number | null;
   DocNum?: number | null;
   dueDate?: string | null;
   total?: number | null;

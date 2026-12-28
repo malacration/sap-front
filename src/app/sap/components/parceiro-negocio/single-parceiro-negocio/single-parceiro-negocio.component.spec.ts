@@ -14,6 +14,15 @@ describe('ParceiroNegocioSingleComponent - contratos de venda futura', () => {
     c.loadContratosVendaFutura(); expect(c.erroContratos).toBe('Sem acesso à filial.'); expect(c.contratosVendaFuturaLoading).toBeFalse();
     c.loadContratosVendaFutura(); expect(c.erroContratos).toBe(''); expect(c.contratosVendaFutura.length).toBe(1);
   });
+  it('QR do título: mostra e compartilha o que o PIX cobra; sem esse dado, nenhum valor', () => {
+    const abrir = (item: any) => {
+      const c = new ParceiroNegocioSingleComponent(null, null, { gerarPix: () => of([{ U_QrCodePix: 'qr', DueDate: '2026-12-30', Total: 100, ValorTitulo: 100, ValorTotal: 102, JurosValor: 2, ...item }]) } as any, null, null, null, null, null, null);
+      c.modalPix = { openModal: () => undefined } as any; c.solicitarPix({} as any, true); return c.qrCodeData;
+    };
+    expect(abrir({ ValorCobradoPix: 102 })).toEqual(jasmine.objectContaining({ total: 102, valorTitulo: 100, juros: 2 }));
+    expect(abrir({ ValorCobradoPix: 40 })).toEqual(jasmine.objectContaining({ total: 40, juros: undefined }));
+    expect(abrir({}).total).toBeNull();
+  });
   it('página seguinte que falha mantém as linhas e o link; sair cancela a leitura', () => {
     const lenta = new Subject<any>();
     const c = montar({ getAll: () => of({ content: [contrato(1)], nextLink: 'n' }), getNextLink: jasmine.createSpy().and.returnValues(throwError(() => ({ status: 504 })), lenta) });

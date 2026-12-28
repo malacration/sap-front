@@ -33,6 +33,8 @@ export class PixAdiantamento {
   ValorTitulo?: number | null;
   valorTitulo?: number | null;
   ValorTotal?: number | null;
+  /** Quanto o PIX emitido cobra de fato, com juros. Ausente = nao se sabe: nao mostrar outro valor no lugar. */
+  ValorCobradoPix?: number | null;
   valorTotal?: number | null;
   DocNum?: number | null;
   docNum?: number | null;
@@ -71,8 +73,7 @@ export class PixAdiantamento {
   }
 
   get valorPix(): string {
-    const valor = Number(this.ValorTotal ?? this.valorTotal ?? this.Total ?? this.total ?? 0);
-    return formatCurrency(valor, 'pt', 'R$');
+    return this.ValorCobradoPix == null ? '-' : formatCurrency(Number(this.ValorCobradoPix), 'pt', 'R$');
   }
 
   getActions(): Action[] {
@@ -97,7 +98,7 @@ export class PixAdiantamento {
 
     const payload = {
       qrCode,
-      valor: this.ValorTotal ?? this.valorTotal ?? this.Total ?? this.total,
+      valor: this.ValorCobradoPix ?? undefined,
       vencimento: this.expirationDate,
     };
     const encoded = btoa(JSON.stringify(payload));

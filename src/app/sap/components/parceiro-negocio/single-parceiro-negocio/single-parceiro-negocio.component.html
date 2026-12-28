@@ -538,9 +538,11 @@
     <div class="text-center p-2">
       <p class="mb-2">Escaneie o QR Code abaixo:</p>
       <div class="mb-2">
-        <div class="font-weight-bold">
-          Total: {{ qrCodeData.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-        </div>
+        @if (qrCodeData.total != null) {
+          <div class="font-weight-bold">
+            Total: {{ qrCodeData.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+          </div>
+        }
         @if (qrCodeData.juros && qrCodeData.juros > 0) {
           <div>
             <small class="text-muted">

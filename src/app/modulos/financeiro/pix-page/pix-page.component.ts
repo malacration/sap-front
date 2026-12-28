@@ -4,6 +4,7 @@ import { Branch } from '../../../sap/model/branch';
 import { Icons } from '../../../shared/icons';
 
 type Etapa = 'selecao' | 'loading' | 'resultado' | 'erro';
+import { composicaoPix } from '../../../sap/model/markting/composicao-pix';
 
 @Component({
     selector: 'app-pix-page',
@@ -64,7 +65,7 @@ export class PixPageComponent {
     if (!this.pixData) return;
     const payload = {
       qrCode: this.pixData.U_QrCodePix,
-      valor: this.pixData.ValorTotal ?? this.pixData.Total,
+      valor: this.pixData.ValorCobradoPix ?? undefined,
       vencimento: this.pixData.U_pix_due_date ?? this.pixData.DueDate,
     };
     const encoded = btoa(JSON.stringify(payload));
@@ -76,4 +77,6 @@ export class PixPageComponent {
       this.valorStandalone == null || this.valorStandalone <= 0 ||
       this.filialSelecionada == null;
   }
+
+  readonly composicaoPix = composicaoPix;
 }

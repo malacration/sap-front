@@ -22,7 +22,7 @@
       </div>
       <div class="card-body px-3 py-4">
         <!-- VALOR -->
-        @if (!expirado) {
+        @if (!expirado && data.valor != null) {
           <div class="text-center mb-1">
             <span class="pix-valor">{{ data.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span>
           </div>

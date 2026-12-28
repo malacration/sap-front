@@ -30,6 +30,8 @@ export interface BoletoVf {
   JurosValor?: number;
   ValorTitulo?: number;
   ValorTotal?: number;
+  /** Quanto o PIX emitido cobra de fato, com juros. Ausente = nao se sabe: nao mostrar outro valor no lugar. */
+  ValorCobradoPix?: number | null;
 }
 
 @Injectable({

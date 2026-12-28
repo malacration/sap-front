@@ -7,6 +7,7 @@ import { Icons } from '../../icons';
 
 type Etapa = 'selecao' | 'loading' | 'resultado' | 'erro';
 type TipoPagamento = 'total' | 'parcial';
+import { composicaoPix } from '../../../sap/model/markting/composicao-pix';
 
 @Component({
     selector: 'app-gerar-pix',
@@ -103,7 +104,7 @@ export class GerarPixComponent {
     if (!this.pixData) return;
     const payload = {
       qrCode: this.pixData.U_QrCodePix,
-      valor: this.pixData.ValorTotal ?? this.pixData.Total,
+      valor: this.pixData.ValorCobradoPix ?? undefined,
       vencimento: this.pixData.U_pix_due_date ?? this.pixData.DueDate,
     };
     const encoded = btoa(JSON.stringify(payload));
@@ -124,4 +125,6 @@ export class GerarPixComponent {
       this.valorStandalone == null || this.valorStandalone <= 0 ||
       this.filialSelecionada == null;
   }
+
+  readonly composicaoPix = composicaoPix;
 }

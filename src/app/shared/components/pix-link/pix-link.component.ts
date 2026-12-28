@@ -4,7 +4,8 @@ import { Icons } from '../../icons';
 
 interface PixLinkData {
   qrCode: string;
-  valor: number;
+  /** Quanto o PIX cobra. Ausente quando nao se sabe: a pagina nao mostra valor. */
+  valor?: number | null;
   vencimento: string;
 }
 

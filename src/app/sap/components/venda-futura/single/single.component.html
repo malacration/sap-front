@@ -384,6 +384,10 @@
                                 <app-qrcode [value]="boleto.U_QrCodePix || ''" [size]="160"></app-qrcode>
                               </div>
                               <div class="col">
+                                @if (boleto.ValorCobradoPix != null) {
+                                  <p class="mb-1">Valor cobrado pelo PIX:
+                                    <strong class="text-nowrap">{{ boleto.ValorCobradoPix | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></p>
+                                }
                                 <p class="text-muted small mb-1">Copia e Cola</p>
                                 <div class="input-group mb-2">
                                   <input type="text" class="form-control form-control-sm"
