@@ -5,7 +5,7 @@ import { ActivatedRoute, ParamMap } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { AppState } from '../../../store/state';
 import { ToggleHeaderMenu } from '../../../store/ui/actions';
-import { Observable, concatAll, delay, forkJoin, from, map, merge, of, reduce, subscribeOn, switchMap, timer } from 'rxjs';
+import { concat, switchMap, toArray } from 'rxjs';
 import { BPAddress, BusinessPartner, Person, Referencia } from '../../model/business-partner/business-partner';
 
 @Component({
@@ -69,30 +69,18 @@ export class CadastroComponent implements OnInit {
   }
 
   onSubmit() {
-    let subiscribers = Array<Observable<any>>();
-    
-    if (this.files.length > 0) {
-      this.files.forEach(file => {
-        subiscribers.push(this.pnService.attachment(this.hash, file))
-      });
-    }
-
-    subiscribers.push(of(delay(1000)))
-    const data$ = from(subiscribers).pipe(
-      concatAll()
-    );
-    
     this.loading = true
-    data$.pipe( 
-      switchMap(it => this.pnService.save(this.hash,this.pn).pipe(
-        map(() => {
-          this.alert.info('Cadastro atualizdo com sucesso').then(() => {
-            this.finalizado = true
-            window.close()
-          })}
-        )
-      ))
-    ).subscribe()
+    //a chave do link vale para um save so: todos os anexos sobem antes, um por vez, e o cadastro e salvo uma vez no fim.
+    //toArray espera o ultimo e emite tambem sem anexo nenhum; se um anexo falha, nada e salvo e a chave continua valendo
+    concat(...this.files.map(file => this.pnService.attachment(this.hash, file))).pipe(
+      toArray(),
+      switchMap(() => this.pnService.save(this.hash, this.pn)),
+    ).subscribe(() => {
+      this.alert.info('Cadastro atualizdo com sucesso').then(() => {
+        this.finalizado = true
+        window.close()
+      })
+    })
   }
 
   selecionaEndereco($event) {
