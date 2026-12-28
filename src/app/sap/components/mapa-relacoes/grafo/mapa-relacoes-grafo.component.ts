@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import * as cytoscapeLib from 'cytoscape';
+import { RotaAcessivelService } from '../../../../core/rota-acessivel.service';
 import { elementosCancelados, estaCancelado, etiquetaSituacao, getCliente, LadoRastreio, MapaEdge, MapaNode, MapaRelacoesResponse, SITUACAO_ORIGEM_DISPONIVEL, TIPO_ROTA, TIPO_ROTA_COM_ID_NO_CAMINHO, toCytoscapeElements } from '../../../model/mapa-relacoes';
 
 //interop CJS/ESM: dependendo do bundler, o modulo vem como {default: fn} ou como a propria funcao
@@ -126,7 +127,7 @@ export class MapaRelacoesGrafoComponent implements AfterViewInit, OnChanges, OnD
   //totais exibidos no rodape (ver calcularTotais)
   totais : TotaisMapa = null
 
-  constructor(private router : Router){
+  constructor(private router : Router, private rotas : RotaAcessivelService){
   }
 
   ngAfterViewInit(): void {
@@ -624,11 +625,12 @@ export class MapaRelacoesGrafoComponent implements AfterViewInit, OnChanges, OnD
     if(n.docEntry == null)
       return null
     const rotaComId = TIPO_ROTA_COM_ID_NO_CAMINHO[n.tipo]
+    const rota = rotaComId ?? TIPO_ROTA[n.tipo]
+    //sem acesso a tela, o guard mandaria para /home sem explicar: melhor nao oferecer o link
+    if(!rota || !this.rotas.podeAbrir(rotaComId ? `${rota}/${n.docEntry}` : rota))
+      return null
     if(rotaComId)
       return this.router.serializeUrl(this.router.createUrlTree([rotaComId, n.docEntry]))
-    const rota = TIPO_ROTA[n.tipo]
-    if(!rota)
-      return null
     const tree = this.router.createUrlTree([rota], { queryParams: { id: n.docEntry } })
     return this.router.serializeUrl(tree)
   }
