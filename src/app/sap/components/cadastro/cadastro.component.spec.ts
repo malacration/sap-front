@@ -1,4 +1,5 @@
 import { defer, of, Subject, throwError } from 'rxjs';
+import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload.component';
 import { CadastroComponent } from './cadastro.component';
 
 describe('CadastroComponent - envio com a chave de uso único', () => {
@@ -42,6 +43,16 @@ describe('CadastroComponent - envio com a chave de uso único', () => {
     expect(alerta.error.calls.mostRecent().args[0]).toContain('enviar um dos anexos');
     falhar = false; chamadas.length = 0; c.onSubmit();
     expect(chamadas).toEqual(['b', 'save']); expect(alerta.info).toHaveBeenCalledTimes(1); expect(c.finalizado).toBeTrue();
+  });
+
+  it('arquivo escolhido sem Confirmar também sobe; Confirmar sem arquivo não inclui nada', () => {
+    const { c, chamadas } = criar([]);
+    const campo = new FileUploadComponent(); campo.filesOutput.subscribe(it => c.getFiles(it)); c.anexos = campo;
+    campo.getNewFile(); expect(campo.files).toEqual([]);
+    const arquivo = new File(['x'], 'rg.pdf'); campo.selectFile({ target: { files: [arquivo] } });
+    c.onSubmit(); expect(chamadas).toEqual([arquivo, 'save'] as any);
+    campo.selectFile({ target: { files: [arquivo] } }); campo.selectFile({ target: { files: [] } });
+    campo.incluirEscolhido(); expect(campo.files.length).toBe(1);
   });
 
   it('save recusado: mostra o motivo, solta o botão e não reenvia anexos', () => {

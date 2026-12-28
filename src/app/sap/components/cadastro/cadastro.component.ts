@@ -1,6 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BusinessPartnerService } from '../../../modulos/sap-shared/_services/business-partners.service';
 import { AlertService } from '../../../shared/service/alert.service';
+import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload.component';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { AppState } from '../../../store/state';
@@ -29,6 +30,8 @@ export class CadastroComponent implements OnInit {
   hash: string
 
   files: Array<any> = [];
+
+  @ViewChild(FileUploadComponent) anexos: FileUploadComponent
 
   /** Anexos que o servidor ja recebeu: tentar de novo nao os envia outra vez. */
   private enviados = new Set<any>()
@@ -75,6 +78,7 @@ export class CadastroComponent implements OnInit {
   }
 
   onSubmit() {
+    this.anexos?.incluirEscolhido()
     this.loading = true
     let salvando = false
     //a chave do link vale para um save so: todos os anexos sobem antes, um por vez, e o cadastro e salvo uma vez no fim.
