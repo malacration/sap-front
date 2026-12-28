@@ -59,6 +59,7 @@
                   @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
                   @else {
                     <input type="number" class="form-control form-control-sm" min="0" [max]="linha.disponivel"
+                      [attr.aria-label]="'Quantidade a devolver de ' + linha.item + ' ' + (linha.descricao ?? '')"
                       [disabled]="!!pendente || executando || !!resultado || itens.bloqueios.length > 0"
                       [class.is-invalid]="quantidadeInvalida(linha.linha)" [(ngModel)]="quantidades[linha.linha]" (ngModelChange)="alterar()">
                   }

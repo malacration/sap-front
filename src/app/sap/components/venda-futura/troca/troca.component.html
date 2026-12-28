@@ -238,7 +238,7 @@
               </div>
               @if (freteManualAtivo) {
                 <input type="number" min="0" step="0.01" class="form-control mt-1" style="max-width: 220px"
-                  placeholder="R$ por unidade" [(ngModel)]="freteManualPorUnidade" (ngModelChange)="agendarPrevia()">
+                  placeholder="R$ por unidade" aria-label="Frete por unidade, em reais" [(ngModel)]="freteManualPorUnidade" (ngModelChange)="agendarPrevia()">
               }
             </div>
           }
@@ -277,7 +277,7 @@
                   <i class="fas fa-paper-plane"></i> Solicitar código
                 </button>
                 <input type="text" maxlength="12" class="form-control form-control-sm mr-2 mb-1" style="max-width: 140px"
-                  placeholder="Código" [(ngModel)]="codigos[regra]" (keyup.enter)="validarCodigo(regra)">
+                  placeholder="Código" [attr.aria-label]="'Código de liberação: ' + (descricaoLiberacao[regra] || regra)" [(ngModel)]="codigos[regra]" (keyup.enter)="validarCodigo(regra)">
                 <button class="btn btn-primary btn-sm mb-1" (click)="validarCodigo(regra)" [disabled]="validando.has(regra)">
                   Usar código
                 </button>

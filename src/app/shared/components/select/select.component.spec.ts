@@ -25,6 +25,17 @@ describe('SelectComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('o rótulo dá nome ao campo, e cada campo tem o seu id', () => {
+    const outro = TestBed.createComponent(SelectComponent); outro.componentInstance.label = 'Item'; outro.detectChanges();
+    const campo: HTMLSelectElement = outro.nativeElement.querySelector('select');
+    expect(Array.from(campo.labels).map(it => it.textContent)).toEqual(['Item']);
+    expect(campo.id).not.toBe(fixture.nativeElement.querySelector('select').id);
+    const varios = TestBed.createComponent(SelectComponent); varios.componentInstance.label = 'Filial'; varios.componentInstance.multiple = true; varios.detectChanges();
+    const botao: HTMLElement = varios.nativeElement.querySelector('.app-select-multi-toggle');
+    const nome = botao.getAttribute('aria-labelledby').split(' ').map(id => varios.nativeElement.querySelector('#' + id).textContent.trim());
+    expect(nome).toEqual(['Filial', 'Selecione']);
+  });
 });
 
 describe('SelectComponent no modo multiple', () => {

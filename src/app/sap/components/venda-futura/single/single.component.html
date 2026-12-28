@@ -551,14 +551,14 @@
   <app-modal #vincularDevolucao [title]="'Vincular Devolução ao Contrato'" modalSize="lg">
     <div class="p-2">
       <div class="form-group">
-        <label>Número da devolução (DocNum)</label>
-        <input type="number" class="form-control" [(ngModel)]="vincularDevolucaoDocNum"
+        <label for="vincularDevolucaoNumero">Número da devolução (DocNum)</label>
+        <input id="vincularDevolucaoNumero" type="number" class="form-control" [(ngModel)]="vincularDevolucaoDocNum"
           placeholder="Ex: 12345">
         <small class="text-muted d-block">Devolução avulsa ainda não vinculada ao contrato.</small>
       </div>
       <div class="form-group">
-        <label>Nota de saída</label>
-        <select class="form-control" [(ngModel)]="vincularNotaSaidaDocEntry">
+        <label for="vincularDevolucaoNota">Nota de saída</label>
+        <select id="vincularDevolucaoNota" class="form-control" [(ngModel)]="vincularNotaSaidaDocEntry">
           <option [ngValue]="null" disabled>Selecione a nota de saída...</option>
           @for (nota of notasSaida; track nota) {
             <option [ngValue]="nota.DocEntry">

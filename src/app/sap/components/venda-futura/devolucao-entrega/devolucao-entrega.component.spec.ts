@@ -330,6 +330,10 @@ describe('DevolucaoEntregaComponent', () => {
       c.abrir(658, 270040); f.detectChanges();
       return { c, f, el: f.nativeElement as HTMLElement };
     }
+    it('a quantidade a devolver diz de qual produto é', () => {
+      const { el } = tela({ itens: () => of(itens) }); const linha: any = (itens as any).linhas[0];
+      expect(el.querySelector('input[type=number]').getAttribute('aria-label')).toContain(`Quantidade a devolver de ${linha.item}`);
+    });
     it('sem conferir o que já voltou, mostra o motivo e deixa tentar de novo, nos itens e na prévia', () => {
       const service = { itens: jasmine.createSpy().and.returnValues(of({ ...itens, bloqueios: [naoVerificado] }), of(itens)),
         previaSelecao: jasmine.createSpy().and.returnValues(of({ ...previa, bloqueios: [naoVerificado] }), of(previa)) };

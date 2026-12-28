@@ -60,8 +60,8 @@
             </div>
             <div class="col-sm m-0 p-0 ml-2">
               <div class="float-right">
-                <button (click)="remover(item)" type="button" class="btn btn-sm ml-1 small" title="Remove item">
-                  <i class="fas fa-trash"></i>
+                <button (click)="remover(item)" type="button" class="btn btn-sm ml-1 small" title="Remover item" [attr.aria-label]="'Remover ' + (item.ItemDescription || item.ItemCode)">
+                  <i class="fas fa-trash" aria-hidden="true"></i>
                 </button>
               </div>
             </div>

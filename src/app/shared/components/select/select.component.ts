@@ -14,6 +14,10 @@ export class SelectComponent implements OnInit, OnChanges {
   constructor(private elementRef : ElementRef){
   }
 
+  private static total = 0
+  // Liga o rotulo ao campo: sem isso o leitor de tela nao diz o que se escolhe.
+  readonly idCampo = `app-select-${++SelectComponent.total}`
+
   @Input()
   label = 'Selecione'
 
