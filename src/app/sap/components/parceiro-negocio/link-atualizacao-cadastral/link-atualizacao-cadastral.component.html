@@ -1,6 +1,6 @@
 @if (podeGerar) {
   <button type="button" class="btn btn-warning btn-sm font-weight-bold" [disabled]="gerando" (click)="gerar()"
-    title="Exige o perfil atualizacao_cadastral, que complementa um perfil com acesso à tela de clientes.">
+    title="Exige o perfil atualizacao_cadastral, que complementa um perfil com acesso à tela de clientes. O vendedor gera só para os clientes da sua carteira.">
     <i class="fas" [ngClass]="gerando ? 'fa-sync-alt fa-spin' : 'fa-link'" aria-hidden="true"></i> Gerar link de atualização cadastral
   </button>
 }
