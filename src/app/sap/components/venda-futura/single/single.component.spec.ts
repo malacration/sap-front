@@ -1,3 +1,4 @@
+import { RascunhosAbertosService } from '../../../../core/nova-versao/rascunhos-abertos.service';
 import { apagarGuardadosVencidos, chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
@@ -1189,7 +1190,7 @@ describe('VendaFuturaSingleComponent - aba Produtos', () => {
   it('item todo retirado mostra 0 disponível, e não uma célula vazia', () => {
     TestBed.configureTestingModule({ declarations: [TableComponent, SafeHtmlDirective], providers: [{ provide: AlertService, useValue: {} }], schemas: [NO_ERRORS_SCHEMA] });
     const f = TestBed.createComponent(TableComponent);
-    const tela: any = new (VendaFuturaSingleComponent as any)(...Array(VendaFuturaSingleComponent.length).fill({}));
+    const tela: any = TestBed.runInInjectionContext(() => new (VendaFuturaSingleComponent as any)(...Array(VendaFuturaSingleComponent.length).fill({})));
     f.componentInstance.definition = tela.definition;
     f.componentInstance.content = [Object.assign(new LinhaItem(), { U_precoNegociado: 65, U_quantity: 10,
       saldo: { item: 'A', contratado: 10, entregue: 10, reservado: 0, aEntregar: 0 } })];
@@ -1337,7 +1338,11 @@ describe('VendaFuturaSingleComponent - sair com um diálogo aberto', () => {
       retirada.quantity = 2; expect(avisa()).toBeTrue(); retirada.quantity = null; expect(avisa()).toBeFalse();
       retirada.loadingSalvar = true; expect(avisa()).toBeTrue(); retirada.loadingSalvar = false;
       troca.temRascunho = true; expect(avisa()).toBeTrue();
-      f.destroy(); expect(avisa()).toBeFalse();
+      // quem oferece recarregar ve o mesmo, e depois da resposta dele o navegador nao pergunta de novo
+      const rascunhos = TestBed.inject(RascunhosAbertosService); expect(rascunhos.situacao).toBe('rascunho');
+      troca.loadingSalvar = true; expect(rascunhos.situacao).toBe('enviando'); troca.loadingSalvar = false;
+      rascunhos.descartados = true; expect(avisa()).toBeFalse(); rascunhos.descartados = false;
+      f.destroy(); expect(avisa()).toBeFalse(); expect(rascunhos.situacao).toBeNull();
     } finally { window.onbeforeunload = doKarma; }
   });
   it('envio sem confirmação que venceu: o contrato avisa até o usuário dizer que viu, e só então a entrada sai', () => {

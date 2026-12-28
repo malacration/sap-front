@@ -123,6 +123,7 @@ import { ImportacaoLancamentoComponent } from './sap/components/importacao-lanca
 import { GerarPdfComponent } from './sap/components/venda-futura/gerar-pdf/gerar-pdf.component';
 import { ServiceWorkerModule } from '@angular/service-worker';
 import { APP_CONFIG } from '../environments/environment';
+import { NovaVersaoComponent } from './core/nova-versao/nova-versao.component';
 import { OfflineStatusComponent } from './core/offline/offline-status/offline-status.component';
 import { OfflineHistoryComponent } from './core/offline/offline-history/offline-history.component';
 import { OfflineContextService } from './core/offline/offline-context.service';
@@ -238,6 +239,7 @@ registerLocaleData(localeBr);
     PixLinkComponent,
     PixPageComponent,
     ImportacaoLancamentoComponent,
+    NovaVersaoComponent,
     OfflineStatusComponent,
     OfflineHistoryComponent,
   ],

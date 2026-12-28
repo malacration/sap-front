@@ -1,5 +1,5 @@
 import { forkJoin, finalize, Subscription } from 'rxjs';
-import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject } from '@angular/core';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { Column } from '../../../../shared/components/table/column.model';
@@ -16,6 +16,7 @@ import { DevolucaoEntregaComponent } from '../devolucao-entrega/devolucao-entreg
 import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { chaveGuardada, entradaVenceu, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
+import { RascunhosAbertosService, SituacaoRascunho } from '../../../../core/nova-versao/rascunhos-abertos.service';
 import { RetiradaComponent } from '../retirada/retirada.component';
 import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
@@ -1109,10 +1110,18 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   /** Recarregar, fechar a aba ou sair do sistema nao passa pela rota: quem avisa e o navegador, com o texto dele. */
   @HostListener('window:beforeunload', ['$event']) avisarAntesDeFechar(evento: Event): void {
-    if ([this.retiradaConteudo, this.trocaConteudo].some(it => it?.temRascunho || it?.loadingSalvar)) evento.preventDefault();
+    if (this.situacaoDoRascunho && !this.rascunhos?.descartados) evento.preventDefault();
   }
 
+  private get situacaoDoRascunho(): SituacaoRascunho {
+    const conteudos = [this.retiradaConteudo, this.trocaConteudo];
+    return conteudos.some(it => it?.loadingSalvar) ? 'enviando' : conteudos.some(it => it?.temRascunho) ? 'rascunho' : null;
+  }
+  private rascunhos = inject(RascunhosAbertosService);
+  private deixarDeVigiar = this.rascunhos.vigiar(() => this.situacaoDoRascunho);
+
   ngOnDestroy(): void {
+    this.deixarDeVigiar?.();
     // sem o contrato por tras, o dialogo ficaria preso na tela
     this.dialogosBloqueados.forEach(m => m.closeModal());
     // nenhuma pergunta pode abrir, nem ficar aberta, depois de sair do contrato
