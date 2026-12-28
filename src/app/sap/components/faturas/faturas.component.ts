@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { FaturasService } from '../../service/fatura/faturas.service';
 import { ActionReturn } from '../../../shared/components/action/action.model';
 import { Fatura, FaturaDefinition } from '../../model/fatura/fatura.model';
@@ -20,7 +21,7 @@ import { AuthService } from '../../../shared/service/auth.service';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class FaturasComponent implements OnInit {
+export class FaturasComponent implements OnInit, OnDestroy {
   
   finalizado = false;
   faturas : Page<Fatura> = new Page();
@@ -31,6 +32,7 @@ export class FaturasComponent implements OnInit {
   definition = new FaturaDefinition().getFaturaDefinition();
   disableAvancar : boolean = false
   contatosOpcoes : Array<RadioItem>
+  private sessao : Subscription
 
   phoneNumber = this.configService.commercial_phone
 
@@ -44,9 +46,20 @@ export class FaturasComponent implements OnInit {
   }
 
   ngOnInit(){
-    if(localStorage.getItem("token") && this.authService.getId().length > 6){
+    // so o cliente que entrou por codigo tem CPF/CNPJ no token: com o de um funcionario a busca pelo cliente dava erro
+    if(this.authService.isCliente()){
       this.getCurrentBp()
     }
+    this.sessao = this.authService.loginChange$.subscribe(() => {
+      if(!this.authService.isCliente()){
+        this.loading = false
+        this.close()
+      }
+    })
+  }
+
+  ngOnDestroy(){
+    this.sessao?.unsubscribe()
   }
 
   buscarContatos(){
