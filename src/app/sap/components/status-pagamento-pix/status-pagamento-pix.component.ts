@@ -11,7 +11,7 @@ import { PixPagamentoStatus } from '../../service/pix.service';
 export class StatusPagamentoPixComponent {
   @Input() pagamento: PixPagamentoStatus;
 
-  /** Pago no banco sem baixa confirmada não é "Pago". Sem `situacaoBaixa`, vale só o que o banco respondeu. */
+  /** Pago no banco sem baixa confirmada não é "Pago". Sem `situacaoBaixa` (servidor anterior ao campo) fica "Pago": lá a consulta já fez ou conferiu a baixa. */
   get situacao(): { texto: string; classe: string } {
     if (!this.pagamento.paid) return { texto: 'Pendente', classe: 'text-warning' };
     switch (this.pagamento.situacaoBaixa) {
@@ -19,6 +19,8 @@ export class StatusPagamentoPixComponent {
         return { texto: 'Pago no banco. Precisa de conciliação manual: fale com o financeiro.', classe: 'text-warning' };
       case 'PENDENTE':
         return { texto: 'Pago no banco. A baixa no SAP ainda não foi confirmada.', classe: 'text-warning' };
+      case 'NAO_CONFERIDA':
+        return { texto: 'Pago no banco. A baixa no SAP não foi conferida aqui.', classe: 'text-info' };
       default:
         return { texto: 'Pago', classe: 'text-success' };
     }

@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
 import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 import { Page } from '../model/page.model';
@@ -31,8 +31,11 @@ export interface PixPagamentoStatus {
   originalAmount: number | null;
   paymentDate: string | null;
   paymentType: string;
-  /** O que aconteceu com a baixa no SAP. Ausente ou nulo = não se aplica, ou servidor anterior ao campo. */
-  situacaoBaixa?: 'BAIXADO' | 'CONCILIACAO_MANUAL' | 'PENDENTE' | null;
+  /**
+   * O que aconteceu com a baixa no SAP. Ausente ou nulo = não se aplica, ou servidor anterior ao campo.
+   * NAO_CONFERIDA é daqui, da consulta que só pergunta ao banco.
+   */
+  situacaoBaixa?: 'BAIXADO' | 'CONCILIACAO_MANUAL' | 'PENDENTE' | 'NAO_CONFERIDA' | null;
 }
 
 export interface SaldoPixPedido {
@@ -133,10 +136,11 @@ export class PixService {
     );
   }
 
-  /** Quem chama mostra o erro, sem o alerta global. */
+  /** Só pergunta ao banco: não confere nem faz a baixa no SAP. Quem chama mostra o erro, sem o alerta global. */
   consultarTransacao(reference: string): Observable<PixPagamentoStatus> {
     return this.hppCliente.get<PixPagamentoStatus>(`${this.url}/transaction/${reference}`,
-      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) });
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
+      .pipe(map(r => r && { ...r, situacaoBaixa: r.situacaoBaixa ?? 'NAO_CONFERIDA' }));
   }
 
   /** Quem chama mostra o erro, sem o alerta global. */

@@ -7,6 +7,7 @@ import { PixService } from '../../../../service/pix.service';
 import { SalesPersonService } from '../../../../service/sales-person.service';
 import { AlertService } from '../../../../../shared/service/alert.service';
 import { AuthService } from '../../../../../shared/service/auth.service';
+import { StatusPagamentoPixComponent } from '../../../status-pagamento-pix/status-pagamento-pix.component';
 import { DocumentListSingleComponent } from './single-document-list.component';
 
 describe('DocumentListSingleComponent - tela', () => {
@@ -65,6 +66,19 @@ describe('DocumentListSingleComponent - status do pagamento PIX', () => {
     falhar(aberto(), { status: 401 });
     expect(modal.closeModal).toHaveBeenCalledTimes(3); expect(alerta.atencao).toHaveBeenCalledTimes(2); expect(alerta.error).not.toHaveBeenCalled();
     expect(http.get.calls.allArgs().map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).toEqual([true, true, true]);
+  });
+
+  it('adiantamento encerrado: a consulta é só ao banco, e pago não aparece como baixado', () => {
+    const { c, http, respostas, consultar } = montar();
+    const texto = (data: any, resposta: any) => {
+      consultar(data); respostas[respostas.length - 1].next(resposta); respostas[respostas.length - 1].complete();
+      return Object.assign(new StatusPagamentoPixComponent(), { pagamento: c.pagamentoPixData }).situacao.texto;
+    };
+    for (const situacaoBaixa of [undefined, null]) expect(texto(pago(), { paid: true, situacaoBaixa })).toBe('Pago no banco. A baixa no SAP não foi conferida aqui.');
+    expect(http.get.calls.mostRecent().args[0]).toBe('/pix/transaction/ref');
+    expect(texto(pago(), { paid: false })).toBe('Pendente'); expect(texto(pago(), { paid: true, situacaoBaixa: 'BAIXADO' })).toBe('Pago');
+    // servidor anterior ao campo: a consulta do aberto faz ou confere a baixa, e "não foi conferida" seria falso
+    expect(texto(aberto(), { paid: true })).toBe('Pago');
   });
 
   it('consultar outra parcela abandona a anterior; sair da tela abandona a última', () => {

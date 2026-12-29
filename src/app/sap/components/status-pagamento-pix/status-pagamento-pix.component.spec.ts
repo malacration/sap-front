@@ -11,6 +11,7 @@ describe('StatusPagamentoPixComponent', () => {
   it('pago no banco sem baixa confirmada não aparece como "Pago"', () => {
     expect(status({ paid: true, situacaoBaixa: 'CONCILIACAO_MANUAL' })).toEqual(['Pago no banco. Precisa de conciliação manual: fale com o financeiro.', 'text-warning']);
     expect(status({ paid: true, situacaoBaixa: 'PENDENTE' })).toEqual(['Pago no banco. A baixa no SAP ainda não foi confirmada.', 'text-warning']);
+    expect(status({ paid: true, situacaoBaixa: 'NAO_CONFERIDA' })).toEqual(['Pago no banco. A baixa no SAP não foi conferida aqui.', 'text-info']);
     expect(status({ paid: true, situacaoBaixa: 'BAIXADO' })).toEqual(['Pago', 'text-success']);
   });
 
@@ -19,6 +20,6 @@ describe('StatusPagamentoPixComponent', () => {
       expect(status({ paid: true, situacaoBaixa })).toEqual(['Pago', 'text-success']);
       expect(status({ paid: false, situacaoBaixa })).toEqual(['Pendente', 'text-warning']);
     }
-    expect(status({ paid: false, situacaoBaixa: 'PENDENTE' })).toEqual(['Pendente', 'text-warning']);
+    for (const situacaoBaixa of ['PENDENTE', 'NAO_CONFERIDA']) expect(status({ paid: false, situacaoBaixa })).toEqual(['Pendente', 'text-warning']);
   });
 });

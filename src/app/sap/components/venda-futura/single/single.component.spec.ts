@@ -1,6 +1,7 @@
 import { EntregaPendenteBaixa } from '../../../model/venda/entrega-pendente-baixa';
 import { RascunhosAbertosService } from '../../../../core/nova-versao/rascunhos-abertos.service';
 import { apagarGuardadosVencidos, chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
+import { StatusPagamentoPixComponent } from '../../status-pagamento-pix/status-pagamento-pix.component';
 import { VendaFuturaSingleComponent } from './single.component';
 import { LinhaItem, VendaFutura } from '../../../model/venda/venda-futura';
 import { BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
@@ -1006,6 +1007,14 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.modalPagamentoPix.closeModal).toHaveBeenCalledTimes(3); expect(c.alertService.atencao).toHaveBeenCalledTimes(2);
       expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).not.toHaveBeenCalled();
       expect(http.get.calls.allArgs().map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).toEqual([true, true, true]);
+    });
+    it('adiantamento encerrado: a consulta é só ao banco, e pago não aparece como baixado', () => {
+      const { c, respostas } = montar();
+      const texto = (boleto: BoletoVf) => {
+        c.consultarPix(boleto); respostas[respostas.length - 1].next({ paid: true }); respostas[respostas.length - 1].complete();
+        return Object.assign(new StatusPagamentoPixComponent(), { pagamento: c.pagamentoPixData }).situacao.texto;
+      };
+      expect(texto(pago)).toBe('Pago no banco. A baixa no SAP não foi conferida aqui.'); expect(texto(aberto)).toBe('Pago');
     });
     it('consultar outra parcela abandona a anterior, que não aparece nem fecha o diálogo; sucesso relê os adiantamentos', () => {
       const { c, respostas } = montar();
