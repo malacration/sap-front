@@ -116,6 +116,7 @@ import { DevolucaoEntregaComponent } from './sap/components/venda-futura/devoluc
 import { DescontoComponent } from './sap/components/document/desconto/desconto.component';
 import { GerarPixComponent } from './shared/components/gerar-pix/gerar-pix.component';
 import { PixLinkComponent } from './shared/components/pix-link/pix-link.component';
+import { StatusPagamentoPixComponent } from './sap/components/status-pagamento-pix/status-pagamento-pix.component';
 import { PixPageComponent } from './modulos/financeiro/pix-page/pix-page.component';
 import { ImportacaoLancamentoComponent } from './sap/components/importacao-lancamento/importacao-lancamento.component';
 import { GerarPdfComponent } from './sap/components/venda-futura/gerar-pdf/gerar-pdf.component';
@@ -233,6 +234,7 @@ registerLocaleData(localeBr);
     DevolucaoEntregaComponent,
     GerarPixComponent,
     PixLinkComponent,
+    StatusPagamentoPixComponent,
     PixPageComponent,
     ImportacaoLancamentoComponent,
     NovaVersaoComponent,

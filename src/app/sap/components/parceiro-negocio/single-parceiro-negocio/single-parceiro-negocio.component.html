@@ -594,42 +594,7 @@
 
   <app-modal #modalPagamentoPix [title]="'Status do Pagamento PIX'" modalSize="lg">
     @if (pagamentoPixData) {
-      <div class="p-2">
-        <div class="mb-1"><strong>TxId:</strong> {{ pagamentoPixData.txId }}</div>
-        <div class="mb-1">
-          <strong>Status:</strong>
-          <span [ngClass]="pagamentoPixData.paid ? 'text-success' : 'text-warning'">
-            {{ pagamentoPixData.paid ? 'Pago' : 'Pendente' }}
-          </span>
-        </div>
-        <div class="mb-1">
-          <strong>Valor original:</strong>
-          @if (pagamentoPixData.originalAmount != null) {
-            <span>
-              {{ pagamentoPixData.originalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-            </span>
-          } @else {
-            -
-          }
-        </div>
-        @if (pagamentoPixData.receivedAmount != null) {
-          <div class="mb-1">
-            <strong>Valor recebido:</strong>
-            {{ pagamentoPixData.receivedAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-          </div>
-        }
-        <div class="mb-1">
-          <strong>Data do pagamento:</strong>
-          @if (pagamentoPixData.paymentDate) {
-            <span>
-              {{ pagamentoPixData.paymentDate | date:'dd/MM/yyyy HH:mm' }}
-            </span>
-          } @else {
-            -
-          }
-        </div>
-        <div class="mb-1"><strong>Tipo:</strong> {{ pagamentoPixData.paymentType }}</div>
-      </div>
+      <app-status-pagamento-pix [pagamento]="pagamentoPixData"></app-status-pagamento-pix>
     }
   </app-modal>
 

@@ -31,6 +31,8 @@ export interface PixPagamentoStatus {
   originalAmount: number | null;
   paymentDate: string | null;
   paymentType: string;
+  /** O que aconteceu com a baixa no SAP. Ausente ou nulo = não se aplica, ou servidor anterior ao campo. */
+  situacaoBaixa?: 'BAIXADO' | 'CONCILIACAO_MANUAL' | 'PENDENTE' | null;
 }
 
 export interface PixAdiantamentoResponse {

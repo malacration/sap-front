@@ -9,8 +9,8 @@ import { AlertService } from '../../../../../shared/service/alert.service';
 import { AuthService } from '../../../../../shared/service/auth.service';
 import { DocumentListSingleComponent } from './single-document-list.component';
 
-describe('DocumentListSingleComponent - Mapa de Relações', () => {
-  function mapa(papeis: string[], tipo: string | null): Element | null {
+describe('DocumentListSingleComponent - tela', () => {
+  function tela(papeis: string[], tipo: string | null) {
     TestBed.resetTestingModule().configureTestingModule({
       declarations: [DocumentListSingleComponent], schemas: [NO_ERRORS_SCHEMA],
       providers: [
@@ -22,8 +22,14 @@ describe('DocumentListSingleComponent - Mapa de Relações', () => {
     f.componentInstance.selectedDocumentList = Object.assign(new DocumentList(), { DocEntry: 1, DocObjectCode: 'oInvoices', DocumentLines: [] });
     f.componentInstance.mapaRelacoesTipo = tipo;
     f.detectChanges();
-    return f.nativeElement.querySelector('app-mapa-relacoes-modal-button');
+    return f;
   }
+  const mapa = (papeis: string[], tipo: string | null): Element | null => tela(papeis, tipo).nativeElement.querySelector('app-mapa-relacoes-modal-button');
+
+  it('a resposta da consulta do PIX aparece no diálogo', () => {
+    const f = tela([], null); const pagamento = f.componentInstance.pagamentoPixData = { txId: 'a', paid: true } as any; f.detectChanges();
+    expect(f.nativeElement.querySelector('app-status-pagamento-pix').pagamento).toBe(pagamento);
+  });
 
   it('admin e vendedor_admin veem o botão, e só nos documentos que têm mapa', () => {
     for (const papel of ['admin', 'vendedor_admin']) {
