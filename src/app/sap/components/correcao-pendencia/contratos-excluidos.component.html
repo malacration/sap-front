@@ -44,6 +44,9 @@
                 <td class="text-right">{{c.documentosPulados}}</td>
                 <td style="min-width: 260px; max-width: 460px;">
                   <span class="badge" [ngClass]="situacoes[situacao(c)].classe">{{situacoes[situacao(c)].texto}}</span>
+                  @if (c.resolvidoPor && !c.liberado) {
+                    <div><small>Resolvido pela correção {{c.resolvidoPor}}, na lista de correções; não precisa de decisão.</small></div>
+                  }
                   @if (c.correcoesPendentes.length) {
                     <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>
                   }
@@ -72,8 +75,8 @@
                   @if (podeRegistrar(c)) {
                     <div class="mt-2">
                       <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="ocupado" (click)="registrar(c)"
-                        [attr.aria-label]="(c.decisao ? 'Aceitar as correções marcadas do contrato ' : 'Registrar decisão e liberar o contrato ') + c.contrato">
-                        {{registrando === c.contrato ? 'Registrando...' : c.decisao ? 'Aceitar correções marcadas' : 'Registrar decisão e liberar contrato'}}
+                        [attr.aria-label]="(soAceita(c) ? 'Aceitar as correções marcadas do contrato ' : 'Registrar decisão e liberar o contrato ') + c.contrato">
+                        {{registrando === c.contrato ? 'Registrando...' : soAceita(c) ? 'Aceitar correções marcadas' : 'Registrar decisão e liberar contrato'}}
                       </button>
                     </div>
                   }

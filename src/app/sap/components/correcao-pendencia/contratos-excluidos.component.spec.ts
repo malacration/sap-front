@@ -66,6 +66,31 @@ describe('ContratosExcluidosComponent', () => {
     expect([1, 2, 3, 4].map(n => !!linha(n).querySelector('button'))).toEqual([true, false, false, false]);
   });
 
+  it('contrato que uma correção resolve: diz qual e não oferece decisão; sem o campo (servidor antigo), oferece', async () => {
+    const resolvidoPor = 'C13-55295', correcoesPendentes = [resolvidoPor];
+    service.contratosExcluidos.and.returnValue(of([
+      excluido(22, { resolvidoPor, correcoesPendentes }), excluido(23, { resolvidoPor, liberado: true }),
+      excluido(24, { resolvidoPor: null }), excluido(25)]));
+    await c.consultar();
+    expect(linha(22).querySelector('.badge')!.textContent).toBe('Aguardando correção');
+    expect(linha(22).textContent).toContain('Resolvido pela correção C13-55295'); expect(linha(22).querySelector('button')).toBeNull();
+    expect(linha(23).querySelector('.badge')!.textContent).toBe('Liberado'); expect(linha(23).textContent).not.toContain('Resolvido pela');
+    for (const n of [24, 25]) expect(linha(n).querySelector('button')!.textContent).toContain('Registrar decisão e liberar contrato');
+    await c.registrar(c.contratos.find(x => x.contrato === 22)!); expect(alert.confirmWithInput).not.toHaveBeenCalled();
+  });
+
+  it('contrato que uma correção resolve, feita à mão no SAP: só aceita a correção marcada', async () => {
+    service.contratosExcluidos.and.returnValue(of([excluido(22, { resolvidoPor: 'C13-55295', correcoesPendentes: ['C13-55295'], correcoesDivergentes: ['C13-55295'] })]));
+    await c.consultar();
+    expect(linha(22).querySelector('button')!.textContent).toContain('Aceitar correções marcadas');
+    await c.registrar(c.contratos[0]); expect(alert.confirmWithInput).not.toHaveBeenCalled();
+    expect(linha(22).querySelector('.alert-warning')!.textContent).toContain('não precisa de decisão. Marque as correções');
+    linha(22).querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    gravara(excluido(22, { resolvidoPor: 'C13-55295', liberado: true })); await c.registrar(c.contratos[0]);
+    expect(alert.confirmWithInput.calls.mostRecent().args[0]).toContain('Aceitar as correções marcadas');
+    expect(service.liberarContrato).toHaveBeenCalledOnceWith(22, 'Sobra devolvida ao cliente', ['C13-55295']);
+  });
+
   it('avisa que não tem volta e quem vê o texto, envia limpo, acompanha o registro e mostra a decisão que está na lista', async () => {
     const deOutro = { ...decisao(1), nome: 'Outra Pessoa', motivo: 'Decidido antes' };
     await c.consultar(); gravara(excluido(1, { decisao: deOutro, liberado: true })); await c.registrar(c.contratos[0]);

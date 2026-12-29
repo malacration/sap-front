@@ -27,6 +27,8 @@ export interface ContratoExcluido {
   correcoesDivergentes: string[];
   /** Terminadas no SAP, sem nada a fazer: falta só a linha do histórico, que as rotinas gravam. Até lá `liberado` é false. */
   correcoesSemRegistro?: string[];
+  /** Correção da lista que resolve o contrato, no lugar de uma decisão escrita. O servidor antigo não manda. */
+  resolvidoPor?: string | null;
   /** Notas e devoluções que as rotinas estão pulando agora. */
   documentosPulados: number;
 }
