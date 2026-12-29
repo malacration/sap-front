@@ -469,8 +469,10 @@ export class TrocaComponent implements OnInit, OnDestroy {
       next: resposta => {
         this.loadingSalvar = false
         this.esquecerTroca()
-        const avisos = resposta?.avisos?.length ? `\nAtenção:\n${resposta.avisos.map(a => '• ' + a).join('\n')}` : ''
-        this.alertService.info(`${sucesso} Os adiantamentos foram ajustados conforme a prévia.${avisos}`).then(() =>{
+        const mensagem = `${sucesso} Os adiantamentos foram ajustados conforme a prévia.`
+        const avisos = (resposta?.avisos ?? []).map(a => `\n• ${a}`).join('')
+        const alerta = avisos ? this.alertService.atencao(mensagem + avisos) : this.alertService.info(mensagem)
+        alerta.then(() =>{
           this.closeModal.emit()
           this.eventoTrocou.emit()
         })

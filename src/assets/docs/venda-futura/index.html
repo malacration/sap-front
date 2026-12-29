@@ -528,7 +528,8 @@
               <li>O sistema mostra o <strong>Resultado financeiro</strong> (acréscimo ou
                 redução de valor).</li>
               <li>Clique em <span class="btnex btnex--primary">Confirmar troca dos produtos</span>.
-                Sucesso: <em>”Troca realizada com sucesso. Os adiantamentos foram ajustados conforme a prévia.”</em></li>
+                Sucesso: <em>”Troca realizada com sucesso. Os adiantamentos foram ajustados conforme a prévia.”</em>
+                Se a troca criar adiantamento, a mensagem avisa que ele está <strong>sem boleto</strong>: peça à cobrança para gerar.</li>
             </ol>
             <figure class="shot">
               <img class="shot__img" src="img/troca.png" alt="Modal Troca de Produtos com os produtos a remover e a incluir">
@@ -538,7 +539,7 @@
               <div class="callout__title">Atenção, Vendedor!</div>
               <ul>
                 <li>Se a troca <strong>aumentar</strong> o valor, a diferença será cobrada
-                  em um <strong>novo boleto</strong>, com o <strong>mesmo vencimento do último
+                  em um <strong>novo adiantamento</strong>, com o <strong>mesmo vencimento do último
                   adiantamento em aberto</strong>. Se não houver adiantamento em aberto, ou se o último
                   já venceu, vale a <strong>condição de pagamento do contrato a partir de hoje</strong>,
                   que pode gerar mais de uma parcela. A prévia mostra os vencimentos. Se o cliente quiser outras
@@ -549,8 +550,10 @@
                   valor adicional em um contrato separado.</li>
                 <li>Se a troca <strong>reduzir</strong> o valor, só adiantamentos
                   <strong>em aberto e sem pagamento</strong> são devolvidos, e o saldo sai em um
-                  <strong>novo boleto</strong> com o vencimento original. Avise o cliente sobre os
+                  <strong>novo adiantamento</strong> com o vencimento original. Avise o cliente sobre os
                   novos títulos.</li>
+                <li>A troca cria o adiantamento, mas <strong>não gera o boleto</strong> dele: quem gera é a
+                  <strong>cobrança</strong>. Sem isso o cliente fica sem o boleto para pagar.</li>
               </ul>
             </div>
             <div class="callout callout--danger">

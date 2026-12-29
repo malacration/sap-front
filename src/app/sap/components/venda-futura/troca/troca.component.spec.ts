@@ -514,15 +514,15 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(alertas[0]).toContain('Produtos removidos do contrato.');
   });
 
-  it('sucesso mostra os avisos do back; sem avisos, ou na resposta antiga, so a mensagem de sempre', () => {
+  it('sucesso com avisos do back pede atencao; sem avisos, ou na resposta antiga, so a mensagem de sempre', () => {
     const gravar = (resposta: any) => {
       troca.trocar.and.returnValue(of(resposta)); retirar(); component.carregarPrevia().subscribe(); component.salvarPedido();
-      return alertas[alertas.length - 1];
     };
     const padrao = 'Produtos removidos do contrato. Os adiantamentos foram ajustados conforme a prévia.';
-    expect(gravar({ respostas: [{}], avisos: ['O adiantamento 77 foi criado sem boleto.', 'O adiantamento 78 foi criado sem boleto.'] }))
-      .toBe(`${padrao}\nAtenção:\n• O adiantamento 77 foi criado sem boleto.\n• O adiantamento 78 foi criado sem boleto.`);
-    for (const resposta of [{ respostas: [{}], avisos: [] }, [{}], [], null]) expect(gravar(resposta)).withContext(JSON.stringify(resposta)).toBe(padrao);
+    gravar({ respostas: [{}], avisos: ['O adiantamento 77 foi criado sem boleto.', 'O adiantamento 78 foi criado sem boleto.'] });
+    expect(avisos).toHaveBeenCalledOnceWith(`${padrao}\n• O adiantamento 77 foi criado sem boleto.\n• O adiantamento 78 foi criado sem boleto.`); expect(alertas).toEqual([]);
+    const semAvisos = [{ respostas: [{}], avisos: [] }, [{}], [], null];
+    semAvisos.forEach(gravar); expect(alertas).toEqual(semAvisos.map(() => padrao)); expect(avisos).toHaveBeenCalledTimes(1);
   });
 
   it('mostra a regiao e a localidade usadas na tabela de frete', () => {
