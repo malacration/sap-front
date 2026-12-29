@@ -11,6 +11,7 @@ import { AdiantamentoContratoService } from '../../../service/adiantamento-contr
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { defer, of, throwError, Subject } from 'rxjs';
+import { SCREEN_SHOWS_ERRORS } from '../../../../interceptors/error.interceptor';
 import { aguardarPrevia } from '../../../service/aguardar-operacao';
 import { CommonModule } from '@angular/common';
 import { GerarPdfComponent } from '../gerar-pdf/gerar-pdf.component';
@@ -983,6 +984,38 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
     const [texto] = c.alertService.error.calls.mostRecent().args;
     expect(texto).toContain('Período fechado'); expect(texto).toContain('pode ter sido gravada');
     expect(c.recarregar).toHaveBeenCalledTimes(1); expect(c.alertService.atencao).not.toHaveBeenCalled(); expect(c.vinculandoDevolucao).toBeFalse();
+  });
+  describe('consultar PIX', () => {
+    const [aberto, pago] = [{ DocEntry: 1, InstallmentId: 1, DocStatus: 'O' }, { DocEntry: 2, InstallmentId: 1, DocStatus: 'C', U_pix_reference: 'ref' }] as BoletoVf[];
+    const montar = () => {
+      const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.pixConsultandoMap = {}; const respostas: Subject<any>[] = [];
+      c.modalPagamentoPix = jasmine.createSpyObj('ModalComponent', ['openModal', 'closeModal']); c.alertService = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']);
+      c.recarregarBoletosBackground = jasmine.createSpy('recarregar');
+      const http = { get: jasmine.createSpy('get').and.callFake(() => { const r = new Subject<any>(); respostas.push(r); return r; }) };
+      c.pixService = new PixService({ getHost: () => '' } as any, http as any);
+      return { c, http, respostas };
+    };
+    it('erro fecha o diálogo e mostra um só alerta, com o motivo do servidor; 401 é do interceptor', () => {
+      const { c, http, respostas } = montar();
+      const falhar = (boleto: BoletoVf, erro: any) => { c.consultarPix(boleto); respostas[respostas.length - 1].error(erro); expect(c.pagamentoPixLoading).toBeFalse(); expect(c.isConsultando(boleto)).toBeFalse(); };
+      falhar(aberto, { status: 403, error: { mensagem: 'Sem acesso a este contrato.' } });
+      expect(c.modalPagamentoPix.closeModal).toHaveBeenCalledTimes(1); expect(c.alertService.atencao).toHaveBeenCalledOnceWith('Sem acesso a este contrato.');
+      falhar(pago, { status: 504, error: null });
+      expect(c.alertService.atencao.calls.mostRecent().args[0]).toBe('Não foi possível consultar o pagamento. Tente novamente.');
+      falhar(aberto, { status: 401 });
+      expect(c.modalPagamentoPix.closeModal).toHaveBeenCalledTimes(3); expect(c.alertService.atencao).toHaveBeenCalledTimes(2);
+      expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).not.toHaveBeenCalled();
+      expect(http.get.calls.allArgs().map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).toEqual([true, true, true]);
+      c.pixService.checarPixAdiantamento(1, 1).subscribe(); c.pixService.consultarTransacao('ref').subscribe();
+      expect(http.get.calls.allArgs().slice(3).map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).withContext('as outras telas seguem com o alerta global').toEqual([false, false]);
+    });
+    it('consultar outra parcela abandona a anterior, que não aparece nem fecha o diálogo; sucesso relê os adiantamentos', () => {
+      const { c, respostas } = montar();
+      c.consultarPix(aberto); c.consultarPix(pago);
+      expect(respostas[0].observed).toBeFalse(); expect(c.isConsultando(aberto)).toBeFalse(); expect(c.isConsultando(pago)).toBeTrue();
+      respostas[1].next({ txId: 'b' }); respostas[1].complete();
+      expect(c.pagamentoPixData.txId).toBe('b'); expect(c.modalPagamentoPix.closeModal).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    });
   });
   it('gerar PIX: um só alerta; sem resposta, relê os adiantamentos', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };

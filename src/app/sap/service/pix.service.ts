@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 import { Page } from '../model/page.model';
 
 export interface PixGeradoItem {
@@ -119,16 +120,21 @@ export class PixService {
     );
   }
 
-  consultarTransacao(reference: string): Observable<PixPagamentoStatus> {
-    return this.hppCliente.get<PixPagamentoStatus>(`${this.url}/transaction/${reference}`);
+  /** `erroNaTela`: quem chama mostra o erro, sem o alerta global. */
+  consultarTransacao(reference: string, erroNaTela = false): Observable<PixPagamentoStatus> {
+    return this.hppCliente.get<PixPagamentoStatus>(`${this.url}/transaction/${reference}`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, erroNaTela) });
   }
 
+  /** `erroNaTela`: quem chama mostra o erro, sem o alerta global. */
   checarPixAdiantamento(
     docEntry: number | string,
-    parcela: number | string
+    parcela: number | string,
+    erroNaTela = false
   ): Observable<PixPagamentoStatus> {
     return this.hppCliente.get<PixPagamentoStatus>(
-      `${this.url}/checar-chave/docType/oDownPayments/docEntry/${docEntry}/parcela/${parcela}`
+      `${this.url}/checar-chave/docType/oDownPayments/docEntry/${docEntry}/parcela/${parcela}`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, erroNaTela) }
     );
   }
 

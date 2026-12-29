@@ -421,25 +421,30 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     });
   }
 
+  private consultaPix: Subscription;
+
   consultarPix(boleto: BoletoVf): void {
     const key = this.pixKey(boleto);
-    this.pixConsultandoMap[key] = true;
+    // o dialogo e um so: a resposta de outra parcela nao pode aparecer nele, nem fecha-lo
+    this.consultaPix?.unsubscribe();
+    this.pixConsultandoMap = { [key]: true };
     this.pagamentoPixLoading = true;
     this.pagamentoPixData = null;
     this.modalPagamentoPix.openModal();
 
     const consulta$ = boleto.DocStatus === 'O'
-      ? this.pixService.checarPixAdiantamento(boleto.DocEntry, boleto.InstallmentId)
-      : this.pixService.consultarTransacao(boleto.U_pix_reference);
+      ? this.pixService.checarPixAdiantamento(boleto.DocEntry, boleto.InstallmentId, true)
+      : this.pixService.consultarTransacao(boleto.U_pix_reference, true);
 
-    consulta$.subscribe({
+    this.consultaPix = consulta$.subscribe({
       next: (response) => {
         this.pagamentoPixData = response;
       },
-      error: () => {
+      error: err => {
         this.pixConsultandoMap[key] = false;
         this.pagamentoPixLoading = false;
-        this.alertService.info('Erro ao consultar pagamento. Tente novamente.');
+        this.modalPagamentoPix.closeModal();
+        if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, 'Não foi possível consultar o pagamento. Tente novamente.'));
       },
       complete: () => {
         this.pixConsultandoMap[key] = false;
@@ -1184,6 +1189,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.consultaEqualizacao?.unsubscribe();
     this.consultaEncerramento?.unsubscribe();
     this.consultaEmissao?.unsubscribe();
+    this.consultaPix?.unsubscribe();
   }
 
   /** Mostra o que sera devolvido antes de confirmar; o backend confere tudo de novo e a operacao pode ser repetida. */
