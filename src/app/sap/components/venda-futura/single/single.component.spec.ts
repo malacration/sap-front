@@ -1006,8 +1006,6 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.modalPagamentoPix.closeModal).toHaveBeenCalledTimes(3); expect(c.alertService.atencao).toHaveBeenCalledTimes(2);
       expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).not.toHaveBeenCalled();
       expect(http.get.calls.allArgs().map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).toEqual([true, true, true]);
-      c.pixService.checarPixAdiantamento(1, 1).subscribe(); c.pixService.consultarTransacao('ref').subscribe();
-      expect(http.get.calls.allArgs().slice(3).map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).withContext('as outras telas seguem com o alerta global').toEqual([false, false]);
     });
     it('consultar outra parcela abandona a anterior, que não aparece nem fecha o diálogo; sucesso relê os adiantamentos', () => {
       const { c, respostas } = montar();

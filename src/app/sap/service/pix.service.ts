@@ -120,21 +120,20 @@ export class PixService {
     );
   }
 
-  /** `erroNaTela`: quem chama mostra o erro, sem o alerta global. */
-  consultarTransacao(reference: string, erroNaTela = false): Observable<PixPagamentoStatus> {
+  /** Quem chama mostra o erro, sem o alerta global. */
+  consultarTransacao(reference: string): Observable<PixPagamentoStatus> {
     return this.hppCliente.get<PixPagamentoStatus>(`${this.url}/transaction/${reference}`,
-      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, erroNaTela) });
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) });
   }
 
-  /** `erroNaTela`: quem chama mostra o erro, sem o alerta global. */
+  /** Quem chama mostra o erro, sem o alerta global. */
   checarPixAdiantamento(
     docEntry: number | string,
-    parcela: number | string,
-    erroNaTela = false
+    parcela: number | string
   ): Observable<PixPagamentoStatus> {
     return this.hppCliente.get<PixPagamentoStatus>(
       `${this.url}/checar-chave/docType/oDownPayments/docEntry/${docEntry}/parcela/${parcela}`,
-      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, erroNaTela) }
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }
     );
   }
 

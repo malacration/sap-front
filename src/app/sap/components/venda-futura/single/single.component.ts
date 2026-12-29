@@ -433,8 +433,8 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.modalPagamentoPix.openModal();
 
     const consulta$ = boleto.DocStatus === 'O'
-      ? this.pixService.checarPixAdiantamento(boleto.DocEntry, boleto.InstallmentId, true)
-      : this.pixService.consultarTransacao(boleto.U_pix_reference, true);
+      ? this.pixService.checarPixAdiantamento(boleto.DocEntry, boleto.InstallmentId)
+      : this.pixService.consultarTransacao(boleto.U_pix_reference);
 
     this.consultaPix = consulta$.subscribe({
       next: (response) => {

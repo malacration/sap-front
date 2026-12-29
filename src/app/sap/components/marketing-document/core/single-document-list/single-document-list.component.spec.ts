@@ -1,5 +1,7 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { SCREEN_SHOWS_ERRORS } from '../../../../../interceptors/error.interceptor';
 import { DocumentList } from '../../../../model/markting/document-list';
 import { PixService } from '../../../../service/pix.service';
 import { SalesPersonService } from '../../../../service/sales-person.service';
@@ -27,5 +29,43 @@ describe('DocumentListSingleComponent - Mapa de Relações', () => {
     expect(mapa(['admin'], 'pedido')).not.toBeNull();
     expect(mapa(['admin'], null)).toBeNull();
     for (const papel of ['vendedor', 'vendedor_admin', 'cobranca']) expect(mapa([papel], 'pedido')).withContext(papel).toBeNull();
+  });
+});
+
+describe('DocumentListSingleComponent - status do pagamento PIX', () => {
+  const montar = () => {
+    const respostas: Subject<any>[] = [];
+    const http = { get: jasmine.createSpy('get').and.callFake(() => { const r = new Subject<any>(); respostas.push(r); return r; }) };
+    const alerta = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']);
+    const c = new DocumentListSingleComponent(new PixService({ getHost: () => '' } as any, http as any), alerta, {} as any, {} as any);
+    const modal = c.modalPagamentoPix = jasmine.createSpyObj('ModalComponent', ['openModal', 'closeModal']);
+    const consultar = (data: any) => { const acao: any = { type: 'consultar-status-pix-adiantamento', data }; c.action(acao); return acao; };
+    return { c, http, alerta, modal, respostas, consultar };
+  };
+  const aberto = () => ({ Status: 'bost_Open', DocEntry: 1, InstallmentId: 1 });
+  const pago = () => ({ Status: 'bost_Close', U_pix_reference: 'ref' });
+
+  it('erro fecha o diálogo e mostra um só alerta, com o motivo do servidor; 401 é do interceptor', () => {
+    const { c, http, alerta, modal, respostas, consultar } = montar();
+    const falhar = (data: any, erro: any) => {
+      const acao = consultar(data); expect(c.pagamentoPixLoading).toBeTrue(); respostas[respostas.length - 1].error(erro);
+      expect([c.pagamentoPixLoading, acao.carregando, data.checkingStatus]).toEqual([false, false, false]);
+    };
+    falhar(aberto(), { status: 403, error: { mensagem: 'Sem acesso a este pedido.' } });
+    expect(modal.closeModal).toHaveBeenCalledTimes(1); expect(alerta.atencao).toHaveBeenCalledOnceWith('Sem acesso a este pedido.');
+    falhar(pago(), { status: 504, error: null });
+    expect(alerta.atencao.calls.mostRecent().args[0]).toBe('Não foi possível consultar o status do pagamento PIX.');
+    falhar(aberto(), { status: 401 });
+    expect(modal.closeModal).toHaveBeenCalledTimes(3); expect(alerta.atencao).toHaveBeenCalledTimes(2); expect(alerta.error).not.toHaveBeenCalled();
+    expect(http.get.calls.allArgs().map(a => a[1].context.get(SCREEN_SHOWS_ERRORS))).toEqual([true, true, true]);
+  });
+
+  it('consultar outra parcela abandona a anterior; sair da tela abandona a última', () => {
+    const { c, modal, respostas, consultar } = montar();
+    const primeira = consultar(aberto()); const segunda = consultar(pago());
+    expect(respostas[0].observed).toBeFalse(); expect([primeira.carregando, segunda.carregando, c.pagamentoPixLoading]).toEqual([false, true, true]);
+    respostas[1].next({ txId: 'b' }); respostas[1].complete();
+    expect(c.pagamentoPixData.txId).toBe('b'); expect(c.pagamentoPixLoading).toBeFalse(); expect(modal.closeModal).not.toHaveBeenCalled();
+    consultar(aberto()); c.ngOnDestroy(); expect(respostas[2].observed).toBeFalse();
   });
 });

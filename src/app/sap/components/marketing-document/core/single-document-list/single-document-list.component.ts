@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DocumentInstallment, DocumentLines, DocumentList } from '../../../../model/markting/document-list';
 import { Column } from '../../../../../shared/components/table/column.model';
 import { DocumentService } from '../documento.service';
@@ -13,8 +13,9 @@ import { Page } from '../../../../model/page.model';
 import { Icons } from '../../../../../shared/icons';
 import { SalesPersonService } from '../../../../service/sales-person.service';
 import { SalesPerson } from '../../../../model/sales-person/sales-person';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { forkJoin, of, Subscription } from 'rxjs';
+import { catchError, finalize } from 'rxjs/operators';
+import { mensagemErroVendaFutura, semSessao } from '../../../venda-futura/mensagem-erro';
 
 @Component({
     selector: 'app-document-list-single',
@@ -23,7 +24,7 @@ import { catchError } from 'rxjs/operators';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class DocumentListSingleComponent implements OnInit {
+export class DocumentListSingleComponent implements OnInit, OnDestroy {
 
   readonly icons = Icons;
 
@@ -88,6 +89,10 @@ export class DocumentListSingleComponent implements OnInit {
     }
     if (this.isPedidoVenda)
       this.loadPixAdiantamentos();
+  }
+
+  ngOnDestroy(): void {
+    this.consultaPix?.unsubscribe();
   }
 
   voltar(){
@@ -228,6 +233,8 @@ export class DocumentListSingleComponent implements OnInit {
     });
   }
 
+  private consultaPix: Subscription;
+
   private consultarStatusPagamento(action: ActionReturn) {
     const item = action.data as PixAdiantamento;
     const status = item.Status ?? item.status;
@@ -244,6 +251,8 @@ export class DocumentListSingleComponent implements OnInit {
       return;
     }
 
+    // o dialogo e um so: a resposta de outra parcela nao pode aparecer nele, nem fecha-lo
+    this.consultaPix?.unsubscribe();
     action.carregando = true;
     item.checkingStatus = true;
     this.pagamentoPixLoading = true;
@@ -254,20 +263,17 @@ export class DocumentListSingleComponent implements OnInit {
       ? this.pixService.checarPixAdiantamento(docEntry, installmentId)
       : this.pixService.consultarTransacao(item.U_pix_reference);
 
-    consulta$.subscribe({
+    this.consultaPix = consulta$.pipe(finalize(() => {
+      action.carregando = false;
+      item.checkingStatus = false;
+      this.pagamentoPixLoading = false;
+    })).subscribe({
       next: (response) => {
         this.pagamentoPixData = response;
       },
-      error: () => {
-        action.carregando = false;
-        item.checkingStatus = false;
-        this.pagamentoPixLoading = false;
-        this.alertService.error('Não foi possível consultar o status do pagamento PIX.');
-      },
-      complete: () => {
-        action.carregando = false;
-        item.checkingStatus = false;
-        this.pagamentoPixLoading = false;
+      error: err => {
+        this.modalPagamentoPix.closeModal();
+        if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, 'Não foi possível consultar o status do pagamento PIX.'));
       }
     });
   }
