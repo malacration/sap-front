@@ -7,7 +7,7 @@
   <i class="fas fa-project-diagram"></i> {{label}}
 </button>
 
-<app-modal #mapaRelacoesModal [title]="'Mapa de Relações'" [showHeader]="false" modalSize="xl">
+<app-modal #mapaRelacoesModal [title]="'Mapa de Relações'" [showHeader]="false" modalSize="xl" (showChange)="aberto = $event">
   <button type="button" class="btn btn-sm btn-light btn-fechar-mapa-relacoes" title="Fechar" (click)="mapaRelacoesModal.closeModal()">
     <i class="fas fa-times"></i>
   </button>
