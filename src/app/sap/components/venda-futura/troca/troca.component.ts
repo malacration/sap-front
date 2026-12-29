@@ -466,10 +466,11 @@ export class TrocaComponent implements OnInit, OnDestroy {
     pedido.previaEsperada = { diferencaTotal: p.diferencaTotal, freteNovo: p.freteNovo, assinatura: p.assinatura ?? '' }
     this.previaMudouNaConfirmacao = false
     this.trocaService.trocar(pedido).subscribe({
-      next: () => {
+      next: resposta => {
         this.loadingSalvar = false
         this.esquecerTroca()
-        this.alertService.info(`${sucesso} Os adiantamentos foram ajustados conforme a prévia.`).then(() =>{
+        const avisos = resposta?.avisos?.length ? `\nAtenção:\n${resposta.avisos.map(a => '• ' + a).join('\n')}` : ''
+        this.alertService.info(`${sucesso} Os adiantamentos foram ajustados conforme a prévia.${avisos}`).then(() =>{
           this.closeModal.emit()
           this.eventoTrocou.emit()
         })

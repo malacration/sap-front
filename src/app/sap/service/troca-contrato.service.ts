@@ -26,9 +26,12 @@ export class TrocaContratoService {
       { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }))
   }
 
-  /** O alerta global abriria por cima do da tela, em vermelho mesmo quando o resultado e incerto. */
-  trocar(pedido: PedidoTroca): Observable<any> {
-    return this.http.post<any>(this.url + '/troca', pedido,
+  /**
+   * O alerta global abriria por cima do da tela, em vermelho mesmo quando o resultado e incerto.
+   * `avisos`: o que ainda falta fazer depois da troca. O back antigo devolve so a lista de respostas, sem eles.
+   */
+  trocar(pedido: PedidoTroca): Observable<{ avisos?: string[] } | null> {
+    return this.http.post<{ avisos?: string[] } | null>(this.url + '/troca', pedido,
       { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
   }
 
