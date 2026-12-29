@@ -35,6 +35,14 @@ export interface PixPagamentoStatus {
   situacaoBaixa?: 'BAIXADO' | 'CONCILIACAO_MANUAL' | 'PENDENTE' | null;
 }
 
+export interface SaldoPixPedido {
+  valorTotal: number;
+  valorPago: number;
+  valorEmAberto: number;
+  /** Teto de um novo PIX. */
+  valorDisponivel: number;
+}
+
 export interface PixAdiantamentoResponse {
   DueDate?: string | null;
   Total?: number | null;
@@ -137,6 +145,12 @@ export class PixService {
       `${this.url}/checar-chave/docType/oDownPayments/docEntry/${docEntry}/parcela/${parcela}`,
       { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }
     );
+  }
+
+  /** Quem chama mostra o erro, sem o alerta global. */
+  saldoPedido(docEntry: number | string): Observable<SaldoPixPedido> {
+    return this.hppCliente.get<SaldoPixPedido>(`${this.url}/pedido/${docEntry}/saldo`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) });
   }
 
   gerarPixPedido(request: PixPedidoRequest): Observable<PixGeradoItem> {

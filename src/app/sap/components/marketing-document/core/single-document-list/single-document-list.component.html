@@ -89,9 +89,10 @@
                     <button
                       type="button"
                       class="btn btn-success"
+                      [disabled]="saldoPixLoading"
                       (click)="abrirPix()"
                       >
-                      <i [ngClass]="icons.pix.emitir"></i> Gerar PIX
+                      <i [ngClass]="saldoPixLoading ? 'fas fa-spinner fa-spin' : icons.pix.emitir"></i> Gerar PIX
                     </button>
                   }
                 </div>

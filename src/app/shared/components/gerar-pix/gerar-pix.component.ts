@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
-import { PixGeradoItem, PixPedidoRequest, PixService } from '../../../sap/service/pix.service';
+import { PixGeradoItem, PixPedidoRequest, PixService, SaldoPixPedido } from '../../../sap/service/pix.service';
 import { ModalComponent } from '../modal/modal.component';
 import { DocumentList } from '../../../sap/model/markting/document-list';
 import { Branch } from '../../../sap/model/branch';
@@ -25,6 +25,8 @@ export class GerarPixComponent {
   @ViewChild('modal') modal: ModalComponent;
 
   etapa: Etapa = 'selecao';
+  /** Lido a cada abertura: é o valor total e o teto do PIX de um pedido. */
+  saldo: SaldoPixPedido | null = null;
   tipoPagamento: TipoPagamento = 'total';
   valorParcial: number | null = null;
   valorStandalone: number | null = null;
@@ -40,7 +42,9 @@ export class GerarPixComponent {
     return !!this.pedido;
   }
 
-  openModal() {
+  openModal(saldo: SaldoPixPedido | null = null) {
+    this.saldo = saldo;
+    this.selecionarTipo('total');
     this.etapa = 'selecao';
     this.pixData = null;
     this.copiado = false;
@@ -49,7 +53,7 @@ export class GerarPixComponent {
 
   selecionarTipo(tipo: TipoPagamento) {
     this.tipoPagamento = tipo;
-    this.valorParcial = tipo === 'parcial' ? this.pedido.DocTotal : null;
+    this.valorParcial = tipo === 'parcial' ? this.saldo?.valorDisponivel : null;
   }
 
   onFilialChange(branch: Branch) {
@@ -88,7 +92,7 @@ export class GerarPixComponent {
 
   private resolverValor(): number {
     if (this.modoPedido) {
-      return this.tipoPagamento === 'total' ? this.pedido.DocTotal : this.valorParcial;
+      return this.tipoPagamento === 'total' ? this.saldo.valorDisponivel : this.valorParcial;
     }
     return this.valorStandalone;
   }
@@ -118,8 +122,9 @@ export class GerarPixComponent {
 
   get gerarDesabilitado(): boolean {
     if (this.modoPedido) {
+      if (!(this.saldo?.valorDisponivel > 0)) return true;
       return this.tipoPagamento === 'parcial' &&
-        (this.valorParcial == null || this.valorParcial <= 0 || this.valorParcial > this.pedido.DocTotal);
+        !(this.valorParcial > 0 && this.valorParcial <= this.saldo.valorDisponivel);
     }
     return !this.parceiroCodigo ||
       this.valorStandalone == null || this.valorStandalone <= 0 ||

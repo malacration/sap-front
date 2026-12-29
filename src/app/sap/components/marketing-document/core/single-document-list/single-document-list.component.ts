@@ -13,6 +13,7 @@ import { Page } from '../../../../model/page.model';
 import { Icons } from '../../../../../shared/icons';
 import { SalesPersonService } from '../../../../service/sales-person.service';
 import { SalesPerson } from '../../../../model/sales-person/sales-person';
+import { formatCurrency } from '@angular/common';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, finalize } from 'rxjs/operators';
 import { mensagemErroVendaFutura, semSessao } from '../../../venda-futura/mensagem-erro';
@@ -94,6 +95,7 @@ export class DocumentListSingleComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.consultaPix?.unsubscribe();
+    this.leituraSaldo?.unsubscribe();
   }
 
   voltar(){
@@ -108,8 +110,25 @@ export class DocumentListSingleComponent implements OnInit, OnDestroy {
     }
   }
 
+  saldoPixLoading = false;
+  private leituraSaldo: Subscription;
+
+  /** O valor do PIX vem do saldo lido agora. Sem ele o diálogo não abre: o total do pedido cobraria de novo o que já foi pago. */
   abrirPix() {
-    this.modalPix.openModal();
+    if (this.saldoPixLoading) return;
+    this.saldoPixLoading = true;
+    const falhou = 'Não foi possível consultar o valor disponível do pedido. Tente novamente.';
+    this.leituraSaldo = this.pixService.saldoPedido(this.selectedDocumentList.DocEntry)
+      .pipe(finalize(() => { this.saldoPixLoading = false; }))
+      .subscribe({
+        next: saldo => {
+          if (!Number.isFinite(saldo?.valorDisponivel)) this.alertService.atencao(falhou);
+          else if (saldo.valorDisponivel > 0) this.modalPix.openModal(saldo);
+          else this.alertService.atencao('Este pedido não tem valor disponível para um novo PIX: já está pago ou coberto por adiantamentos.\n' +
+            `Total do pedido: ${formatCurrency(saldo.valorTotal, 'pt', 'R$')}. Já pago: ${formatCurrency(saldo.valorPago, 'pt', 'R$')}.`);
+        },
+        error: err => { if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, falhou)); },
+      });
   }
 
   onPixGerado() {

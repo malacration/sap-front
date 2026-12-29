@@ -18,9 +18,9 @@
               <div class="card-body text-center py-3">
                 <i class="fas fa-file-invoice-dollar fa-2x mb-2"
                 [ngClass]="tipoPagamento === 'total' ? 'text-success' : 'text-muted'"></i>
-                <h6 class="mb-1">Valor Total</h6>
+                <h6 class="mb-1">Valor disponível</h6>
                 <span class="font-weight-bold text-success">
-                  {{ pedido.DocTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                  {{ saldo?.valorDisponivel | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                 </span>
               </div>
             </div>
@@ -41,13 +41,20 @@
             </div>
           </div>
         </div>
+        @if (saldo) {
+          <small class="d-block text-muted mt-2">
+            Total do pedido: {{ saldo.valorTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+            &nbsp;|&nbsp;
+            Já pago: {{ saldo.valorPago | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+          </small>
+        }
         @if (tipoPagamento === 'parcial') {
           <div class="mt-3">
             <label class="font-weight-bold">Valor a pagar</label>
             <app-currency-input [(ngModel)]="valorParcial" placeholder="0,00"></app-currency-input>
-            @if (valorParcial > pedido.DocTotal) {
+            @if (valorParcial > saldo?.valorDisponivel) {
               <small class="text-danger">
-                O valor não pode ser maior que o total do pedido.
+                O valor não pode ser maior que o disponível.
               </small>
             }
           </div>

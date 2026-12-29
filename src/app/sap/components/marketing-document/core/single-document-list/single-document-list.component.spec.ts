@@ -1,6 +1,6 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS } from '../../../../../interceptors/error.interceptor';
 import { DocumentList } from '../../../../model/markting/document-list';
 import { PixService } from '../../../../service/pix.service';
@@ -74,5 +74,53 @@ describe('DocumentListSingleComponent - status do pagamento PIX', () => {
     respostas[1].next({ txId: 'b' }); respostas[1].complete();
     expect(c.pagamentoPixData.txId).toBe('b'); expect(c.pagamentoPixLoading).toBeFalse(); expect(modal.closeModal).not.toHaveBeenCalled();
     consultar(aberto()); c.ngOnDestroy(); expect(respostas[2].observed).toBeFalse();
+  });
+});
+
+describe('DocumentListSingleComponent - valor do PIX do pedido', () => {
+  const FALHOU = 'Não foi possível consultar o valor disponível do pedido. Tente novamente.';
+  const montar = () => {
+    const resposta = new Subject<any>();
+    const http = { get: jasmine.createSpy('get').and.returnValue(resposta) };
+    const alerta = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']);
+    const c = new DocumentListSingleComponent(new PixService({ getHost: () => '' } as any, http as any), alerta, {} as any, {} as any);
+    c.selectedDocumentList = Object.assign(new DocumentList(), { DocEntry: 7, DocTotal: 1000 });
+    const modal = c.modalPix = jasmine.createSpyObj('GerarPixComponent', ['openModal']);
+    return { c, http, alerta, modal, resposta };
+  };
+  const saldo = (valorDisponivel: any) => ({ valorTotal: 1000, valorPago: 400, valorEmAberto: 1000, valorDisponivel });
+
+  it('lê o saldo a cada clique e só então abre o diálogo com ele; clique repetido não lê duas vezes', () => {
+    const { c, http, alerta, modal, resposta } = montar();
+    c.abrirPix(); c.abrirPix();
+    expect(http.get).toHaveBeenCalledTimes(1); expect(http.get.calls.first().args[0]).toBe('/pix/pedido/7/saldo');
+    expect(http.get.calls.first().args[1].context.get(SCREEN_SHOWS_ERRORS)).toBeTrue();
+    expect(c.saldoPixLoading).toBeTrue(); expect(modal.openModal).not.toHaveBeenCalled();
+    resposta.next(saldo(600)); resposta.complete();
+    expect(modal.openModal).toHaveBeenCalledOnceWith(saldo(600)); expect(c.saldoPixLoading).toBeFalse(); expect(alerta.atencao).not.toHaveBeenCalled();
+    http.get.and.returnValue(of(saldo(100))); c.abrirPix(); expect(modal.openModal.calls.mostRecent().args[0]).toEqual(saldo(100));
+  });
+
+  it('sem valor disponível explica e não abre', () => {
+    const { c, alerta, modal, resposta } = montar();
+    c.abrirPix(); resposta.next(saldo(0)); resposta.complete();
+    expect(modal.openModal).not.toHaveBeenCalled(); expect(alerta.atencao).toHaveBeenCalledTimes(1);
+    expect(alerta.atencao.calls.first().args[0]).toMatch(/não tem valor disponível[^]*1\.000,00[^]*400,00/);
+  });
+
+  it('saldo que não veio: mostra o motivo e não usa o total do pedido; 401 é do interceptor', () => {
+    const tentar = (responder: (r: Subject<any>) => void) => {
+      const { c, alerta, modal, resposta } = montar(); c.abrirPix(); responder(resposta);
+      expect(modal.openModal).not.toHaveBeenCalled(); expect(c.saldoPixLoading).toBeFalse(); return alerta.atencao.calls.allArgs();
+    };
+    expect(tentar(r => r.error({ status: 403, error: { mensagem: 'Sem acesso a este pedido.' } }))).toEqual([['Sem acesso a este pedido.']]);
+    expect(tentar(r => r.error({ status: 504, error: null }))).toEqual([[FALHOU]]);
+    expect(tentar(r => r.error({ status: 401 }))).toEqual([]);
+    for (const invalida of [null, {}, saldo(null)]) expect(tentar(r => { r.next(invalida); r.complete(); })).toEqual([[FALHOU]]);
+  });
+
+  it('sair da tela abandona a leitura', () => {
+    const { c, modal, resposta } = montar(); c.abrirPix(); c.ngOnDestroy();
+    expect(resposta.observed).toBeFalse(); expect(modal.openModal).not.toHaveBeenCalled();
   });
 });
