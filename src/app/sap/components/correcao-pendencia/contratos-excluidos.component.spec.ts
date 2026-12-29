@@ -102,6 +102,18 @@ describe('ContratosExcluidosComponent', () => {
     expect(service.liberarContrato).toHaveBeenCalledOnceWith(22, 'Sobra devolvida ao cliente', ['C13-55295']);
   });
 
+  it('contrato mantido fora por decisão: diz isso e não oferece nada, nem aceitar correção', async () => {
+    service.contratosExcluidos.and.returnValue(of([excluido(5, { decisao: decisao(5), liberado: true }), excluido(369, { mantidoFora: true }),
+      excluido(474, { mantidoFora: true, correcoesPendentes: ['C3-9'], correcoesDivergentes: ['C3-9'] }), excluido(1, { mantidoFora: null })]));
+    await c.consultar();
+    expect(linhas().map(l => l.querySelector('.badge')!.textContent)).toEqual(['Aguardando decisão', 'Mantido fora por decisão', 'Mantido fora por decisão', 'Liberado']);
+    for (const n of [369, 474]) {
+      expect(linha(n).querySelector('button, input')).toBeNull();
+      await c.registrar(c.contratos.find(x => x.contrato === n)!);
+    }
+    expect(alert.confirmWithInput).not.toHaveBeenCalled(); expect(linha(1).querySelector('button')).not.toBeNull();
+  });
+
   it('avisa que não tem volta e quem vê o texto, envia limpo, acompanha o registro e mostra a decisão que está na lista', async () => {
     const deOutro = { ...decisao(1), nome: 'Outra Pessoa', motivo: 'Decidido antes' };
     await c.consultar(); gravara(excluido(1, { decisao: deOutro, liberado: true })); await c.registrar(c.contratos[0]);

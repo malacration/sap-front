@@ -5,7 +5,7 @@ import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
 import { resultadoDesconhecido } from '../../service/aguardar-operacao';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 
-type SituacaoExcluido = 'AGUARDANDO' | 'POR_CORRECAO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'LIBERADO';
+type SituacaoExcluido = 'AGUARDANDO' | 'POR_CORRECAO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'MANTIDO_FORA' | 'LIBERADO';
 
 /** Contratos que as rotinas automáticas pulam até um admin registrar o que foi decidido. */
 @Component({
@@ -41,9 +41,10 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
     POR_CORRECAO: { texto: 'Aguardando correção', classe: 'badge-secondary' },
     DECIDIDO: { texto: 'Decisão registrada; faltam correções', classe: 'badge-info' },
     SEM_REGISTRO: { texto: 'Concluído; aguardando registro', classe: 'badge-secondary' },
+    MANTIDO_FORA: { texto: 'Mantido fora por decisão', classe: 'badge-dark' },
     LIBERADO: { texto: 'Liberado', classe: 'badge-success' },
   };
-  readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'POR_CORRECAO', 'DECIDIDO', 'SEM_REGISTRO', 'LIBERADO'];
+  readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'POR_CORRECAO', 'DECIDIDO', 'SEM_REGISTRO', 'MANTIDO_FORA', 'LIBERADO'];
   /** Entre uma consulta e outra, enquanto a decisão é gravada. */
   intervaloMs = 2000;
   private readonly incerto = { classe: 'alert-warning', mensagem:
@@ -64,6 +65,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
 
   get ocupado(): boolean { return this.carregando || this.registrando != null; }
   situacao(c: ContratoExcluido): SituacaoExcluido {
+    if (c.mantidoFora) return 'MANTIDO_FORA';
     if (c.liberado) return 'LIBERADO';
     // sem decisão e sem correção que o resolva, o contrato ainda espera a decisão, mesmo com as correções concluídas
     if (this.soAceita(c) && !c.correcoesPendentes.length && c.correcoesSemRegistro?.length) return 'SEM_REGISTRO';
@@ -74,7 +76,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   documentos(c: ContratoExcluido): string { return c.documentos.map(d => `${this.nomes[d.tipo] ?? d.tipo} ${d.docNum || d.docEntry}`).join(', '); }
   /** Decisão já gravada, ou contrato que uma correção resolve: não há decisão a registrar, só o que foi feito à mão a aceitar. */
   soAceita(c: ContratoExcluido): boolean { return !!(c.decisao || c.resolvidoPor); }
-  podeRegistrar(c: ContratoExcluido): boolean { return !!c.correcoesDivergentes.length || (!this.soAceita(c) && !c.liberado); }
+  podeRegistrar(c: ContratoExcluido): boolean { return !c.mantidoFora && (!!c.correcoesDivergentes.length || (!this.soAceita(c) && !c.liberado)); }
   marcar(id: string, marcada: boolean): void { if (marcada) this.marcadas.add(id); else this.marcadas.delete(id); }
   quando(c: ContratoExcluido): string {
     const { data, hora } = c.decisao;

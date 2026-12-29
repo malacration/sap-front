@@ -57,7 +57,7 @@
                     <div class="text-break">{{c.decisao.motivo}}</div>
                     <small class="text-muted">{{c.decisao.nome || 'Autor não informado'}}{{quando(c) ? ' · ' + quando(c) : ''}}</small>
                   }
-                  @if (c.correcoesDivergentes.length) {
+                  @if (c.correcoesDivergentes.length && !c.mantidoFora) {
                     <fieldset class="mt-2">
                       <legend class="h6 mb-1">Marque só as que você conferiu e que foram feitas à mão no SAP:</legend>
                       @for (id of c.correcoesDivergentes; track id) {
