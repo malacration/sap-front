@@ -29,6 +29,7 @@ import { VendaFutura } from '../../../model/venda/venda-futura';
 import { SalesPersonService } from '../../../service/sales-person.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { Subscription } from 'rxjs';
+import { RotaAcessivelService } from '../../../../core/rota-acessivel.service';
 import { mensagemErroVendaFutura } from '../../venda-futura/mensagem-erro';
 
 @Component({
@@ -48,7 +49,8 @@ export class ParceiroNegocioSingleComponent implements OnInit, OnDestroy {
     private salesPersonService: SalesPersonService,
     private alert: AlertService,
     private router: Router,
-    private authService: AuthService
+    private authService: AuthService,
+    private rotas: RotaAcessivelService
   ) {}
 
   readonly icons = Icons;
@@ -110,6 +112,11 @@ export class ParceiroNegocioSingleComponent implements OnInit, OnDestroy {
 
   pedidoFiltro: any = { status: 'bost_Open', docNum: null, dataInicial: null, dataFinal: null, salesPersonCode: null };
   cotacaoFiltro: any = { status: 'bost_Open', docNum: null, dataInicial: null, dataFinal: null, salesPersonCode: null };
+
+  /** Mesma decisao da tela de contratos. A aba que ja foi aberta fica, mesmo que o papel mude com a tela aberta. */
+  get mostraContratos(): boolean {
+    return this.abasCarregadas.contratosVendaFutura || this.rotas.podeAbrir('/venda/venda-futura');
+  }
 
   ativarAba(tabTitle: string) {
     if (tabTitle === 'Cotações' && !this.abasCarregadas.cotacoes) {

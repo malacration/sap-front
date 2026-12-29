@@ -335,6 +335,7 @@
               }
             </app-tab>
 
+            @if (mostraContratos) {
             <app-tab tabTitle="Contrato Venda Futura" [active]="false">
               @if (abasCarregadas.contratosVendaFutura) {
                 <form class="container-fluid px-0 mb-3" (ngSubmit)="loadContratosVendaFutura()" autocomplete="off">
@@ -466,6 +467,7 @@
                 }
               }
             </app-tab>
+            }
 
             <app-tab tabTitle="Contas a Receber" [active]="false">
               @if (abasCarregadas.contasReceber) {
