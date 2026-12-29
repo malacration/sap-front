@@ -124,7 +124,7 @@ export class DocumentListSingleComponent implements OnInit, OnDestroy {
         next: saldo => {
           if (!Number.isFinite(saldo?.valorDisponivel)) this.alertService.atencao(falhou);
           else if (saldo.valorDisponivel > 0) this.modalPix.openModal(saldo);
-          else this.alertService.atencao('Este pedido não tem valor disponível para um novo PIX: já foi pago, faturado ou está coberto por adiantamentos.\n' +
+          else this.alertService.atencao(saldo.motivo || 'Este pedido não tem valor disponível para um novo PIX: já foi pago, faturado ou está coberto por adiantamentos.\n' +
             `Total do pedido: ${formatCurrency(saldo.valorTotal, 'pt', 'R$')}. Em aberto: ${formatCurrency(saldo.valorEmAberto, 'pt', 'R$')}. ` +
             `Pago e ainda não usado em nota: ${formatCurrency(saldo.valorPago, 'pt', 'R$')}.`);
         },

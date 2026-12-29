@@ -108,6 +108,12 @@ describe('DocumentListSingleComponent - valor do PIX do pedido', () => {
     expect(alerta.atencao.calls.first().args[0]).toMatch(/não tem valor disponível[^]*1\.000,00[^]*400,00/);
   });
 
+  it('sem valor disponível mostra o motivo que o servidor mandou', () => {
+    const { c, alerta, modal, resposta } = montar();
+    c.abrirPix(); resposta.next({ ...saldo(0), motivo: 'Gere o PIX pela tela do contrato.' }); resposta.complete();
+    expect(modal.openModal).not.toHaveBeenCalled(); expect(alerta.atencao).toHaveBeenCalledOnceWith('Gere o PIX pela tela do contrato.');
+  });
+
   it('saldo que não veio: mostra o motivo e não usa o total do pedido; 401 é do interceptor', () => {
     const tentar = (responder: (r: Subject<any>) => void) => {
       const { c, alerta, modal, resposta } = montar(); c.abrirPix(); responder(resposta);

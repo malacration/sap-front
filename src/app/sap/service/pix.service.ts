@@ -42,6 +42,8 @@ export interface SaldoPixPedido {
   valorEmAberto: number;
   /** Teto de um novo PIX. */
   valorDisponivel: number;
+  /** Por que não há valor disponível. O backend antigo não manda. */
+  motivo?: string | null;
 }
 
 export interface PixAdiantamentoResponse {
