@@ -110,7 +110,7 @@
           <i class="fas fa-exclamation-triangle"></i> Erro ao gerar PIX. Tente novamente.
         </div>
         <button type="button" class="btn btn-secondary btn-sm" (click)="voltar()">
-          <i class="fas fa-arrow-left"></i> Voltar
+          <i class="fas" [ngClass]="modoPedido ? 'fa-times' : 'fa-arrow-left'"></i> {{ modoPedido ? 'Fechar' : 'Voltar' }}
         </button>
       </div>
     }

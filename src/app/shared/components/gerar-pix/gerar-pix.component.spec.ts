@@ -1,7 +1,7 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { DocumentList } from '../../../sap/model/markting/document-list';
 import { PixService } from '../../../sap/service/pix.service';
 import { campoMoeda, estabilizar } from '../currency/campo-moeda.testing';
@@ -15,9 +15,9 @@ describe('GerarPixComponent - pedido com parte já paga', () => {
     TestBed.configureTestingModule({ declarations: [GerarPixComponent, CurrencyInputComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA], providers: [{ provide: PixService, useValue: pix }] });
     const f = TestBed.createComponent(GerarPixComponent), c = f.componentInstance;
     c.pedido = Object.assign(new DocumentList(), { DocEntry: 7, DocTotal: 1000, CardCode: 'C1', DocObjectCode: 'oOrders' });
-    f.detectChanges(); c.modal = { openModal: () => undefined } as any;
+    f.detectChanges(); const modal = c.modal = jasmine.createSpyObj('ModalComponent', ['openModal', 'closeModal']);
     const texto = () => { f.detectChanges(); return f.nativeElement.textContent.replace(/\s+/g, ' '); };
-    return { f, c, texto, valor: () => pix.gerarPixPedido.calls.mostRecent().args[0].valor };
+    return { f, c, pix, modal, texto, valor: () => pix.gerarPixPedido.calls.mostRecent().args[0].valor };
   };
 
   it('o total é o disponível, não o do pedido', () => {
@@ -37,7 +37,24 @@ describe('GerarPixComponent - pedido com parte já paga', () => {
     const { f, c, valor } = montar(); c.openModal(saldo); c.selecionarTipo('parcial'); await estabilizar(f);
     const campo = campoMoeda(f); campo.entrarESair();
     expect(campo.texto()).toBe('R$ 600,00'); c.gerar(); expect(valor()).toBe(600);
-    c.voltar(); campo.digitar(''); expect(campo.texto()).toBe('0,00'); expect(c.gerarDesabilitado).toBeTrue();
+    campo.digitar(''); expect(campo.texto()).toBe('0,00'); expect(c.gerarDesabilitado).toBeTrue();
+  });
+
+  it('PIX recusado fecha o diálogo, para o próximo clique ler o saldo de novo', () => {
+    const { c, pix, modal } = montar();
+    for (const status of [400, 403, 409]) {
+      pix.gerarPixPedido.and.returnValue(throwError(() => ({ status, error: { mensagem: 'Acima do saldo.' } })));
+      c.openModal(saldo); c.gerar(); expect(modal.closeModal).withContext(String(status)).toHaveBeenCalledTimes(1); modal.closeModal.calls.reset();
+    }
+  });
+
+  it('erro sem motivo do servidor fica no diálogo, e sair dele também fecha', () => {
+    const { f, c, pix, modal, texto } = montar();
+    for (const erro of [{ status: 0, error: {} }, { status: 504, error: null }, { status: 400, error: null }]) {
+      pix.gerarPixPedido.and.returnValue(throwError(() => erro));
+      c.openModal(saldo); c.gerar(); expect(modal.closeModal).not.toHaveBeenCalled(); expect(texto()).toContain('Erro ao gerar PIX');
+      f.nativeElement.querySelector('.btn-secondary').click(); expect(modal.closeModal).toHaveBeenCalledTimes(1); modal.closeModal.calls.reset();
+    }
   });
 
   it('sem saldo não gera; reabrir descarta o valor digitado antes', () => {

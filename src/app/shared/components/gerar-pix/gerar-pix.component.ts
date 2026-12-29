@@ -86,7 +86,11 @@ export class GerarPixComponent {
         this.etapa = 'resultado';
         this.pixGerado.emit();
       },
-      error: () => { this.etapa = 'erro'; },
+      error: err => {
+        // recusa do pedido, com o motivo já no alerta global: fecha, para o próximo clique ler o saldo de novo
+        if (this.modoPedido && err?.status >= 400 && err.status < 500 && err.error) this.modal.closeModal();
+        else this.etapa = 'erro';
+      },
     });
   }
 
@@ -116,6 +120,8 @@ export class GerarPixComponent {
   }
 
   voltar() {
+    // no pedido, voltar à seleção usaria o saldo de antes do erro
+    if (this.modoPedido) { this.modal.closeModal(); return; }
     this.etapa = 'selecao';
     this.pixData = null;
   }
