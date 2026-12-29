@@ -40,7 +40,7 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
     AGUARDANDO: { texto: 'Aguardando decisão', classe: 'badge-warning' },
     POR_CORRECAO: { texto: 'Aguardando correção', classe: 'badge-secondary' },
     DECIDIDO: { texto: 'Decisão registrada; faltam correções', classe: 'badge-info' },
-    SEM_REGISTRO: { texto: 'Decisão registrada; aguardando registro', classe: 'badge-secondary' },
+    SEM_REGISTRO: { texto: 'Concluído; aguardando registro', classe: 'badge-secondary' },
     LIBERADO: { texto: 'Liberado', classe: 'badge-success' },
   };
   readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'POR_CORRECAO', 'DECIDIDO', 'SEM_REGISTRO', 'LIBERADO'];
@@ -65,9 +65,10 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   get ocupado(): boolean { return this.carregando || this.registrando != null; }
   situacao(c: ContratoExcluido): SituacaoExcluido {
     if (c.liberado) return 'LIBERADO';
+    // sem decisão e sem correção que o resolva, o contrato ainda espera a decisão, mesmo com as correções concluídas
+    if (this.soAceita(c) && !c.correcoesPendentes.length && c.correcoesSemRegistro?.length) return 'SEM_REGISTRO';
     if (c.resolvidoPor) return 'POR_CORRECAO';
-    if (!c.decisao) return 'AGUARDANDO';
-    return !c.correcoesPendentes.length && c.correcoesSemRegistro?.length ? 'SEM_REGISTRO' : 'DECIDIDO';
+    return c.decisao ? 'DECIDIDO' : 'AGUARDANDO';
   }
   quantidade(s: SituacaoExcluido): number { return (this.contratos || []).filter(c => this.situacao(c) === s).length; }
   documentos(c: ContratoExcluido): string { return c.documentos.map(d => `${this.nomes[d.tipo] ?? d.tipo} ${d.docNum || d.docEntry}`).join(', '); }

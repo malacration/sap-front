@@ -45,7 +45,7 @@
                 <td style="min-width: 260px; max-width: 460px;">
                   <span class="badge" [ngClass]="situacoes[situacao(c)].classe">{{situacoes[situacao(c)].texto}}</span>
                   @if (c.resolvidoPor && !c.liberado) {
-                    <div><small>Resolvido pela correção {{c.resolvidoPor}}, na lista de correções; não precisa de decisão.</small></div>
+                    <div><small>Será liberado pela correção {{c.resolvidoPor}}, na lista de correções; não precisa de decisão.</small></div>
                   }
                   @if (c.correcoesPendentes.length) {
                     <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>

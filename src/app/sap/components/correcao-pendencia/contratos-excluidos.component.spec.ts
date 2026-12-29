@@ -59,7 +59,7 @@ describe('ContratosExcluidosComponent', () => {
       excluido(1, semRegistro)]));
     await c.consultar();
     expect(linhas().map(l => l.querySelector('.badge')!.textContent)).toEqual(
-      ['Aguardando decisão', 'Decisão registrada; faltam correções', 'Decisão registrada; aguardando registro', 'Liberado']);
+      ['Aguardando decisão', 'Decisão registrada; faltam correções', 'Concluído; aguardando registro', 'Liberado']);
     for (const contrato of [1, 2, 3]) expect(linha(contrato).textContent).toContain('nada a fazer; o sistema ainda vai registrar no histórico: C2-7, C3-9');
     expect(linha(4).textContent).not.toContain('nada a fazer');
     expect(linha(3).textContent).not.toContain('Correções que faltam'); expect(linha(2).textContent).toContain('Correções que faltam: C12-177');
@@ -73,10 +73,21 @@ describe('ContratosExcluidosComponent', () => {
       excluido(24, { resolvidoPor: null }), excluido(25)]));
     await c.consultar();
     expect(linha(22).querySelector('.badge')!.textContent).toBe('Aguardando correção');
-    expect(linha(22).textContent).toContain('Resolvido pela correção C13-55295'); expect(linha(22).querySelector('button')).toBeNull();
-    expect(linha(23).querySelector('.badge')!.textContent).toBe('Liberado'); expect(linha(23).textContent).not.toContain('Resolvido pela');
+    expect(linha(22).textContent).toContain('Será liberado pela correção C13-55295, na lista de correções; não precisa de decisão.'); expect(linha(22).querySelector('button')).toBeNull();
+    expect(linha(23).querySelector('.badge')!.textContent).toBe('Liberado'); expect(linha(23).textContent).not.toContain('Será liberado pela');
     for (const n of [24, 25]) expect(linha(n).querySelector('button')!.textContent).toContain('Registrar decisão e liberar contrato');
     await c.registrar(c.contratos.find(x => x.contrato === 22)!); expect(alert.confirmWithInput).not.toHaveBeenCalled();
+  });
+
+  it('correção que resolve o contrato, concluída no SAP e sem registro: a situação não diz que falta correção nem que houve decisão', async () => {
+    const resolvidoPor = 'C13-55295', correcoesSemRegistro = [resolvidoPor];
+    service.contratosExcluidos.and.returnValue(of([
+      excluido(22, { resolvidoPor, correcoesSemRegistro }), excluido(23, { resolvidoPor, correcoesSemRegistro, correcoesPendentes: ['C3-9'] })]));
+    await c.consultar();
+    expect(linha(22).querySelector('.badge')!.textContent).toBe('Concluído; aguardando registro');
+    expect(linha(22).textContent).toContain('nada a fazer; o sistema ainda vai registrar no histórico: C13-55295');
+    expect(linha(22).textContent).not.toContain('Decisão registrada'); expect(linha(22).querySelector('button')).toBeNull();
+    expect(linha(23).querySelector('.badge')!.textContent).toBe('Aguardando correção');
   });
 
   it('contrato que uma correção resolve, feita à mão no SAP: só aceita a correção marcada', async () => {
