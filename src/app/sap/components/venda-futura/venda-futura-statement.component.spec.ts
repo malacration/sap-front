@@ -60,6 +60,15 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     expect(c.buscaPorId).toBe(false);
   });
 
+  it('ID apagado busca todos: o campo numérico vazio vale null, e não texto vazio', () => {
+    const c = novo(); const getAll = jasmine.createSpy('getAll').and.returnValue(of(new Page()));
+    (c as any).service = { getAll };
+    for (const [digitado, enviado] of [[null, '-1'], ['', '-1'], [627, '627'], ['627', '627']]) {
+      (c as any).idContrato = digitado; c.loadInicial();
+      expect(getAll.calls.mostRecent().args[1]).withContext(String(digitado)).toBe(enviado);
+    }
+  });
+
   it('identifica a coluna financeira como valor do contrato', () => {
     const c = new VendaFuturaStatementComponent(null as any, { getUser: () => '' } as any,
       null as any, null as any, null as any, null as any, null as any);

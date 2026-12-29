@@ -167,7 +167,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.erroMais = '';
     this.erroEntregas = null;
-    const idContrato = this.idContrato == '' ? '-1' : this.idContrato;
+    const idContrato = this.buscaPorId ? String(this.idContrato).trim() : '-1';
     this.listagem = this.service
       .getAll(this.filialSelecioanda, idContrato, this.status, this.cardCode)
       .subscribe({
