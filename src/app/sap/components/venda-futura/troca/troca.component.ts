@@ -527,8 +527,10 @@ export class TrocaComponent implements OnInit, OnDestroy {
       (status === 503 && !(typeof e?.error?.mensagem === 'string' && e.error.mensagem.trim()))
   }
 
+  /** Frete, liberacao e codigo contam mesmo sem itens: fechar sem perguntar os deixaria aplicados na proxima troca. */
   get temRascunho(): boolean {
-    return !!this.selectedItem || this.quantity != null || this.itensRetirados.length > 0 || this.itensNovos.length > 0;
+    return !!this.selectedItem || this.quantity != null || this.itensRetirados.length > 0 || this.itensNovos.length > 0
+      || this.freteManualAtivo || this.liberacoes.size > 0 || Object.values(this.codigos).some(it => !!it?.trim());
   }
 
   private confirmando = false;

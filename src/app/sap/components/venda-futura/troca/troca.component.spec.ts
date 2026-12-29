@@ -309,6 +309,19 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     retirar(); expect(component.montarPedido().freteManualPorUnidade).toBeNull(); expect(component.montarPedido().liberacoes).toEqual([]);
   });
 
+  const sobras: [string, () => void][] = [
+    ['frete digitado', () => component.freteManualAtivo = true],
+    ['liberacao', () => component.liberacoes.set('FRETE_TROCA', { nonce: 'n' } as any)],
+    ['codigo digitado', () => component.codigos = { FRETE_TROCA: 'ab12cd' }],
+  ];
+  sobras.forEach(([nome, deixar]) => it(`${nome} com os itens desfeitos ainda e rascunho: fechar pergunta e limpa`, async () => {
+    const confirm = (component as any).alertService.confirm = jasmine.createSpy('confirm').and.resolveTo({ isConfirmed: true });
+    component.codigos = { FRETE_TROCA: ' ' }; expect(component.temRascunho).toBeFalse();
+    retirar(); deixar(); component.removerItem(0); expect(component.modo).toBeNull();
+    expect(component.temRascunho).toBeTrue();
+    expect(await component.descartar()).toBeTrue(); expect(confirm).toHaveBeenCalledTimes(1); expect(component.temRascunho).toBeFalse();
+  }));
+
   it('manter a troca ao fechar mantem o frete digitado e as liberacoes', async () => {
     (component as any).alertService.confirm = () => Promise.resolve({ isConfirmed: false });
     retirar(); component.freteManualAtivo = true; component.freteManualPorUnidade = 5; component.liberacoes.set('FRETE_TROCA', { nonce: 'n' } as any);
