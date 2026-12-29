@@ -154,7 +154,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         this.carregando = false; this.ref.markForCheck();
       },
       complete: () => { this.carregando = false; this.ref.markForCheck(); },
-      error: err => { this.erroPrevia = DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível carregar os itens da nota.'); this.erroItens = true; this.carregando = false; this.ref.markForCheck(); },
+      error: err => { this.erroPrevia = mensagemErroVendaFutura(err, 'Não foi possível carregar os itens da nota.'); this.erroItens = true; this.carregando = false; this.ref.markForCheck(); },
     });
   }
 
@@ -197,7 +197,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         this.previa = previa; this.calculando = false; this.ref.markForCheck();
         if (previa.bloqueios.some(b => b.codigo === 'DEVOLUCAO_PENDENTE' || b.codigo === 'RECUPERACAO_PENDENTE')) this.procurarPendente();
       },
-      error: err => { this.calculando = false; this.previaDemorou = emAndamento(err); if (!this.previaDemorou && !semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
+      error: err => { this.calculando = false; this.previaDemorou = emAndamento(err); if (!this.previaDemorou && !semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível calcular a prévia.')); this.ref.markForCheck(); },
     });
   }
   confirmar(): void {
@@ -243,7 +243,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         this.executando = false;
         if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
         else this.erroPendente = err?.error?.codigo === 'NADA_GRAVADO';
-        if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
+        if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
         if (this.pendente && !this.erroPendente && !semSessao(err)) this.procurarPendente();
         this.ref.markForCheck();
       },
@@ -257,7 +257,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
       next: op => this.acompanhar(op),
       error: err => {
         this.executando = false;
-        if (!semSessao(err)) this.alertService.error(DevolucaoEntregaComponent.mensagemErro(err, 'Não foi possível concluir a devolução. Tente novamente.'));
+        if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível concluir a devolução. Tente novamente.'));
         // ja nao ha o que concluir, ou o contrato esta ocupado: o SAP diz qual
         if (err?.status === 409) this.conferir();
         this.ref.markForCheck();
@@ -324,13 +324,6 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   moeda(valor: number): string { return (valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   private readonly dono = usuarioDoToken();
   private chaveArmazenamento(contrato = this.contrato, nota = this.nota): string { return chaveGuardada(this.dono, `devolucao-entrega:${contrato}:${nota}`); }
-  /**
-   * Mensagem de negocio do back (ex.: "A nota ja foi devolvida") passa; texto tecnico (endpoint, stack,
-   * classe Java, SQL) ou sem resposta vira a mensagem amigavel [padrao].
-   */
-  static mensagemErro(err: any, padrao: string): string {
-    return mensagemErroVendaFutura(err, padrao);
-  }
   static novaChave(): string {
     const c: any = (globalThis as any).crypto;
     if (c?.randomUUID) return c.randomUUID();

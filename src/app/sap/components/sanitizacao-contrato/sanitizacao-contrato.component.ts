@@ -4,6 +4,7 @@ import { AlertService } from '../../../shared/service/alert.service';
 import {
   PreviaSanitizacao, ReclassificacaoSanitizacao, ResultadoSanitizacao, SanitizacaoContratoService
 } from '../../service/sanitizacao-contrato.service';
+import { textoDoServidor } from '../venda-futura/mensagem-erro';
 
 @Component({
     selector: 'app-sanitizacao-contrato',
@@ -50,7 +51,7 @@ export class SanitizacaoContratoComponent implements OnDestroy {
     this.totalProcessar = 0;
     this.exigeNovaPrevia = false;
     try { this.previa = await firstValueFrom(this.service.previa()); }
-    catch (e) { this.erro = this.mensagemErro(e, 'Não foi possível gerar a prévia.'); }
+    catch (e) { this.erro = textoDoServidor(e) ?? 'Não foi possível gerar a prévia.'; }
     finally { this.carregando = false; }
   }
 
@@ -97,7 +98,7 @@ export class SanitizacaoContratoComponent implements OnDestroy {
           }
         } catch (e) {
           this.resultados[item.transId] = { transId: item.transId, status: 'CONFERIR', cancelamentos: [],
-            mensagem: this.mensagemErro(e, 'Resposta não recebida. Confira no SAP antes de repetir.') };
+            mensagem: textoDoServidor(e) ?? 'Resposta não recebida. Confira no SAP antes de repetir.' };
           this.erro = 'Processamento interrompido. A requisição pode ter sido recebida pelo SAP; gere nova prévia após conferir.';
           this.selecionados.clear();
           this.exigeNovaPrevia = true;
@@ -108,9 +109,5 @@ export class SanitizacaoContratoComponent implements OnDestroy {
       this.aplicando = false;
       this.confirmando = false;
     }
-  }
-
-  private mensagemErro(e: any, fallback: string): string {
-    return e?.error?.mensagem || e?.error?.message || fallback;
   }
 }

@@ -4,6 +4,7 @@ import { AlertService } from '../../../shared/service/alert.service';
 import {
   ContratoRevisaoStatus, ResultadoRevisaoStatus, SanitizacaoContratoService
 } from '../../service/sanitizacao-contrato.service';
+import { textoDoServidor } from '../venda-futura/mensagem-erro';
 
 /**
  * Contratos entregue/concluído que receberam devolução (ou nota cancelada) e cuja entrega não fecha mais com o
@@ -50,7 +51,7 @@ export class SanitizacaoStatusContratoComponent implements OnDestroy {
     this.resultados = {};
     this.processados = this.totalProcessar = 0;
     try { this.contratos = await firstValueFrom(this.service.previaStatus()); }
-    catch (e) { this.erro = this.mensagemErro(e, 'Não foi possível consultar os contratos.'); }
+    catch (e) { this.erro = textoDoServidor(e) ?? 'Não foi possível consultar os contratos.'; }
     finally { this.carregando = false; }
   }
 
@@ -75,16 +76,12 @@ export class SanitizacaoStatusContratoComponent implements OnDestroy {
       for (const contrato of contratos) {
         if (this.destruido) break;
         try { this.resultados[contrato] = await firstValueFrom(this.service.aplicarStatus(contrato)); }
-        catch (e) { this.resultados[contrato] = { contrato, status: 'ERRO', mensagem: this.mensagemErro(e, 'Resposta não recebida; confira o contrato.') }; }
+        catch (e) { this.resultados[contrato] = { contrato, status: 'ERRO', mensagem: textoDoServidor(e) ?? 'Resposta não recebida; confira o contrato.' }; }
         this.selecionados.delete(contrato);
         this.processados++;
       }
     } finally {
       this.aplicando = false;
     }
-  }
-
-  private mensagemErro(e: any, fallback: string): string {
-    return e?.error?.mensagem || e?.error?.message || fallback;
   }
 }

@@ -6,6 +6,7 @@ import {
   CorrecaoPendencia, CorrecaoPendenciaService, PreviaCorrecoes, SituacaoCorrecao
 } from '../../service/correcao-pendencia.service';
 import { resultadoDesconhecido } from '../../service/aguardar-operacao';
+import { textoDoServidor } from '../venda-futura/mensagem-erro';
 
 /** `incerto`: pode ter gravado; é aviso para conferir, não recusa. */
 interface ResultadoCorrecao { ok: boolean; incerto: boolean; mensagem: string; documentos: string[]; avisos: string[]; }
@@ -95,7 +96,7 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
       const previa = await firstValueFrom(this.service.previa().pipe(takeUntil(this.destruido)), { defaultValue: this.previa });
       if (consulta === this.consulta) this.previa = previa;
     } catch (e) {
-      if (consulta === this.consulta) { this.previa = null; this.erro = this.mensagemErro(e, 'Não foi possível consultar as pendências.'); }
+      if (consulta === this.consulta) { this.previa = null; this.erro = textoDoServidor(e) ?? 'Não foi possível consultar as pendências.'; }
     } finally { if (consulta === this.consulta) this.carregando = false; }
   }
 
@@ -133,7 +134,7 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
     } catch (e) {
       // só um 4xx no envio é recusa: 5xx também traz `mensagem`, e depois do envio nenhum erro diz o que foi gravado
       const status = (e as any)?.status;
-      const recusa = !enviada && status >= 400 && status < 500 ? this.mensagemErro(e, 'A correção não foi aplicada.') : '';
+      const recusa = !enviada && status >= 400 && status < 500 ? textoDoServidor(e) ?? 'A correção não foi aplicada.' : '';
       return { ok: false, incerto: !recusa, documentos: [], avisos: [], mensagem: recusa ||
         'A resposta não chegou, mas a correção pode ter sido gravada. Confira a situação na lista antes de aplicar de novo.' };
     }
@@ -151,9 +152,5 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
   private nomeDocumento(tipo: string): string {
     return { APROPRIACAO: 'Apropriação nova', APROPRIACAO_CANCELADA: 'Apropriação cancelada', LANCAMENTO: 'Lançamento',
       AROU: 'Lançamento de ajuste' }[tipo] || tipo;
-  }
-
-  private mensagemErro(e: any, fallback: string): string {
-    return e?.error?.mensagem || e?.error?.message || fallback;
   }
 }

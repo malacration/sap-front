@@ -11,6 +11,7 @@ import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { DevolucaoEntregaService } from '../../../service/devolucao-entrega.service';
 import { DevolucaoEntregaComponent } from './devolucao-entrega.component';
+import { mensagemErroVendaFutura } from '../mensagem-erro';
 import { DocumentLines } from '../../../model/markting/future-delivery-sales';
 
 describe('DevolucaoEntregaComponent', () => {
@@ -248,12 +249,12 @@ describe('DevolucaoEntregaComponent', () => {
   });
 
   it('keeps business messages and hides technical ones', () => {
-    const m = (message: any) => DevolucaoEntregaComponent.mensagemErro({ error: { message } }, 'padrao');
+    const m = (message: any) => mensagemErroVendaFutura({ error: { message } }, 'padrao');
     expect(m('A nota já foi devolvida pelo portal.')).toBe('A nota já foi devolvida pelo portal.');
     expect(m('java.lang.IllegalStateException: x')).toBe('padrao');
     expect(m('No endpoint GET /back/x')).toBe('padrao');
     expect(m(undefined)).toBe('padrao');
-    expect(DevolucaoEntregaComponent.mensagemErro({ status: 0 }, 'padrao')).toBe('padrao');
+    expect(mensagemErroVendaFutura({ status: 0 }, 'padrao')).toBe('padrao');
   });
 
   it('offers to discard a pending return whose operation failed, with a new key', async () => {
