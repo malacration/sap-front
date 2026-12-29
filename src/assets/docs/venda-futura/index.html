@@ -317,7 +317,8 @@
               <ul>
                 <li><span class="btnex btnex--ghost">Financeiro</span> — Gerar adiantamentos (para o administrador, o vendedor do contrato
                   e, na filial do contrato, o administrador de vendas e o financeiro de venda futura) e
-                  Gerar PIX (só para os perfis de PIX, <code>pix</code> e <code>pix_admin</code>). O
+                  Gerar PIX (só para os perfis de PIX, <code>pix</code> e <code>pix_admin</code>, e em contrato
+                  que a pessoa pode abrir: da sua carteira ou das suas filiais). O
                   <strong>Gerar PIX (Sem Juros)</strong> só aparece para quem tem autorização para
                   dispensar o juros de mora (<code>pix_admin</code>);</li>
                 <li><span class="btnex btnex--ghost">Produtos</span> — Retirar e Troca (para o administrador, o vendedor do contrato e o administrador de vendas da filial);</li>
@@ -751,8 +752,9 @@
                 linha. O botão só aparece quando existe adiantamento pago com saldo para
                 apropriar e ainda falta algum valor para cobrir a nota.</li>
               <li>Informe o <strong>spread em R$</strong> — a tolerância que você autoriza.
-                A diferença real já vem sugerida. O máximo é <strong>1,00</strong> quando o cliente
-                pagou menos que o contrato; nos outros casos, <strong>0,10</strong>. Sobra de pagamento do
+                A diferença real já vem sugerida. O teto é <strong>R$ 1,00</strong>, quando o cliente
+                pagou menos que o contrato; nos outros casos, <strong>R$ 0,10</strong>. A configuração do
+                sistema pode diminuir o teto de R$ 1,00, nunca aumentar. Sobra de pagamento do
                 cliente nunca é baixada: fica no adiantamento.</li>
               <li>Confirme. Em caso de sucesso: <em>”Nota baixada com sucesso.”</em> e a
                 tela recarrega.</li>

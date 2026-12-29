@@ -188,9 +188,10 @@
               <td><strong>Conta de perda (spread)</strong></td>
               <td><span class="conta-role">venda-futura.conta-perda-spread</span></td>
               <td>Recebe os <strong>centavos</strong> que o adiantamento não cobriu, na baixa com
-                spread e no arredondamento de uma devolução. O valor máximo por baixa vem de
-                <span class="conta-role">venda-futura.spread-baixa-maximo</span> (padrão R$ 1,00) e só
-                vale quando o cliente pagou menos que o contrato; nos outros casos, o limite é R$ 0,10. Sobra do
+                spread e no arredondamento de uma devolução. O teto por baixa com spread é <strong>R$ 1,00</strong>
+                e só vale quando o cliente pagou menos que o contrato; nos outros casos, o limite é R$ 0,10. A
+                configuração <span class="conta-role">venda-futura.spread-baixa-maximo</span> só diminui esse
+                teto: um valor maior é ignorado. Sobra do
                 cliente não é baixada: fica no adiantamento.</td>
             </tr>
             <tr>
