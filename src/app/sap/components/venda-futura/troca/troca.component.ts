@@ -264,8 +264,9 @@ export class TrocaComponent implements OnInit, OnDestroy {
     return this.previa?.tipoFrete == 'RETIRADA'
   }
 
+  /** Ja ligado continua na tela mesmo sem quantidade a mais: o back recusa o frete digitado, e so ali da para desligar. */
   get podeDigitarFrete() : boolean {
-    return this.previa?.tipoFrete == 'ENTREGA' && this.previa.quantidadeAdicionada > this.previa.quantidadeRemovida
+    return this.previa?.tipoFrete == 'ENTREGA' && (this.freteManualAtivo || this.previa.quantidadeAdicionada > this.previa.quantidadeRemovida)
   }
 
   changeFreteManual(){
@@ -333,9 +334,13 @@ export class TrocaComponent implements OnInit, OnDestroy {
       return
     }
     this.validando.add(regra)
+    const destaTroca = this.liberacoes
     this.trocaService.trocarCodigo(this.vendaFutura.DocEntry, regra, codigo).subscribe({
       next: liberacao => {
         this.validando.delete(regra)
+        //a troca foi descartada com o codigo a caminho: ele nao pode entrar na proxima
+        if(destaTroca !== this.liberacoes)
+          return
         this.liberacoes.set(regra, liberacao)
         this.codigos[regra] = ''
         //o back so aceita o frete aprovado no codigo: ja preenche com ele
@@ -537,13 +542,13 @@ export class TrocaComponent implements OnInit, OnDestroy {
   private async perguntarDescarte(): Promise<boolean> {
     if (this.temRascunho && !(await this.alertService.confirm('Descartar os dados desta troca?')).isConfirmed) return false;
     if (this.loadingSalvar) return false;
-    this.limparItens(); this.closeModal.emit();
+    this.esquecerTroca(); this.closeModal.emit();
     return true;
   }
 
   /** A tela continua viva com o modal fechado: o que ficasse aqui reapareceria, pronto para reenviar, ao reabrir. */
   private esquecerTroca(): void {
-    this.liberacoes.clear()
+    this.liberacoes = new Map()
     this.codigos = {}
     this.freteManualAtivo = false
     this.freteManualPorUnidade = null

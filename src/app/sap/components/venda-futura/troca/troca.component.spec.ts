@@ -296,6 +296,45 @@ describe('TrocaComponent - previa, frete e liberacoes', () => {
     expect(component.freteManualPorUnidade).toBeNull();
   });
 
+  it('descartar esquece o frete digitado, os codigos e as liberacoes, mesmo a que ainda estava a caminho', async () => {
+    (component as any).alertService.confirm = () => Promise.resolve({ isConfirmed: true });
+    const codigo = new Subject<any>(); troca.trocarCodigo.and.returnValue(codigo);
+    retirar(); component.liberacoes.set('INADIMPLENCIA_CONTRATO', { nonce: 'n' } as any);
+    component.freteManualAtivo = true; component.freteManualPorUnidade = 5;
+    component.codigos = { FRETE_TROCA: 'ab12cd', DESCONTO_CONTRATO: 'x' }; component.validarCodigo('FRETE_TROCA');
+    const limpo = () => expect([component.freteManualAtivo, component.freteManualPorUnidade, component.codigos, component.liberacoes.size]).toEqual([false, null, {}, 0]);
+    expect(await component.descartar()).toBeTrue(); limpo();
+    codigo.next({ nonce: 'n-f', regra: 'FRETE_TROCA', contrato: 658, expiraEm: '', frete: 30 }); limpo();
+    expect(component.validando.size).toBe(0);
+    retirar(); expect(component.montarPedido().freteManualPorUnidade).toBeNull(); expect(component.montarPedido().liberacoes).toEqual([]);
+  });
+
+  it('manter a troca ao fechar mantem o frete digitado e as liberacoes', async () => {
+    (component as any).alertService.confirm = () => Promise.resolve({ isConfirmed: false });
+    retirar(); component.freteManualAtivo = true; component.freteManualPorUnidade = 5; component.liberacoes.set('FRETE_TROCA', { nonce: 'n' } as any);
+    expect(await component.descartar()).toBeFalse();
+    expect([component.freteManualAtivo, component.freteManualPorUnidade, component.liberacoes.size]).toEqual([true, 5, 1]);
+  });
+
+  it('frete digitado e depois remocao liquida: o campo continua na tela ate ser desligado', async () => {
+    TestBed.configureTestingModule({ declarations: [TrocaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA],
+      providers: [{ provide: TrocaContratoService, useValue: troca }, ...[AlertService, VendaFuturaService, CondicaoPagamentoService].map(provide => ({ provide, useValue: {} }))] });
+    const f = TestBed.createComponent(TrocaComponent); const c = f.componentInstance; const tela: HTMLElement = f.nativeElement;
+    const ver = async () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); await f.whenStable(); f.detectChanges(); return tela.querySelector<HTMLInputElement>('#freteManual'); };
+    const remocao = { quantidadeAdicionada: 0, quantidadeRemovida: 10 };
+    c.vendaFutura = Object.assign(new VendaFutura(), { DocEntry: 658, AR_CF_LINHACollection: [] });
+    c.itensRetirados = [{ itemCode: 'A', quantidade: 10, descricao: 'A', lineId: 0, precoNegociado: 53 } as any];
+    c.freteManualAtivo = true; c.freteManualPorUnidade = 5;
+    troca.previa.and.returnValue(of(previaOk({ ...remocao, erros: ['Frete digitado só vale quando a troca adiciona quantidade ao contrato.'], podeConfirmar: false })));
+    c.carregarPrevia().subscribe();
+    const campo = await ver(); expect(campo?.checked).toBeTrue();
+    campo.click();
+    expect(c.montarPedido().freteManualPorUnidade).toBeNull(); expect(c.previaDesatualizada).toBeTrue();
+    troca.previa.and.returnValue(of(previaOk(remocao))); c.carregarPrevia().subscribe();
+    expect(await ver()).toBeNull(); expect(c.podeConfirmar).toBeTrue();
+    f.destroy();
+  });
+
   it('com erro na previa mostra o motivo uma vez e so oferece codigo para trocar uma liberacao ja usada', () => {
     troca.previa.and.returnValue(of(previaOk({ erros: ['Existem entregas programadas'], podeConfirmar: false,
       liberacoesNecessarias: ['INADIMPLENCIA_CONTRATO'], liberacoesFaltantes: ['INADIMPLENCIA_CONTRATO'] })));
