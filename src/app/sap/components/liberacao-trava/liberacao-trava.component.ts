@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { formatDate } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { TravaOtpService, TravaOtpResponse, RegraPermitida, OpcoesOtp } from '../../service/trava-otp.service';
 
@@ -55,6 +56,11 @@ export class LiberacaoTravaComponent implements OnInit, OnDestroy {
       },
       error: () => this.erro = 'Nao foi possivel carregar as regras que voce pode liberar.'
     });
+  }
+
+  /** Hoje no fuso de quem usa: o toISOString ja estaria no dia seguinte a noite. */
+  get hoje(): string {
+    return formatDate(new Date(), 'yyyy-MM-dd', 'en-US');
   }
 
   get regraSelecionada(): RegraPermitida | undefined {

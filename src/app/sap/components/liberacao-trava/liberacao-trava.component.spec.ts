@@ -111,6 +111,14 @@ describe('LiberacaoTravaComponent - regras permitidas e regras de contrato', () 
         expect(tela().textContent).not.toContain('ABC123'); expect(tela().textContent).not.toContain('· contrato');
       }
     });
+    it('o novo vencimento começa em hoje, pela data local, mesmo à noite', () => {
+      jasmine.clock().install();
+      try {
+        jasmine.clock().mockDate(new Date(2027, 0, 5, 23, 30));
+        f.componentInstance.regra = 'INADIMPLENCIA_CONTRATO';
+        expect(tela().querySelector<HTMLInputElement>('#vencimento').min).toBe('2027-01-05');
+      } finally { jasmine.clock().uninstall(); }
+    });
     it('resposta que chega depois de mudar o contrato não aparece', () => {
       const resposta = new Subject<any>(); gerar.and.returnValue(resposta);
       f.componentInstance.gerar(); digitar('contrato', '682');
