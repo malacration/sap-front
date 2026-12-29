@@ -48,6 +48,18 @@ describe('Branch select component', () => {
     expect(component.branches).toEqual(filiais);
   });
 
+  it('login sem filial: diz o que falta no SAP e permite tentar de novo', () => {
+    const buscar = spyOn(TestBed.inject(BranchService), 'get').and.returnValue(of([]));
+    const aviso = () => fixture.nativeElement.querySelector('.sem-filial');
+    fixture.detectChanges();
+    expect(aviso().textContent).toContain('cadastro de colaborador no SAP');
+    buscar.and.returnValue(of(filiais));
+    aviso().querySelector('button').click();
+    fixture.detectChanges();
+    expect(aviso()).toBeNull();
+    expect(component.branches).toEqual(filiais);
+  });
+
   it('cancela carregamento quando o formulario e destruido', () => {
     const resposta = new Subject<Branch[]>();
     spyOn(TestBed.inject(BranchService), 'get').and.returnValue(resposta);

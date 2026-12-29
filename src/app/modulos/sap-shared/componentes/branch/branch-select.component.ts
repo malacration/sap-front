@@ -78,6 +78,8 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
 
   loading = false
   erro = ''
+  /** O login nao tem filial nenhuma no SAP, ou a consulta de la falhou: o backend responde vazio nos dois casos. */
+  semFilial = false
   private readonly destruir = new Subject<void>()
 
   @Output()
@@ -100,8 +102,10 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
   carregar(): void {
     this.loading = true;
     this.erro = '';
+    this.semFilial = false;
     this.service.get().pipe(takeUntil(this.destruir)).subscribe({next: data => {
       this.todas = data;
+      this.semFilial = !data?.length;
       this.montaOpcoes();
       this.loading = false;
     }, error: () => {

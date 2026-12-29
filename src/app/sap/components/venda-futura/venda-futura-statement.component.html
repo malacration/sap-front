@@ -27,7 +27,7 @@
             <div class="col-auto">
               <app-branch-select [somente]="filiaisDoFiltro" (selectedOut)="selectBranch($event)"></app-branch-select>
               @if (semFiliaisDoUsuario) {
-                <small class="text-danger sem-filiais" role="status">Não foi possível carregar suas filiais.</small>
+                <small class="text-danger sem-filiais" role="status">{{ avisoFilial }}</small>
               }
             </div>
             <!-- PARCEIRO -->
