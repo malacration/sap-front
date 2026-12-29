@@ -37,6 +37,7 @@ export interface PixPagamentoStatus {
 
 export interface SaldoPixPedido {
   valorTotal: number;
+  /** Só os adiantamentos pagos que ainda não foram usados em nota. */
   valorPago: number;
   valorEmAberto: number;
   /** Teto de um novo PIX. */

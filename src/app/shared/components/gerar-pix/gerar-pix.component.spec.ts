@@ -6,7 +6,7 @@ import { PixService } from '../../../sap/service/pix.service';
 import { GerarPixComponent } from './gerar-pix.component';
 
 describe('GerarPixComponent - pedido com parte já paga', () => {
-  const saldo = { valorTotal: 1000, valorPago: 400, valorEmAberto: 1000, valorDisponivel: 600 };
+  const saldo = { valorTotal: 1000, valorPago: 400, valorEmAberto: 900, valorDisponivel: 600 };
   const montar = () => {
     const pix = { gerarPixPedido: jasmine.createSpy('gerarPixPedido').and.returnValue(of({})) };
     TestBed.configureTestingModule({ declarations: [GerarPixComponent], schemas: [NO_ERRORS_SCHEMA], providers: [{ provide: PixService, useValue: pix }] });
@@ -19,7 +19,7 @@ describe('GerarPixComponent - pedido com parte já paga', () => {
 
   it('o total é o disponível, não o do pedido', () => {
     const { c, texto, valor } = montar(); c.openModal(saldo);
-    expect(texto()).toMatch(/Valor disponível R\$ 600,00.*Total do pedido: R\$ 1\.000,00.*Já pago: R\$ 400,00/);
+    expect(texto()).toMatch(/Valor disponível R\$ 600,00.*Total do pedido: R\$ 1\.000,00.*Em aberto: R\$ 900,00.*Pago e ainda não usado em nota: R\$ 400,00/);
     expect(c.gerarDesabilitado).toBeFalse(); c.gerar(); expect(valor()).toBe(600);
   });
 
