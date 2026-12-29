@@ -25,10 +25,11 @@ describe('DocumentListSingleComponent - Mapa de Relações', () => {
     return f.nativeElement.querySelector('app-mapa-relacoes-modal-button');
   }
 
-  it('só o admin vê o botão, e só nos documentos que têm mapa', () => {
-    expect(mapa(['admin'], 'pedido')).not.toBeNull();
-    expect(mapa(['admin'], null)).toBeNull();
-    for (const papel of ['vendedor', 'vendedor_admin', 'cobranca']) expect(mapa([papel], 'pedido')).withContext(papel).toBeNull();
+  it('admin e vendedor_admin veem o botão, e só nos documentos que têm mapa', () => {
+    for (const papel of ['admin', 'vendedor_admin']) {
+      expect(mapa([papel], 'pedido')).withContext(papel).not.toBeNull(); expect(mapa([papel], null)).withContext(papel).toBeNull();
+    }
+    for (const papel of ['vendedor', 'vendedor_viewer', 'cobranca', 'controladoria']) expect(mapa([papel], 'pedido')).withContext(papel).toBeNull();
   });
 });
 

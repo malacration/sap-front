@@ -16,6 +16,7 @@ import { SalesPerson } from '../../../../model/sales-person/sales-person';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, finalize } from 'rxjs/operators';
 import { mensagemErroVendaFutura, semSessao } from '../../../venda-futura/mensagem-erro';
+import { PAPEIS_CONTRATO } from '../../../venda-futura/papeis-contrato';
 
 @Component({
     selector: 'app-document-list-single',
@@ -65,9 +66,9 @@ export class DocumentListSingleComponent implements OnInit, OnDestroy {
 
   linhasLoading = false;
 
-  /** GET /mapa-relacoes nao confere vendedor nem filial: o backend so aceita o admin. */
+  /** Os mesmos papeis do botao no contrato; o backend ainda confere vendedor e filial do documento. */
   get mostraMapaRelacoes(): boolean {
-    return !!this.mapaRelacoesTipo && this.authService.hasRole('admin');
+    return !!this.mapaRelacoesTipo && PAPEIS_CONTRATO.mapaRelacoes.some(papel => this.authService.hasRole(papel));
   }
 
   ngOnInit(): void {

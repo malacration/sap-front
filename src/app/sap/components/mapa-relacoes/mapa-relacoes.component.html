@@ -54,7 +54,11 @@
             </div>
           }
 
-          @if (!loading && !resultado && mostrarFormulario) {
+          @if (erro) {
+            <div class="alert alert-warning erro-mapa" role="alert">{{ erro }}</div>
+          }
+
+          @if (!loading && !resultado && !erro && mostrarFormulario) {
             <div class="text-center text-muted p-4">
               Escolha o tipo e o número do documento pra montar o mapa de relações.
             </div>

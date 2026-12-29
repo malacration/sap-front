@@ -9,8 +9,11 @@ export const PAPEIS_CONTRATO = {
   gerarPix: ['pix', 'pix_admin'],
   /** GET /pix/checar-chave e /pix/transaction */
   consultarPix: ['admin', 'pix', 'pix_admin'],
-  /** GET /mapa-relacoes: sem regra no rules.yml, so o admin passa. */
-  mapaRelacoes: ['admin'],
+  /**
+   * GET /mapa-relacoes, do contrato e dos documentos: a regra do vendedor_admin existe so na tabela de producao, nao no
+   * rules.yml. O controller ainda confere vendedor e filial, e o 403 traz o motivo.
+   */
+  mapaRelacoes: ['admin', 'vendedor_admin'],
 } as const;
 
 /** O que GET /me diz de quem esta logado. */

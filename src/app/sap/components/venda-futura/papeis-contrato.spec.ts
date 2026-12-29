@@ -98,10 +98,10 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     }
   });
 
-  it('mapa de relações só para admin, o único que o backend aceita', () => {
+  it('mapa de relações para admin e vendedor_admin, os que o backend aceita', () => {
     const mapa = () => tela.nativeElement.querySelector('app-mapa-relacoes-modal-button');
-    acoes('admin'); expect(mapa()).not.toBeNull();
-    for (const papel of ['vendedor', 'vendedor_admin', 'cobranca', 'vf_adiantamento', 'vf_devolucao_entrega']) { acoes(papel); expect(mapa()).withContext(papel).toBeNull(); }
+    for (const papel of ['admin', 'vendedor_admin']) { acoes(papel); expect(mapa()).withContext(papel).not.toBeNull(); }
+    for (const papel of ['vendedor', 'vendedor_viewer', 'cobranca', 'controladoria', 'vf_adiantamento', 'vf_devolucao_entrega']) { acoes(papel); expect(mapa()).withContext(papel).toBeNull(); }
   });
 
   it('pix: gera e consulta PIX, sem emitir adiantamento', () => {
