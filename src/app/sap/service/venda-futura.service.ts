@@ -138,7 +138,7 @@ export class VendaFuturaService{
 
     /** Saldo por item. Contrato desconhecido e 404; nulo (204) ou vazio tambem nao e saldo zero. */
     getSaldo(docEntry: number): Observable<SaldoItemContrato[] | null> {
-      return this.http.get<SaldoItemContrato[] | null>(`${this.url}/${docEntry}/saldo`, this.silencioso());
+      return aguardarPrevia(this.http.get<SaldoItemContrato[] | null>(`${this.url}/${docEntry}/saldo`, this.silencioso()));
     }
 
     getEntregas(docEntry: number): Observable<Array<FutureDeliverySales>> {

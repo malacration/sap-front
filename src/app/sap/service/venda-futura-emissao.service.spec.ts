@@ -1,5 +1,5 @@
 import { fakeAsync, tick } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { defer, of, Subject, throwError } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../interceptors/error.interceptor';
 import { AdiantamentoContratoService } from './adiantamento-contrato.service';
 import { DownPaymentService } from './DownPaymentService';
@@ -26,6 +26,21 @@ describe('VendaFuturaService - emissão assíncrona', () => {
     const [url, opcoes] = http.get.calls.mostRecent().args;
     expect(url).toBe('http://backend/contrato-venda-futura/42/saldo'); expect(opcoes.context.get(SILENT_ERRORS)).toBeTrue();
   });
+
+  it('balance: repeats while the server is still reading; any other refusal goes straight to the screen', fakeAsync(() => {
+    const recusa = (status: number, codigo: string) => throwError(() => ({ status, error: { codigo } }));
+    const ler = (...respostas: any[]) => {
+      let vezes = 0; const next = jasmine.createSpy('next'); const error = jasmine.createSpy('error');
+      const http: any = { get: () => defer(() => respostas[vezes++]) };
+      new VendaFuturaService({ getHost: () => '' } as any, http).getSaldo(42).subscribe({ next, error });
+      return { next, error, vezes: () => vezes };
+    };
+    const saldo = [{ itemCode: 'A' }];
+    const lenta = ler(recusa(409, 'EM_ANDAMENTO'), recusa(409, 'EM_ANDAMENTO'), of(saldo));
+    expect(lenta.error).not.toHaveBeenCalled(); tick(500); expect(lenta.next).not.toHaveBeenCalled();
+    tick(2000); expect(lenta.next).toHaveBeenCalledOnceWith(saldo); expect(lenta.vezes()).toBe(3); expect(lenta.error).not.toHaveBeenCalled();
+    const recusada = ler(recusa(404, 'X')); expect(recusada.error).toHaveBeenCalledTimes(1); expect(recusada.vezes()).toBe(1);
+  }));
 
   it('issuance, close, delivery return and corrections drop only the global alert: a 401 follows the normal path', fakeAsync(() => {
     const contextos: any[] = [];
