@@ -17,9 +17,6 @@ import { HeaderComponent } from './layout/header/header.component';
 import { StoreModule } from '@ngrx/store';
 import { uiReducer } from './store/ui/reducer';
 import { MenuSidebarComponent } from './layout/menu-sidebar/menu-sidebar.component';
-import { MessagesComponent } from './layout/header/messages/messages.component';
-import { NotificationsComponent } from './layout/header/notifications/notifications.component';
-import { UserComponent } from './layout/header/user/user.component';
 import { MenuItemComponent } from './layout/menu-sidebar/menu-item/menu-item.component';
 import { HomeComponent } from './home/home.component';
 import { RomaneioFazendaInsumoComponent } from './sap/components/romaneio-fazenda-insumo/romaneio-fazenda-insumo.component';
@@ -161,9 +158,6 @@ registerLocaleData(localeBr);
     AppComponent,
     HeaderComponent,
     MenuSidebarComponent,
-    MessagesComponent,
-    NotificationsComponent,
-    UserComponent,
     MenuItemComponent,
     HomeComponent,
     RomaneioComponent,

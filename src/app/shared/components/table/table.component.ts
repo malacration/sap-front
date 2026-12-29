@@ -150,11 +150,6 @@ export class TableComponent implements OnInit {
     return item[key]
   }
 
-  onInputBlur(item : any, definition : Column){
-    if(item[definition.property+"Blur"])
-      item[definition.property+"Blur"]()
-  }
-
   processInputChange(item: any, definition: Column, value: any): void {
     const newVal = this.coerceValueForColumn(definition, value);
     

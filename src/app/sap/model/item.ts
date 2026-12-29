@@ -25,10 +25,6 @@ export class Item{
     PriceUnit
     MeasureUnit
 
-    get idProduto(){
-        return this.ItemCode
-    }
-
     getDefinition() {
         return [
             new Column('Id', 'ItemCode'),

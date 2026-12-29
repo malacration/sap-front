@@ -118,13 +118,6 @@ export class VendaFutura {
     });
   }
 
-  routerLinkPn(): RouteLink {
-    return new RouteLink(
-      this.U_cardName,
-      '/clientes/parceiro-negocio/' + this.U_cardCode
-    );
-  }
-
   routerLinkContrato(): RouteLink {
     return new RouteLink(
       this.DocEntry?.toString(),
@@ -139,10 +132,6 @@ export class VendaFutura {
       '/venda/pedidos-venda',
       { id: this.U_orderDocEntry }
     );
-  }
-
-  isVerEntregas(): boolean {
-    return !this.entregaLoading;
   }
 
   /**
@@ -215,13 +204,6 @@ export class VendaFutura {
       'pt',
       'R$'
     );
-  }
-
-  /**
-   * @deprecated The method should not be used use totalCurrency em vez disso
-   */
-  get totalCurrencyContratoVenda() {
-    return this.totalCurrency;
   }
 
   get frete() {

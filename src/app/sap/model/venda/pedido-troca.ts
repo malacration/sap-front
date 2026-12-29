@@ -36,9 +36,3 @@ export class PedidoTroca{
         this.freteManualPorUnidade = freteManualPorUnidade
     }
 }
-
-
-export class ItemTroca{
-    id : string
-    quantidade : number
-}

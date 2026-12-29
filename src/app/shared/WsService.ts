@@ -6,13 +6,6 @@ import { ConfigService } from '../core/services/config.service';
 import { ensureFreshToken } from '../core/keycloak';
 import { AuthService } from './service/auth.service';
 
-export interface ChatEvent {
-  type: string;
-  from: string;
-  text: string;
-  ts: number;
-}
-
 
 @Injectable({
   providedIn: 'root'

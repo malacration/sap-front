@@ -88,17 +88,6 @@ export class DocumentList{
         return '';
     }
 
-    get situacaoBoleto(){
-        if(this.Devolucao != null&& this.Devolucao != undefined)
-            return "Cancelado"
-        else if(this.DocStatus == "C"){
-            return "Fechado"
-        }else{
-            return "Aberto"
-        }
-            
-    }
-
     get totalCurrency(){
         return formatCurrency(this.DocTotal,'pt','R$')
     }

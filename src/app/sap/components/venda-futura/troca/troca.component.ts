@@ -668,17 +668,6 @@ export class TrocaComponent implements OnInit, OnDestroy {
     return this.prazosPorTabela.get(tabela)
   }
 
-  totalBalanco() : number{
-    return this.totalNovosItens()-this.totalItensRetirada()
-  }
-
-  totalNovosItens() : number{
-    if(this.itensNovos)
-      return this.itensNovos.reduce((acc,it) => acc+it.unitPriceLiquid()*it.quantidade,0)
-    else
-      return 0
-  }
-
   totalItensRetirada() : number{
     return this.itensRetirados.reduce((acc, it) => acc+it.precoNegociado*it.quantidade,0)
   }

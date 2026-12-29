@@ -167,10 +167,6 @@ export class DocumentStatementComponent implements OnInit {
       this.tipoOperacaoOptions = this.config.tipoOperacao.filter(it => it.filiais.includes(this.branchId) ).map(it => new Option(it.id,it.label))
   }
 
-  changePageBusinesPartner(){
-    
-  }
-  
   changeFormaPagamento($event){
     this.formaPagamento = $event
   }
@@ -421,10 +417,6 @@ export class DocumentStatementComponent implements OnInit {
 
     this.setVehicleState();
     this.recalcularFrete()
-  }
-
-  temFormaPagamento(){
-    return this.itens
   }
 
   total() : number{

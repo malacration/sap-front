@@ -96,12 +96,6 @@ export class BusinessPartnerService implements SearchService<BusinessPartner> {
       .get<Array<any>>(this.url+"/cpf-cnpj/contact/"+cpfCnpj)
   }
 
-  selectOTPContat(cpfCnpj : string, otp : string) : Observable<Array<any>>{
-    cpfCnpj = cpfCnpj.replace(/\D/g, '');
-    return this.hppCliente
-      .get<Array<any>>(this.url+"/cpf-cnpj/"+cpfCnpj+"/otp?otp="+otp)
-  }
-
   search(keyWord) : Observable<Page<BusinessPartner>>{
     if(this.offline.shouldUseOfflineData)
       return from(this.catalog.search('businessPartners', keyWord)).pipe(map(values => {

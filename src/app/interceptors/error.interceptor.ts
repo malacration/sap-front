@@ -30,16 +30,6 @@ export class ErrorInterceptor implements HttpInterceptor {
 
   constructor(private alertService : AlertService, private router : Router, private auth : AuthService, private config : ConfigService) {}
 
-  blobToString(b) {
-    var u, x;
-    u = URL.createObjectURL(b);
-    x = new XMLHttpRequest();
-    x.open('GET', u, false); // although sync, you're not fetching over internet
-    x.send();
-    URL.revokeObjectURL(u);
-    return x.responseText;
-  }
-
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     if (req.context.get(SILENT_ERRORS)) {

@@ -3,7 +3,6 @@ import { ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { Column } from '../../../../shared/components/table/column.model';
-import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.model';
 import { BusinessPartner } from '../../../../sap/model/business-partner/business-partner';
 import { DocumentList } from '../../../../sap/model/markting/document-list';
 import { RouteLink } from '../../../../sap/model/route-link';
@@ -45,7 +44,6 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
   loadingPedidos: boolean = false;
 
   showItinerarioModal: boolean = false;
-  showLoteModal: boolean = false;
   showLoteModalPedido: boolean = false;
   showExportMenu: boolean = false;
   baixandoDanfes = false;
@@ -617,42 +615,6 @@ export class OrdemCarregamentoSelectedComponent implements OnInit, OnChanges {
       },
       // o interceptor de erro ja mostra a mensagem do backend
       error: () => this.loading = false
-    });
-  }
-
-  onLotesConfirmados(mapaLotes: Map<string, BatchStock[]>): void {
-    if (mapaLotes.size === 0 || !this.selected) return;
-
-    this.loading = true;
-
-    const lotesToSave = Array.from(mapaLotes.entries()).map(([itemCode, lotes]) => ({
-      ItemCode: itemCode,
-      Batches: lotes.map(lote => ({
-        BatchNumber: lote.DistNumber,
-        ExpDate: lote.ExpDate,
-        InDate: lote.InDate,
-        ItemName: lote.ItemName,
-        MnfDate: lote.MnfDate,
-        Quantity: lote.quantitySelecionadaEditable || lote.Quantity,
-        WhsCode: lote.WhsCode
-      }))
-    }));
-
-    const ordem = this.selected;
-    this.ordemCarregamentoService.saveSelectedLotes(ordem.DocEntry, lotesToSave).subscribe({
-      next: () => {
-        this.alertService.confirm('Nota fiscal confirmada com sucesso!');
-        // O backend fecha a ordem so se ficar completa: o status vem dele, nao e presumido.
-        this.faturasReservaPendentes = 0; // contagem da importacao ficou velha
-        this.recarregarOrdem(ordem, () => { if (this.selected === ordem) this.loadNotas(); });
-        this.showLoteModal = false;
-      },
-      error: (error) => {
-        this.alertService.error('Erro ao confirmar nota: ' + (error.error?.message || error.message));
-        this.loading = false;
-        // a validacao de lotes pode ter falhado depois de gravar algo: confere o estado no backend
-        this.recarregarOrdem(ordem, () => { if (this.selected === ordem) this.loadNotas(); });
-      }
     });
   }
 

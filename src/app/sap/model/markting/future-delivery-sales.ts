@@ -123,10 +123,6 @@ export class DocumentLines {
     return  this.DocObjectCode == "oInvoices"
   }
 
-  get formattedQuantityInvoice() {
-    return this.isVenda() ? this.Quantity : this.Quantity * -1;
-  }
-
   /** Toda a quantidade da nota ja voltou. Sem a leitura do servidor e false: quem emite a devolucao confere de novo. */
   get notaDevolvida(): boolean {
     return this.isVenda() && this.devolvido?.completo === true;

@@ -182,11 +182,6 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
     this.parameterService.removeParam(this.route, 'id');
   }
 
-  onToggleAll(): void {
-    this.all = !this.all;
-    this.pageChange(0);
-  }
-
   ngOnDestroy(): void {
     this.carregamentoSub.unsubscribe();
     this.unsubscribe()
@@ -194,15 +189,6 @@ export class OrdemCarregamentoStatementComponent implements OnInit, OnDestroy {
 
   unsubscribe(){
     this.routeSubscriptions.forEach(sub => sub.unsubscribe());
-  }
-
-  private registerRouteParam(param: string): void {
-    this.unsubscribe()
-    this.routeSubscriptions = this.parameterService.subscribeToParam(this.route, param, (value: string | null) => {
-      if(value != '-1'){
-        this.loadOrdemCarregamento(value);
-      }        
-    });
   }
 
   private loadOrdemCarregamento(id: string): void {

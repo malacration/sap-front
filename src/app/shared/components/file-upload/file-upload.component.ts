@@ -45,8 +45,4 @@ export class FileUploadComponent {
         this.currentFile = event.target.files[0] ?? null;
         this.nameSelectedFile = this.currentFile?.name ?? "Escolher arquivo"
     }
-
-    removeFile(index){
-        this.files.splice(index,1);
-    }
 }

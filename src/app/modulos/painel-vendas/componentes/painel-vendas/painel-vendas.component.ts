@@ -149,9 +149,5 @@ export class PainelVendasComponent implements OnInit {
     return moment(ymd, 'YYYYMMDD').format('DD/MM/YYYY');
   }
 
-  formatMoeda(valor: number): string {
-    return (valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  }
-
   action(event: any): void {}
 }
