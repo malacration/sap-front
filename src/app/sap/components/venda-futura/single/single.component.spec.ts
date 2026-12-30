@@ -11,7 +11,7 @@ import { PixService } from '../../../service/pix.service';
 import { AdiantamentoContratoService } from '../../../service/adiantamento-contrato.service';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 import { AuthService } from '../../../../shared/service/auth.service';
-import { defer, of, throwError, Subject } from 'rxjs';
+import { defer, of, switchMap, throwError, Subject } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS } from '../../../../interceptors/error.interceptor';
 import { CommonModule } from '@angular/common';
 import { GerarPdfComponent } from '../gerar-pdf/gerar-pdf.component';
@@ -560,6 +560,38 @@ describe('VendaFuturaSingleComponent - emissão assíncrona', () => {
     c.confirmEmitirBoletos(); await Promise.resolve();
     expect(alerts.confirm).toHaveBeenCalledTimes(2); expect(c.temEmissaoPendente).toBeTrue();
   });
+  it('leaving during the generation: the notice names the contract, and nothing is asked or read again', async () => {
+    const http = (status: number, error?: any) => throwError(() => ({ status, error }));
+    const casos: [any, 'info' | 'error' | 'atencao', string, boolean][] = [
+      [of({ situacao: 'CONCLUIDO' }), 'info', 'Adiantamentos gerados com sucesso.', false],
+      [of({ situacao: 'CONCLUIDO', avisos: ['Sem boleto.'] }), 'atencao', 'Adiantamentos gerados, mas com pendência:\nSem boleto.', false],
+      [op({ codigo: 'NADA_GRAVADO', mensagem: 'O saldo mudou.' }), 'atencao', 'O saldo mudou.', false],
+      [op({ codigo: 'GRAVADO_PARCIAL', mensagem: 'Parcela 2 falhou.' }), 'atencao', 'Parcela 2 falhou.', false],
+      [op({ codigo: 'FILA_CHEIA' }), 'atencao', 'Há muitas operações em andamento.', true],
+      [op({ codigo: 'RESULTADO_DESCONHECIDO' }), 'atencao', 'Não foi possível confirmar o resultado da emissão.', true],
+      [op({ mensagem: 'O SAP recusou.' }), 'error', 'O SAP recusou.', true],
+      [http(504), 'atencao', 'Não foi possível confirmar o resultado da emissão.', true],
+    ];
+    const sairAntesDaResposta = async ([resposta, tipo, texto, pendente]: typeof casos[number]) => {
+      const chegou = new Subject<void>(); const tela: any = Object.create(VendaFuturaSingleComponent.prototype);
+      Object.assign(tela, { selected: { DocEntry: 77 }, vendaFuturaService: service, alertService: alerts, recarregar: c.recarregar });
+      Object.defineProperty(tela, 'dialogosBloqueados', { value: [] });
+      for (const alerta of ['info', 'error', 'atencao', 'confirm']) alerts[alerta].calls.reset();
+      service.previaAdiantamentos.calls.reset(); service.aguardarEmissao.and.returnValue(chegou.pipe(switchMap(() => resposta)));
+      const perguntas = localStorage.getItem(chave) ? 0 : 1;
+      tela.confirmEmitirBoletos(); await Promise.resolve(); tela.ngOnDestroy(); chegou.next();
+      await new Promise(r => setTimeout(r));
+      expect(alerts.info.calls.count() + alerts.error.calls.count() + alerts.atencao.calls.count()).withContext(texto).toBe(1);
+      expect(alerts[tipo].calls.mostRecent()?.args[0]).toMatch(new RegExp('^Contrato 77: ' + texto.replace('.', '\\.')));
+      expect(alerts.confirm).withContext(texto).toHaveBeenCalledTimes(perguntas); expect(service.previaAdiantamentos).toHaveBeenCalledTimes(perguntas);
+      expect(c.recarregar).withContext(texto).not.toHaveBeenCalled(); expect(tela.loadingCriaBoletos).toBeFalse(); expect(tela.temEmissaoPendente).withContext(texto).toBe(pendente);
+    };
+    for (const caso of casos) { localStorage.removeItem(chave); await sairAntesDaResposta(caso); }
+    // a repeticao que falha ofereceria o descarte: fora do contrato so avisa, e a confirmacao continua salva
+    localStorage.setItem(chave, JSON.stringify({ chave: 'saved-key', valorConferido: 80, tentativas: 1 }));
+    await sairAntesDaResposta([op({ mensagem: 'O SAP recusou.' }), 'atencao', 'O SAP recusou.', true]);
+    expect(alerts.atencao.calls.mostRecent().args[0]).toContain('Retomar emissão');
+  });
   it('does not call the server if persistence fails', async () => {
     spyOn(localStorage, 'setItem').and.throwError('storage full');
     c.confirmEmitirBoletos(); await Promise.resolve();
@@ -592,6 +624,8 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.alertService.error.and.resolveTo({});
     c.adiantamentoContratoService = jasmine.createSpyObj('AdiantamentoContratoService', ['devolver', 'aguardar']);
     c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    c.recarregarBoletosBackground = jasmine.createSpy('recarregarBoletosBackground');
+    c.carregarBoletosBanco = jasmine.createSpy('carregarBoletosBanco');
     return c;
   };
 
@@ -617,7 +651,46 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     expect(c.adiantamentoContratoService.devolver).toHaveBeenCalledWith(1, 3);
     expect(c.alertService.info.calls.mostRecent().args[0]).toContain('Nº 900 (DocEntry 90)');
     expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
     expect(c.devolvendoAdiantamento).toBeNull();
+  });
+
+  it('sair do contrato durante a devolução não perde o resultado: o aviso cita o contrato e nada é relido', async () => {
+    const casos: [any, 'info' | 'error' | 'atencao', string][] = [
+      [{ situacao: 'CONCLUIDO', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] }, 'info', 'Contrato 1: Adiantamento devolvido. Nota de crédito: Nº 900 (DocEntry 90).'],
+      [{ situacao: 'ERRO', mensagem: 'PIX ainda valido', documentos: [] }, 'error', 'Contrato 1: PIX ainda valido'],
+      [{ situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', documentos: [] }, 'atencao', 'Contrato 1: Não foi possível confirmar o resultado'],
+    ];
+    for (const [op, tipo, texto] of casos) {
+      const c = montar(); const fim = new Subject<any>();
+      c.alertService = { ...c.alertService, confirm: () => Promise.resolve({ isConfirmed: true }), info: jasmine.createSpy('info'), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
+      c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'PENDENTE', documentos: [] }));
+      c.adiantamentoContratoService.aguardar.and.returnValue(fim);
+      c.devolverAdiantamento(boleto({})); await Promise.resolve(); await Promise.resolve();
+      Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); fim.next(op);
+      expect(c.alertService[tipo]).withContext(texto).toHaveBeenCalledTimes(1);
+      expect(c.alertService[tipo].calls.mostRecent().args[0]).toContain(texto);
+      for (const leitura of ['carregarBoletos', 'recarregarBoletosBackground', 'carregarBoletosBanco']) expect(c[leitura]).withContext(leitura).not.toHaveBeenCalled();
+    }
+  });
+
+  it('falha no envio ou na espera: fora do contrato o aviso cita qual é; 401 é do interceptor', async () => {
+    const casos: [string, any, 'info' | 'atencao', string][] = [
+      ['devolver', { status: 504 }, 'atencao', 'A operação pode ter sido enfileirada'], ['devolver', { status: 409, error: { mensagem: 'Contrato ocupado' } }, 'atencao', 'Contrato ocupado'],
+      ['aguardar', { status: 504 }, 'info', 'A devolução continua em andamento'], ['aguardar', { status: 401 }, 'info', '']];
+    for (const [passo, erro, tipo, texto] of casos) for (const sair of [false, true]) {
+      const c = montar(); const resposta = new Subject<any>();
+      c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'info', 'error', 'atencao']); c.alertService.confirm.and.resolveTo({ isConfirmed: true });
+      c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'PENDENTE', documentos: [] }));
+      c.adiantamentoContratoService[passo].and.returnValue(resposta);
+      c.devolverAdiantamento(boleto({})); await Promise.resolve(); await Promise.resolve();
+      if (sair) { Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); }
+      resposta.error(erro);
+      const avisos = ['info', 'error', 'atencao'].flatMap(t => c.alertService[t].calls.allArgs().map(([dito]: string[]) => [t, dito]));
+      expect(avisos.length).withContext(texto).toBe(texto ? 1 : 0);
+      if (texto) { expect(avisos[0][0]).toBe(tipo); expect(avisos[0][1].startsWith((sair ? 'Contrato 1: ' : '') + texto)).withContext(avisos[0][1]).toBeTrue(); }
+      expect(c.devolvendoAdiantamento).toBeNull();
+    }
   });
 
   it('erro mostra a mensagem do backend; cancelar nao envia', async () => {
@@ -627,16 +700,23 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).toHaveBeenCalledWith('PIX ainda valido');
+    expect(c.carregarBoletos).not.toHaveBeenCalled();
+    expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
     c.alertService.error.calls.reset(); c.alertService.atencao = jasmine.createSpy('atencao');
     c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'x', documentos: [] }));
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('antes de repetir');
-    c.adiantamentoContratoService.devolver.and.returnValue(throwError(() => ({ status: 504 }))); c.carregarBoletos.calls.reset();
+    c.adiantamentoContratoService.devolver.and.returnValue(throwError(() => ({ status: 504 })));
+    c.recarregarBoletosBackground.calls.reset(); c.carregarBoletosBanco.calls.reset();
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('pode ter sido enfileirada'); expect(c.alertService.error).not.toHaveBeenCalled();
-    expect(c.carregarBoletos).toHaveBeenCalledTimes(1); expect(c.devolvendoAdiantamento).toBeNull();
+    expect(c.carregarBoletos).not.toHaveBeenCalled();
+    expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
+    expect(c.devolvendoAdiantamento).toBeNull();
 
     const d = montar();
     d.alertService.confirm.and.resolveTo({ isConfirmed: false });
@@ -817,6 +897,8 @@ describe('Equalização - resultado do servidor', () => {
   const montar = (extra: any, op: any) => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1 }; c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    c.recarregarBoletosBackground = jasmine.createSpy('recarregarBoletosBackground');
+    c.carregarBoletosBanco = jasmine.createSpy('carregarBoletosBanco');
     c.alertService = { confirm: jasmine.createSpy().and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false })),
       error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
     c.adiantamentoContratoService = { previaEqualizacao: jasmine.createSpy('previa').and.returnValue(of({ ...previa, ...extra })),
@@ -832,13 +914,53 @@ describe('Equalização - resultado do servidor', () => {
     expect(c.adiantamentoContratoService.previaEqualizacao).toHaveBeenCalledTimes(2);
     expect(c.equalizando).toBeFalse();
   });
+  it('sair do contrato durante a equalização não perde o resultado, nem reabre a prévia ou relê a tela', async () => {
+    const casos: [any, 'info' | 'error' | 'atencao', string[]][] = [
+      [{ codigo: 'GRAVADO_PARCIAL', mensagem: 'Parou no meio.', documentos: [{ tipo: 'DEVOLUCAO', docNum: 50, docEntry: 5 }] }, 'atencao', ['Contrato 1: Parou no meio.', 'Devolução Nº 50 (DocEntry 5)', 'de novo para concluir']],
+      [{ codigo: 'RESULTADO_DESCONHECIDO' }, 'atencao', ['Contrato 1: Não foi possível confirmar o resultado']],
+      [{ codigo: 'PREVIA_DIVERGENTE', mensagem: 'Os títulos mudaram.' }, 'atencao', ['Contrato 1: Os títulos mudaram.']],
+      [{ mensagem: 'Recusado.' }, 'error', ['Contrato 1: Recusado.']],
+      [{ situacao: 'CONCLUIDO' }, 'info', ['Contrato 1: Títulos equalizados.']],
+    ];
+    for (const [op, tipo, textos] of casos) {
+      const c = montar({}, {}); const fim = new Subject<any>(); c.alertService.info = jasmine.createSpy('info');
+      c.adiantamentoContratoService.equalizar.and.returnValue(of({ id: 'e', situacao: 'PENDENTE', documentos: [] })); c.adiantamentoContratoService.aguardar = () => fim;
+      await new Promise(r => setTimeout(r));
+      Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); fim.next({ id: 'e', situacao: 'ERRO', documentos: [], ...op });
+      await new Promise(r => setTimeout(r));
+      expect(c.alertService[tipo]).withContext(textos[0]).toHaveBeenCalledTimes(1);
+      for (const texto of textos) expect(c.alertService[tipo].calls.mostRecent().args[0]).toContain(texto);
+      expect(c.adiantamentoContratoService.previaEqualizacao).withContext(textos[0]).toHaveBeenCalledTimes(1);
+      for (const leitura of ['carregarBoletos', 'recarregarBoletosBackground', 'carregarBoletosBanco']) expect(c[leitura]).withContext(leitura).not.toHaveBeenCalled();
+      expect(c.equalizando).toBeFalse();
+    }
+  });
+  it('falha no envio ou na espera: fora do contrato o aviso cita qual é; 401 é do interceptor', async () => {
+    const casos: [string, any, 'info' | 'atencao', string][] = [
+      ['equalizar', { status: 504 }, 'atencao', 'A operação pode ter sido enfileirada'], ['equalizar', { status: 409, error: { mensagem: 'Contrato ocupado' } }, 'atencao', 'Contrato ocupado'],
+      ['aguardar', { status: 504 }, 'info', 'A equalização continua em andamento'], ['aguardar', { status: 401 }, 'info', '']];
+    for (const [passo, erro, tipo, texto] of casos) for (const sair of [false, true]) {
+      const c = montar({}, { situacao: 'PENDENTE' }); const resposta = new Subject<any>(); c.alertService.info = jasmine.createSpy('info');
+      c.adiantamentoContratoService[passo] = () => resposta;
+      await new Promise(r => setTimeout(r));
+      if (sair) { Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); }
+      resposta.error(erro);
+      const avisos = ['info', 'error', 'atencao'].flatMap(t => c.alertService[t].calls.allArgs().map(([dito]: string[]) => [t, dito]));
+      expect(avisos.length).withContext(texto).toBe(texto ? 1 : 0);
+      if (texto) { expect(avisos[0][0]).toBe(tipo); expect(avisos[0][1].startsWith((sair ? 'Contrato 1: ' : '') + texto)).withContext(avisos[0][1]).toBeTrue(); }
+      expect(c.equalizando).toBeFalse();
+    }
+  });
   it('sem resposta ao pedido: pode ter entrado na fila, avisa e relê os adiantamentos; recusa mostra o motivo', async () => {
     for (const [erro, texto, releituras] of [[{ status: 0 }, 'pode ter sido enfileirada', 1], [{ status: 503, error: { mensagem: 'x' } }, 'antes de repetir', 1],
       [{ status: 409, error: { message: 'Contrato ocupado' } }, 'Contrato ocupado', 0]] as [any, string, number][]) {
       const c = montar({}, {}); c.adiantamentoContratoService.equalizar.and.returnValue(throwError(() => erro));
       await new Promise(r => setTimeout(r));
       expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain(texto); expect(c.alertService.error).not.toHaveBeenCalled();
-      expect(c.carregarBoletos).toHaveBeenCalledTimes(releituras); expect(c.equalizando).toBeFalse();
+      expect(c.carregarBoletos).not.toHaveBeenCalled();
+      expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(releituras);
+      expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(releituras);
+      expect(c.equalizando).toBeFalse();
     }
   });
   it('sair do contrato: a prévia atrasada não pergunta; a pergunta aberta fecha e, mesmo confirmada, nada é enviado', async () => {
@@ -877,6 +999,8 @@ describe('Equalização - resultado do servidor', () => {
     expect(c.alertService.confirm.calls.mostRecent().args[0]).toContain('foi interrompida');
     await new Promise(r => setTimeout(r));
     expect(c.adiantamentoContratoService.equalizar).toHaveBeenCalledOnceWith(1, 'r');
+    expect(c.carregarBoletos).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
   });
   it('sucesso separa adiantamentos do plano de devoluções desta tentativa e aponta o histórico; sem documentos, não', async () => {
     const texto = async (documentos: any[]) => {
@@ -894,14 +1018,16 @@ describe('Equalização - resultado do servidor', () => {
     await new Promise(r => setTimeout(r));
     const texto = c.alertService.atencao.calls.mostRecent().args[0];
     expect(texto).toContain('pode ter sido gravada. Confira os adiantamentos antes de repetir'); expect(texto).not.toContain('java');
-    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletos).not.toHaveBeenCalled(); expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
   });
   it('gravação parcial lista o que foi feito e orienta a executar de novo', async () => {
     const c = montar({}, { codigo: 'GRAVADO_PARCIAL', mensagem: 'Emissão falhou.', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }] });
     await new Promise(r => setTimeout(r));
     const texto = c.alertService.atencao.calls.mostRecent().args[0];
     expect(texto).toContain('Documentos já gravados (devoluções, só as desta tentativa):\n• Devolução Nº 50 (DocEntry 5)'); expect(texto).toContain('de novo');
-    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletos).not.toHaveBeenCalled(); expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -920,22 +1046,21 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.vinculandoDevolucao).toBeFalse();
     });
   }
-  it('segunda via do boleto: baixa o PDF; a recusa mostra o texto que veio como Blob', async () => {
+  it('boleto em PDF: faz o download; a recusa mostra o texto que veio como Blob', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const clicar = spyOn(HTMLAnchorElement.prototype, 'click');
     let resposta: any = of(new Blob(['%PDF'])); const get = jasmine.createSpy('get').and.callFake(() => resposta);
     c.vendaFuturaService = new VendaFuturaService({ getHost: () => 'http://back' } as any, { get } as any);
     c.selected = { DocEntry: 7 }; c.alertService = { atencao: jasmine.createSpy('atencao') };
     const parcela = { DocEntry: 5, DocNum: '50', InstallmentId: 2, DocStatus: 'O' };
-    c.baixarBoleto(parcela);
+    c.downloadBoletoPdf(parcela);
     expect(get.calls.mostRecent().args[0]).toBe('http://back/contrato-venda-futura/7/adiantamentos/5/parcelas/2/boleto');
-    expect(clicar).toHaveBeenCalledTimes(1); expect(c.baixandoBoleto).toBeNull(); expect(c.alertService.atencao).not.toHaveBeenCalled();
+    expect(clicar).toHaveBeenCalledTimes(1); expect(c.pdfEmDownload).toBeNull(); expect(c.alertService.atencao).not.toHaveBeenCalled();
     resposta = throwError(() => ({ status: 404, error: new Blob(['{"mensagem":"Não há boleto ativo para esta parcela."}']) }));
-    c.baixarBoleto(parcela); await new Promise(r => setTimeout(r, 20));
-    expect(c.alertService.atencao).toHaveBeenCalledOnceWith('Não há boleto ativo para esta parcela.'); expect(c.baixandoBoleto).toBeNull();
+    c.downloadBoletoPdf(parcela); await new Promise(r => setTimeout(r, 20));
+    expect(c.alertService.atencao).toHaveBeenCalledOnceWith('Não há boleto ativo para esta parcela.'); expect(c.pdfEmDownload).toBeNull();
     resposta = throwError(() => ({ status: 504, error: new Blob(['<html>']) }));
-    c.baixarBoleto(parcela); await new Promise(r => setTimeout(r, 20));
-    expect(c.alertService.atencao).toHaveBeenCalledWith('Não foi possível baixar o boleto. Tente de novo.');
-    expect(c.podeBaixarBoleto(parcela)).toBeTrue(); expect(c.podeBaixarBoleto({ ...parcela, DocStatus: 'C' })).toBeFalse(); expect(c.podeBaixarBoleto({ ...parcela, Devolucao: '9' })).toBeFalse();
+    c.downloadBoletoPdf(parcela); await new Promise(r => setTimeout(r, 20));
+    expect(c.alertService.atencao).toHaveBeenCalledWith('Não foi possível fazer o download do boleto em PDF. Tente de novo.');
   });
   it('o spread sugerido é a diferença real, aceito com vírgula; valor inválido ou acima de R$ 1,00 não vai ao servidor', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let digitado = '0,25';
@@ -1296,6 +1421,27 @@ describe('VendaFuturaSingleComponent - cancelar contrato', () => {
     await executar(semResposta);
     expect(semResposta.alertService.atencao.calls.mostRecent().args[0]).toContain('Não foi possível confirmar'); expect(semResposta.recarregar).toHaveBeenCalled();
     for (const c of [recusado, semResposta]) { expect(c.alertService.info).not.toHaveBeenCalled(); expect(c.encerrando).toBeFalse(); }
+  });
+  it('sair do contrato durante o cancelamento: o aviso cita o contrato e nada é relido', async () => {
+    const casos: [string, any, 'info' | 'error' | 'atencao', string][] = [
+      ['aguardarEncerramento', { situacao: 'CONCLUIDO' }, 'info', 'Contrato cancelado com sucesso.'],
+      ['aguardarEncerramento', { situacao: 'CONCLUIDO', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 9, docNum: 90 }] }, 'atencao', 'Notas de crédito geradas nesta tentativa:'],
+      ['aguardarEncerramento', { situacao: 'ERRO', codigo: 'GRAVADO_PARCIAL', mensagem: 'Falhou no segundo.' }, 'atencao', 'Falhou no segundo.'],
+      ['aguardarEncerramento', { situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO' }, 'atencao', 'Não foi possível confirmar o cancelamento. Abra o contrato e confira'],
+      ['aguardarEncerramento', { situacao: 'ERRO', mensagem: 'Recusado.' }, 'error', 'Recusado.'],
+      ['encerrarContrato', { status: 409, error: { mensagem: 'Contrato ocupado' } }, 'atencao', 'Contrato ocupado'],
+      ['encerrarContrato', { status: 504 }, 'atencao', 'Não foi possível confirmar o cancelamento. Abra o contrato e confira'],
+    ];
+    for (const [passo, resposta, tipo, texto] of casos) {
+      const c = montar(); const chegando = new Subject<any>(); c.vendaFuturaService[passo].and.returnValue(chegando);
+      await executar(c);
+      Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy();
+      if (resposta.status) chegando.error(resposta); else chegando.next({ id: 'x', ...resposta });
+      const avisos = ['info', 'error', 'atencao'].flatMap(t => c.alertService[t].calls.allArgs().map(([dito]: string[]) => [t, dito]));
+      expect(avisos.length).withContext(texto).toBe(1); expect(avisos[0][0]).withContext(texto).toBe(tipo);
+      expect(avisos[0][1].startsWith('Contrato 1: ' + texto)).withContext(avisos[0][1]).toBeTrue();
+      expect(c.recarregar).withContext(texto).not.toHaveBeenCalled(); expect(c.encerrando).toBeFalse();
+    }
   });
 });
 

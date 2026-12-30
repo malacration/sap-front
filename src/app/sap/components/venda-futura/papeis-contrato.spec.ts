@@ -37,7 +37,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
         provide(DownPaymentService, { getByContrato: () => of([
           { DocEntry: 1, DocNum: '1', InstallmentId: 1, DocStatus: 'O', StatusPagamento: 'ABERTO' },
           { DocEntry: 2, DocNum: '2', InstallmentId: 1, DocStatus: 'O', StatusPagamento: 'ABERTO', U_pix_reference: 'ref' },
-        ]) }),
+        ]), getBoletosBanco: () => of([1, 2].map(id => ({ id, adiantamento: id, parcela: 1, nossoNumero: `00${id}`, status: 'Registrado' }))) }),
       ],
     });
     const f = TestBed.createComponent(VendaFuturaSingleComponent);
@@ -76,10 +76,10 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
     });
   });
 
-  it('vendedor_viewer: só consulta, sem nenhuma ação nem menu, com a segunda via do boleto', () => {
+  it('vendedor_viewer: só consulta, sem nenhuma ação nem menu, com o boleto em PDF', () => {
     expect(acoes('vendedor_viewer')).toEqual({ visiveis: [], menus: [] });
     expect(tela.nativeElement.querySelectorAll('.devolver-adiantamento').length).toBe(0);
-    expect(tela.nativeElement.querySelectorAll('.baixar-boleto').length).toBe(2);
+    for (const card of ['.boleto-card', '.boleto-banco-card']) expect(tela.nativeElement.querySelectorAll(card + ' .boleto-pdf').length).withContext(card).toBe(2);
   });
 
   it('só quem retira monta o formulário de retirada, que lê os endereços do cliente', () => {
