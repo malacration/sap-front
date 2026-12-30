@@ -1024,6 +1024,51 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.pagamentoPixData.txId).toBe('b'); expect(c.modalPagamentoPix.closeModal).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
     });
   });
+  describe('gerar PIX pelo menu', () => {
+    const parcela = (b: Partial<BoletoVf>) => ({ DocEntry: 1, DocNum: '501', InstallmentId: 1, DocStatus: 'O', DocDueDate: '2027-01-15', ValorTitulo: 1000, PaidToDate: 0, ...b }) as BoletoVf;
+    const montar = (boletos: BoletoVf[]) => {
+      const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 700, U_status: 'aberto' }; c.boletos = boletos;
+      let responder: (r: any) => void; c.alertService = jasmine.createSpyObj('AlertService', ['confirm', 'fechar']);
+      c.alertService.confirm.and.callFake(() => new Promise(r => responder = r));
+      const resposta = new Subject<BoletoVf[]>(); c.downPaymentService = { gerarPixContrato: jasmine.createSpy('gerar').and.returnValue(resposta) };
+      return { c, gerar: c.downPaymentService.gerarPixContrato as jasmine.Spy, resposta, responder: async (isConfirmed: boolean) => { responder({ isConfirmed }); await Promise.resolve(); },
+        texto: () => (c.alertService.confirm.calls.mostRecent().args[0] as string).replace(/\u00a0/g, ' ') };
+    };
+    it('só pergunta: nada é enviado antes do "Gerar PIX", e "Voltar" não envia', async () => {
+      const { c, gerar, responder, texto } = montar([parcela({})]);
+      c.confirmarGerarPix(true); expect(gerar).not.toHaveBeenCalled();
+      expect(texto()).toContain('Modo: Com juros'); expect(texto()).toContain('Adiantamento Nº 501, parcela 1 · venc. 15/01/2027 · R$ 1.000,00');
+      expect(texto()).toContain('O valor com juros é calculado ao gerar');
+      expect(c.alertService.confirm.calls.mostRecent().args.slice(1)).toEqual(['Gerar PIX', false, 'Voltar', true]);
+      await responder(false); expect(gerar).not.toHaveBeenCalled();
+      c.confirmarGerarPix(false); expect(texto()).toContain('Modo: Sem juros'); expect(texto()).not.toContain('calculado ao gerar');
+      await responder(true); expect(gerar).toHaveBeenCalledOnceWith(700, false);
+    });
+    it('clique duplo: uma pergunta e um envio só', async () => {
+      const { c, gerar, responder, resposta } = montar([parcela({})]);
+      c.confirmarGerarPix(true); c.confirmarGerarPix(false); expect(c.alertService.confirm).toHaveBeenCalledTimes(1);
+      await responder(true); c.confirmarGerarPix(true); c.gerarPixContrato(true);
+      expect(gerar).toHaveBeenCalledTimes(1); expect(c.alertService.confirm).toHaveBeenCalledTimes(1);
+      resposta.next([]); resposta.complete(); expect(c.gerarPixLoading).toBeFalse();
+    });
+    it('lista só as parcelas que recebem PIX, e só valores que a tela sabe', () => {
+      const { c, texto } = montar([parcela({ PaidToDate: 400 }), parcela({ DocEntry: 2, DocNum: '502', PaidToDate: 300 }), parcela({ DocEntry: 2, DocNum: '502', InstallmentId: 2, PaidToDate: 300 }),
+        parcela({ DocEntry: 3, DocNum: '503', U_pix_reference: 'r', U_pix_consultar_ate: '2999-01-01T00:00:00-04:00' }), parcela({ DocEntry: 4, DocNum: '504', DocStatus: 'C' }),
+        parcela({ DocEntry: 5, DocNum: '505', ValorTitulo: undefined }), parcela({ DocEntry: 6, DocNum: '506', StatusPagamento: 'PAGO', PaidToDate: 999.99 })]);
+      c.confirmarGerarPix(true);
+      expect(texto()).toContain('R$ 600,00 (falta pagar de R$ 1.000,00)');
+      expect(texto()).toContain('Nº 502, parcela 2 · venc. 15/01/2027 · parcela de R$ 1.000,00; o adiantamento já recebeu R$ 300,00 e o PIX cobra só o que falta');
+      expect(texto()).not.toContain('503'); expect(texto()).not.toContain('504'); expect(texto()).not.toContain('506'); expect(texto()).not.toContain('se o atual já venceu'); expect(texto()).toContain('Nº 505, parcela 1 · venc. 15/01/2027 · valor calculado ao gerar');
+    });
+    it('PIX sem validade gravada: avisa que o servidor pode gerar outro', () => {
+      const { c, texto } = montar([parcela({}), parcela({ DocEntry: 2, DocNum: '502', U_pix_reference: 'r' })]); c.confirmarGerarPix(true);
+      expect(texto()).toContain('Também recebe um novo PIX, se o atual já venceu: Nº 502, parcela 1.');
+    });
+    it('sair do contrato com a pergunta aberta não gera', async () => {
+      const { c, gerar, responder } = montar([parcela({})]);
+      c.confirmarGerarPix(true); c.selected = { DocEntry: 701, U_status: 'aberto' }; await responder(true); expect(gerar).not.toHaveBeenCalled();
+    });
+  });
   it('gerar PIX: um só alerta; sem resposta, relê os adiantamentos', () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; c.selected = { DocEntry: 1, U_status: 'aberto' };
     c.alertService = jasmine.createSpyObj('AlertService', ['error', 'atencao', 'info']); c.carregarBoletos = jasmine.createSpy('carregarBoletos');

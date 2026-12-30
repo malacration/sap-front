@@ -354,8 +354,11 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
    * parcelas cujo QR já expirou (filtra por !isPixValido()). Olhar só o U_pix_reference esconderia
    * o botão justamente nos boletos vencidos com PIX expirado — que são os que precisam de juros.
    */
-  get podeGerarPix(): boolean {
-    return this.boletos.some(b => b.DocStatus === 'O' && (!b.U_pix_reference || this.pixExpirado(b)));
+  get podeGerarPix(): boolean { return this.parcelasSemPix.length > 0; }
+
+  private get parcelasSemPix(): BoletoVf[] {
+    // pago com o titulo ainda aberto (falta de ate R$ 0,01): o servidor nao gera
+    return this.boletos.filter(b => b.DocStatus === 'O' && b.StatusPagamento !== 'PAGO' && (!b.U_pix_reference || this.pixExpirado(b)));
   }
 
   pixExpirado(boleto: BoletoVf): boolean {
@@ -402,8 +405,34 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** O menu so abre a conferencia: quem gera e o "Gerar PIX" dela. */
+  confirmarGerarPix(comJuros: boolean): void {
+    const parcelas = this.parcelasSemPix;
+    if (this.contratoEncerrado || this.gerarPixLoading || this.perguntaAberta || !parcelas.length) return;
+    const id = this.selected.DocEntry;
+    // PIX antigo, gravado sem a validade: so o servidor sabe se venceu, e nesse caso ele gera outro
+    const semValidade = this.boletos.filter(b => b.DocStatus === 'O' && b.StatusPagamento !== 'PAGO' && b.U_pix_reference && !b.U_pix_consultar_ate)
+      .map(b => `Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'}`).join('; ');
+    this.perguntar(`Gerar PIX do contrato ${id}?\nModo: ${comJuros ? 'Com juros' : 'Sem juros'}\n\n` +
+      parcelas.map(b => `• Adiantamento Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'} · venc. ${this.dataCurta(b.DocDueDate)} · ${this.valorNoPix(b)}`).join('\n') +
+      (comJuros ? '\n\nOs valores acima são sem juros. O valor com juros é calculado ao gerar.' : '\n\nOs juros por atraso não serão cobrados.') +
+      (semValidade && `\n\nTambém recebe um novo PIX, se o atual já venceu: ${semValidade}.`),
+      'Gerar PIX', false, 'Voltar', true)
+      .then(res => { if (this.confirmou(res, id)) this.gerarPixContrato(comJuros); });
+  }
+
+  /** O recebido e do adiantamento inteiro: com varias parcelas a tela nao sabe quanto falta em cada uma, e so o servidor le isso. */
+  private valorNoPix(b: BoletoVf): string {
+    const moeda = (valor: number) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    if (b.ValorTitulo == null) return 'valor calculado ao gerar';
+    const recebido = Number(b.PaidToDate ?? 0);
+    if (!(recebido > 0)) return moeda(b.ValorTitulo);
+    if (this.boletos.filter(it => it.DocEntry === b.DocEntry).length === 1) return `${moeda(b.ValorTitulo - recebido)} (falta pagar de ${moeda(b.ValorTitulo)})`;
+    return `parcela de ${moeda(b.ValorTitulo)}; o adiantamento já recebeu ${moeda(recebido)} e o PIX cobra só o que falta`;
+  }
+
   gerarPixContrato(comJuros: boolean = true): void {
-    if (this.contratoEncerrado) return;
+    if (this.contratoEncerrado || this.gerarPixLoading) return;
     this.gerarPixLoading = true;
     this.downPaymentService.gerarPixContrato(this.selected.DocEntry, comJuros).subscribe({
       next: (boletos) => { this.leituraBoletos?.unsubscribe(); this.boletos = boletos; },
