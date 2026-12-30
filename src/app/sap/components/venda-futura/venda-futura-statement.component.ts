@@ -180,7 +180,9 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.erroBusca = true;
-          this.mensagemBusca = mensagemErroVendaFutura(err, 'Não foi possível carregar os contratos.');
+          // as linhas e a pagina seguinte sao dos filtros anteriores: abrir uma delas seria abrir o contrato errado
+          this.pageContent = new Page();
+          this.mensagemBusca = mensagemErroVendaFutura(err, 'Não foi possível buscar contratos com estes filtros. Tente novamente.');
           this.loading = false;
         },
         complete: () => {
