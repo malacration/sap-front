@@ -49,6 +49,14 @@ describe('AlertService - conferência ao digitar (diálogo real)', () => {
     expect(document.querySelector('.swal2-container')).toBeNull();
   });
 
+  it('confirm: com focarCancelar o foco começa no cancelar; sem ele, continua no confirmar', async () => {
+    let abriu: () => void; const abrir = Swal.fire.bind(Swal);
+    spyOn(Swal, 'fire').and.callFake(((o: any) => abrir({ ...o, didOpen: () => abriu() })) as any);
+    for (const [focar, botao] of [[true, () => Swal.getCancelButton()], [undefined, () => Swal.getConfirmButton()]] as const) {
+      const espera = new Promise<void>(r => abriu = r); new AlertService().confirm('Texto', 'Reabrir contratos', false, 'Cancelar', focar);
+      await espera; await new Promise(r => setTimeout(r)); expect(document.activeElement).toBe(botao());
+    }
+  });
   it('abre com o botão desligado e sem erro; o erro acompanha o texto e some quando ele serve', async () => {
     const { resposta, digitar } = await aberto();
     expect(desligado()).toBeTrue(); expect(erro()).toBe('');
