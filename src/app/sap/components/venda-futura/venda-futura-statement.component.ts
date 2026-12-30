@@ -50,6 +50,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   filiaisDoFiltro: number[] | null | undefined = null;
   /** O /me falhou ou veio sem filial (o backend responde vazio quando a leitura do SAP falha). */
   semFiliaisDoUsuario = false;
+  avisoFilial = '';
   filialSelecioanda = '-1';
   idContrato = '';
   cardCode = '-1';
@@ -103,13 +104,14 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     if (this.auth.hasRole('admin') || !this.auth.hasRole('vendedor_admin')) return;
     this.filiaisDoFiltro = undefined;
     this.routeSubscriptions.push(this.usuarioAtual.get(true).subscribe({
-      next: (it) => this.definirFiliaisDoFiltro(it.bussinesPlace),
+      next: (it) => this.definirFiliaisDoFiltro(it.bussinesPlace, it.avisoFilial),
       error: () => this.definirFiliaisDoFiltro([]),
     }));
   }
 
-  private definirFiliaisDoFiltro(filiais: number[]): void {
+  private definirFiliaisDoFiltro(filiais: number[], aviso?: string | null): void {
     this.semFiliaisDoUsuario = !filiais?.length;
+    this.avisoFilial = aviso || 'Não foi possível carregar suas filiais.';
     this.filiaisDoFiltro = this.semFiliaisDoUsuario ? null : filiais;
   }
 

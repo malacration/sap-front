@@ -62,7 +62,7 @@
                 <div class="form-group">
                   <label for="vencimento">Novo vencimento do boleto</label>
                   <input id="vencimento" type="date" [min]="hoje" class="form-control" [(ngModel)]="vencimento" (ngModelChange)="descartarCodigo()" />
-                  <small class="text-muted">Obrigatório quando o boleto substituído pela troca já venceu.</small>
+                  <small class="text-muted">Se preenchido, é o vencimento do adiantamento novo da troca, exatamente como digitado. Obrigatório quando o boleto substituído pela troca já venceu.</small>
                 </div>
               }
 

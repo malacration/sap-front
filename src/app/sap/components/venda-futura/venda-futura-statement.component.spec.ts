@@ -118,6 +118,10 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const { f, filiais } = montar(['vendedor_admin'], me);
       expect(filiais()).toEqual(['1', '2', '3']); expect(aviso(f)).toBe('Não foi possível carregar suas filiais.');
     }));
+    it('login sem filial no SAP: mostra o que falta, com o texto do backend', () => {
+      const { f } = montar(['vendedor_admin'], of({ bussinesPlace: [], avisoFilial: 'Seu login está sem filial: falta a filial no seu cadastro de colaborador no SAP.' }));
+      f.detectChanges(); expect(aviso(f)).toContain('cadastro de colaborador no SAP');
+    });
     [['admin'], ['admin', 'vendedor_admin'], ['vendedor']].forEach(papeis => it(`${papeis.join(' + ')}: tudo o que o /branch devolve, sem consultar o /me`, () => {
       const { f, filiais, get } = montar(papeis, of({ bussinesPlace: [] }));
       expect(filiais()).toEqual(['1', '2', '3']); expect(aviso(f)).toBeNull(); expect(get).not.toHaveBeenCalled();
