@@ -206,10 +206,6 @@ export class VendaFutura {
     );
   }
 
-  get frete() {
-    return formatCurrency(this.U_valorFrete, 'pt', 'R$');
-  }
-
   get TotalProdutosCalculadoCurrency() {
     return this.totalProdutos
       ? this.totalProdutos

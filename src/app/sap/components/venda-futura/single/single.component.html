@@ -199,6 +199,7 @@
             <button type="button" class="btn btn-sm btn-light ml-2" (click)="encerrarContrato()">Tentar novamente</button>
           </div>
         }
+        <app-resumo-contrato [contrato]="selected.DocEntry"></app-resumo-contrato>
         <dl class="row">
           <dt class="col-sm-3">Número do Contrato:</dt>
           <dd class="col-sm-3">
@@ -251,26 +252,12 @@
           </dd>
 
           <dt class="col-sm-3">Vendedor:</dt>
-          <dd class="col-sm-9">{{ selected.SalesEmployeeName }}</dd>
+          <dd class="col-sm-3">{{ selected.SalesEmployeeName }}</dd>
+          <dt class="col-sm-3">Data de Criação:</dt>
+          <dd class="col-sm-3">{{ selected.dataCriacao }}</dd>
 
           <dt class="col-sm-3">Condição de Pagamento:</dt>
           <dd class="col-sm-9">{{ selected.condicaoPagamentoLabel }}</dd>
-
-          <dt class="col-sm-3">Valor do Frete:</dt>
-          <dd class="col-sm-9">{{ selected.frete }}</dd>
-
-          <dt class="col-sm-3">Valor Total:</dt>
-          <dd class="col-sm-9">
-            @if (selected.itensLoading) {
-              <i class="fas fa-sync-alt fa-spin text-secondary mr-1"></i>
-            }
-            @if (!selected.itensLoading) {
-              <span>{{ selected.totalCurrency }}</span>
-            }
-          </dd>
-
-          <dt class="col-sm-3">Data de Criação:</dt>
-          <dd class="col-sm-9">{{ selected.dataCriacao }}</dd>
 
           <dd class="col-sm">
             @let alertas = alertasBoletosBanco;
