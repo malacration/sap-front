@@ -17,6 +17,7 @@ import { Icons } from '../../../../shared/icons';
 import { AuthService } from '../../../../shared/service/auth.service';
 import { chaveGuardada, entradaVenceu, guardadasCom, usuarioDoToken, venceu } from '../../../../core/guardados-por-usuario';
 import { RascunhosAbertosService, SituacaoRascunho } from '../../../../core/nova-versao/rascunhos-abertos.service';
+import { ResumoContratoComponent } from '../resumo-contrato/resumo-contrato.component';
 import { RetiradaComponent } from '../retirada/retirada.component';
 import { TrocaComponent } from '../troca/troca.component';
 import { VincularAdiantamentoComponent } from '../vincular-adiantamento/vincular-adiantamento.component';
@@ -192,6 +193,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   @ViewChild('vincularDevolucao', { static: true }) vincularDevolucaoModal: ModalComponent;
   @ViewChild(GerarPdfComponent) gerarPdfComponent: GerarPdfComponent;
   @ViewChild('devolucaoEntrega', { static: true }) devolucaoEntrega: DevolucaoEntregaComponent;
+  @ViewChild(ResumoContratoComponent) resumo: ResumoContratoComponent;
   @ViewChild('retiradaConteudo') retiradaConteudo: RetiradaComponent;
   @ViewChild('trocaConteudo') trocaConteudo: TrocaComponent;
   @ViewChild('previewModal', { static: true }) previewModal: ModalComponent;
@@ -212,6 +214,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (id == null || !this.vendaFuturaService?.get) { this.ngOnInit(); return; }
     // a leitura pode levar varios segundos: ate la as abas mostram que estao carregando, e nao o que valia antes
     this.cancelarLeiturasContrato();
+    this.resumo?.aguardar();
     this.erroContrato = false;
     this.loadingSaldo = this.loadingBoletos = this.loadingBoletosBanco = this.loadingEntregas = this.loadingPedidos = this.loadingPendentes = true;
     this.leituraContrato = forkJoin({ contrato: this.vendaFuturaService.get(String(id)), itens: this.vendaFuturaService.getAllItens(id) }).subscribe({
@@ -340,7 +343,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Toda releitura dos adiantamentos rele o resumo junto. Na abertura ele ainda nao existe, e le sozinho. */
   carregarBoletos(): void {
+    this.resumo?.carregar();
     this.leituraBoletos?.unsubscribe();
     this.loadingBoletos = true; this.erroBoletos = false;
     this.leituraBoletos = this.downPaymentService.getByContrato(this.selected.DocEntry).pipe(finalize(() => this.loadingBoletos = false)).subscribe({
@@ -570,6 +575,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   private recarregarBoletosBackground(): void {
     if (this.loadingBoletos) { this.carregarBoletos(); return; }
+    this.resumo?.carregar();
     this.leituraBoletos?.unsubscribe();
     this.atualizandoBoletos = true;
     this.leituraBoletos = this.downPaymentService.getByContrato(this.selected.DocEntry).pipe(

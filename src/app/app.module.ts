@@ -112,6 +112,7 @@ import { QuotationService } from './sap/service/document/quotation.service';
 import { TrocaComponent } from './sap/components/venda-futura/troca/troca.component';
 import { SobrasAdiantamentoComponent } from './sap/components/venda-futura/sobras-adiantamento/sobras-adiantamento.component';
 import { HistoricoContratoComponent } from './sap/components/venda-futura/historico-contrato/historico-contrato.component';
+import { ResumoContratoComponent } from './sap/components/venda-futura/resumo-contrato/resumo-contrato.component';
 import { DevolucaoEntregaComponent } from './sap/components/venda-futura/devolucao-entrega/devolucao-entrega.component';
 import { DescontoComponent } from './sap/components/document/desconto/desconto.component';
 import { GerarPixComponent } from './shared/components/gerar-pix/gerar-pix.component';
@@ -195,6 +196,7 @@ registerLocaleData(localeBr);
     VendaFuturaStatementComponent,
     GrupoAlternadoresComponent,
     VendaFuturaSingleComponent,
+    ResumoContratoComponent,
     VincularAdiantamentoComponent,
     ParceiroNegocioComponent,
     ParceiroNegocioSingleComponent,

@@ -22,6 +22,29 @@ export interface NegociacaoContrato {
   cliente : ClienteMinuta | null
 }
 
+/** Valores prontos para mostrar. Contrato cancelado: nulo no que falta entregar e nas comparações. */
+export interface ResumoContrato {
+  contrato: number;
+  situacao: 'BALANCEADO' | 'FALTAM' | 'SOBRAM' | 'CANCELADO';
+  /** Produtos + `frete`. */
+  total: number;
+  frete: number;
+  /** Notas de entrega menos devoluções, com o frete delas. */
+  entregue: number;
+  /** Só os produtos, como na lista; o frete das próximas notas é `freteAEntregar`. */
+  aEntregar: number | null;
+  freteAEntregar: number | null;
+  adiantamentos: number;
+  /** Quanto de `adiantamentos` já foi pago. */
+  recebido: number;
+  /** Quanto falta ou sobra em adiantamentos, sempre positivo: `situacao` diz qual. */
+  diferenca: number | null;
+  /** Entregue acima do que os adiantamentos cobrem. */
+  entregueSemCobertura: number | null;
+  /** Quanto falta (ou, negativo, passa) para entregue + a entregar fecharem com o total. Não é desbalanceamento. */
+  diferencaDasNotas: number | null;
+}
+
 export interface VendedorDaLista { codigo: number; nome: string }
 
 /** `cpfCnpj` como esta no cadastro; `logradouro` ja traz o tipo (RUA, AV). O endereco e o da localidade do contrato. */
@@ -150,6 +173,11 @@ export class VendaFuturaService{
     /** Saldo por item. Contrato desconhecido e 404; nulo (204) ou vazio tambem nao e saldo zero. */
     getSaldo(docEntry: number): Observable<SaldoItemContrato[] | null> {
       return aguardarPrevia(this.http.get<SaldoItemContrato[] | null>(`${this.url}/${docEntry}/saldo`, this.silencioso()));
+    }
+
+    /** Total, entregue, a entregar e adiantamentos, com as contas da lista. Mesma rota do contrato, para valer o mesmo acesso. */
+    getResumo(docEntry: number): Observable<ResumoContrato> {
+      return aguardarPrevia(this.http.get<ResumoContrato>(`${this.url}/${docEntry}?resumo=1`, this.erroNaTela()));
     }
 
     getEntregas(docEntry: number): Observable<Array<FutureDeliverySales>> {

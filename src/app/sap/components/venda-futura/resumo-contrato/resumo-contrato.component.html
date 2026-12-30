@@ -1,0 +1,84 @@
+<section class="resumo" aria-label="Resumo dos valores do contrato" [class.resumo-desbalanceado]="desbalanceado" [attr.aria-busy]="!resumo && !erro">
+  <!-- Sempre na tela: o leitor de tela só anuncia o texto que muda numa região que já existia. -->
+  <p class="situacao" role="status">
+    @if (erro) {
+      <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+      <span>Não foi possível carregar os valores do contrato.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary tentar-resumo" (click)="carregar()">Tentar novamente</button>
+    } @else if (!resumo) {
+      <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> <span>Carregando os valores do contrato...</span>
+    } @else {
+      @switch (resumo.situacao) {
+        @case ('FALTAM') {
+          <i class="fas fa-balance-scale" aria-hidden="true"></i> <strong>Faltam {{ moeda(resumo.diferenca) }} em adiantamentos</strong>
+        }
+        @case ('SOBRAM') {
+          <i class="fas fa-balance-scale" aria-hidden="true"></i> <strong>Sobram {{ moeda(resumo.diferenca) }} em adiantamentos</strong>
+        }
+        @case ('CANCELADO') {
+          <i class="fas fa-ban" aria-hidden="true"></i> <span>Contrato cancelado: nada a entregar</span>
+        }
+        @default {
+          <i class="fas fa-check" aria-hidden="true"></i> <span>Contrato balanceado</span>
+        }
+      }
+    }
+  </p>
+
+  @if (!erro) {
+    <div class="valores">
+      <dl>
+        <div class="linha">
+          <dt>Valor total do contrato
+            @if (resumo) { <small>{{ resumo.frete > 0 ? 'inclui ' + moeda(resumo.frete) + ' de frete' : 'sem frete' }}</small> }
+          </dt>
+          <dd class="total"><ng-container *ngTemplateOutlet="valor; context: { $implicit: resumo?.total }"></ng-container></dd>
+        </div>
+        <div class="linha">
+          <dt>Total em adiantamentos
+            @if (resumo?.adiantamentos > 0) { <small>{{ resumo.recebido > 0 ? moeda(resumo.recebido) + ' já pagos' : 'nada pago ainda' }}</small> }
+          </dt>
+          <dd class="adiantamentos"><ng-container *ngTemplateOutlet="valor; context: { $implicit: resumo?.adiantamentos }"></ng-container></dd>
+        </div>
+      </dl>
+      <dl>
+        <div class="linha">
+          <dt>Total entregue
+            @if (resumo?.frete > 0 && resumo.entregue) { <small>com o frete das notas</small> }
+          </dt>
+          <dd class="entregue"><ng-container *ngTemplateOutlet="valor; context: { $implicit: resumo?.entregue }"></ng-container></dd>
+        </div>
+        <div class="linha">
+          <dt>A entregar
+            @if (resumo?.freteAEntregar > 0) { <small>em produtos, mais {{ moeda(resumo.freteAEntregar) }} de frete</small> }
+          </dt>
+          <dd class="a-entregar"><ng-container *ngTemplateOutlet="valor; context: { $implicit: resumo?.aEntregar }"></ng-container></dd>
+        </div>
+      </dl>
+    </div>
+  }
+
+  @if (resumo?.entregueSemCobertura > 0) {
+    <p class="nota sem-cobertura">
+      <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+      <span>Já foram entregues <strong>{{ moeda(resumo.entregueSemCobertura) }}</strong> a mais do que os adiantamentos cobrem.</span>
+    </p>
+  }
+  @if (resumo?.diferencaDasNotas) {
+    <p class="nota diferenca-das-notas">
+      <i class="fas fa-info-circle" aria-hidden="true"></i>
+      <span>Entregue mais a entregar, com o frete, dá {{ moeda(resumo.diferencaDasNotas) }} a {{ resumo.diferencaDasNotas > 0 ? 'menos' : 'mais' }} que o total,
+        pelo valor das notas de entrega e devoluções. Essa diferença não entra na conta dos adiantamentos.</span>
+    </p>
+  }
+</section>
+
+<ng-template #valor let-quanto>
+  @if (!resumo) {
+    <span class="espera" aria-hidden="true"></span>
+  } @else if (quanto == null) {
+    <span aria-hidden="true">—</span><span class="sr-only">Nada a entregar</span>
+  } @else {
+    {{ quanto < 0 ? '-' : '' }}{{ moeda(quanto) }}
+  }
+</ng-template>

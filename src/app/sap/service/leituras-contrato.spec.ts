@@ -24,6 +24,7 @@ describe('leituras do contrato com 409 EM_ANDAMENTO', () => {
     ['vendedores do filtro', () => vf().getVendedores(), `${VF}/vendedores`, []],
     ['próxima página', () => vf().getNextLink('link'), `${VF}/nextlink`, { content: [] }],
     ['contrato', () => vf().get('7'), `${VF}/7`, { DocEntry: 7 }],
+    ['resumo dos valores', () => vf().getResumo(7), `${VF}/7?resumo=1`, { contrato: 7 }],
     ['produtos', () => vf().getAllItens(7), `${VF}/7/produtos`, []],
     ['entregas', () => vf().getEntregas(7), `${VF}/entregas/7`, []],
     ['pendentes de baixa', () => vf().listarPendentesBaixa(7), `${VF}/pendentes-baixa/7`, []],

@@ -280,10 +280,37 @@
           <div class="step__body">
             <p>
               Ao abrir o contrato, você vê a tela <strong>Detalhe do contrato da venda futura</strong>,
-              com os dados principais (número do contrato, filial, número do pedido,
-              cliente, vendedor, valor do frete, valor total e data de criação) e
-              <strong>as abas</strong> com os documentos ligados a ele:
+              com o <strong>resumo dos valores</strong> no alto, os dados principais (número do
+              contrato, filial, número do pedido, cliente, vendedor, data de criação e condição de pagamento) e
+              <strong>as abas</strong> com os documentos ligados a ele.
             </p>
+            <p>A primeira linha do resumo diz se os adiantamentos cobrem o contrato:</p>
+            <table class="tbl">
+              <thead><tr><th>O que aparece</th><th>O que quer dizer</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Contrato balanceado</strong></td><td>O total do contrato e os adiantamentos são iguais, com tolerância de R$ 0,10.</td></tr>
+                <tr><td><strong>Faltam R$ … em adiantamentos</strong></td><td>O contrato vale mais do que os adiantamentos. Faixa amarela com o ícone da balança.</td></tr>
+                <tr><td><strong>Sobram R$ … em adiantamentos</strong></td><td>Os adiantamentos passam do valor do contrato. Mesma faixa amarela.</td></tr>
+                <tr><td><strong>Contrato cancelado</strong></td><td>Não há o que entregar (<strong>—</strong>) nem comparação com os adiantamentos.</td></tr>
+              </tbody>
+            </table>
+            <p>É a mesma regra do aviso <strong>Desbalanceado</strong> da lista. Abaixo dela ficam os valores:</p>
+            <ul>
+              <li><strong>Valor total do contrato</strong>: produtos mais frete. O frete aparece ao lado.</li>
+              <li><strong>Total em adiantamentos</strong>: o que já foi lançado para o cliente pagar, e quanto disso
+                já foi pago. Adiantamento devolvido conta só o que o cliente tinha pago; cancelado e crédito
+                de devolução não contam.</li>
+              <li><strong>Total entregue</strong>: notas de entrega menos devoluções, com o frete das notas.</li>
+              <li><strong>A entregar</strong>: o que falta entregar em produtos, como na lista. O frete que ainda
+                vai nas próximas notas aparece ao lado: é o frete do contrato menos o que as notas já cobraram.</li>
+            </ul>
+            <p>Dois avisos podem aparecer embaixo: quando já foi <strong>entregue mais do que os adiantamentos
+              cobrem</strong>, e quando o <strong>entregue mais o a entregar, com o frete, não dá o total do contrato</strong>. Este
+              último vem do valor das notas de entrega e devoluções (por exemplo, valor diferente do negociado ou adiantamento
+              já abatido na nota) e não entra na conta dos adiantamentos.</p>
+            <p>Se os valores não puderem ser lidos, o resumo diz isso e oferece <strong>Tentar novamente</strong>.
+              Depois de cada operação no contrato, ele é atualizado sozinho.</p>
+            <p>As abas:</p>
             <div class="tabs-demo">
               <div class="tabs-demo__item"><strong>Produtos</strong><span>Itens do contrato: preço negociado, quantidade, já retirada, disponível e total. Se o mesmo produto está em mais de uma linha, a retirada e a disponível aparecem uma vez, na linha “Total do item”.</span></div>
               <div class="tabs-demo__item"><strong>Pedidos</strong><span>Cotações e pedidos de venda gerados pelas retiradas do contrato.</span></div>
@@ -323,7 +350,7 @@
             </table>
             <figure class="shot">
               <img class="shot__img" src="img/detalhe.png" alt="Tela Detalhe do contrato da venda futura com dados do contrato e abas">
-              <figcaption class="shot__cap">Detalhes do contrato: dados principais, botões de ação e as abas (Produtos, Pedidos, Adiantamentos, Entregas e Histórico). As ações variam conforme o perfil.</figcaption>
+              <figcaption class="shot__cap">Detalhes do contrato: botões de ação, resumo dos valores, dados principais e as abas. No exemplo, faltam adiantamentos. As ações variam conforme o perfil.</figcaption>
             </figure>
             <div class="callout callout--note">
               <div class="callout__title">As ações ficam agrupadas em botões</div>
