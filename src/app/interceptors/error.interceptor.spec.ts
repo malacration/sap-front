@@ -1,6 +1,6 @@
 import { HttpContext, HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { Observable, Subject, throwError } from 'rxjs';
-import { ErrorInterceptor, SCREEN_SHOWS_ERRORS } from './error.interceptor';
+import { ErrorInterceptor, SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from './error.interceptor';
 
 describe('ErrorInterceptor.getMsgError', () => {
 
@@ -89,6 +89,20 @@ describe('ErrorInterceptor - sessão expirada', () => {
       expect(t.alert.atencao).toHaveBeenCalledTimes(sso ? 0 : 1); if (!sso) expect(t.auth.descartarSessao).toHaveBeenCalled();
     });
   }
+
+  it('leaves the current session and screen alone when a detached request receives a 401', () => {
+    const t = criar('/outro-contrato');
+    const resposta = new Subject();
+    const contexto = new HttpContext().set(SCREEN_SHOWS_ERRORS, true);
+    t.chamar(undefined, undefined, contexto, resposta);
+    contexto.set(SILENT_ERRORS, true);
+    const erro = new HttpErrorResponse({ status: 401 });
+    resposta.error(erro);
+    expect(t.recebido).toHaveBeenCalledOnceWith(erro);
+    expect(t.router.navigate).not.toHaveBeenCalled();
+    expect(t.auth.descartarSessao).not.toHaveBeenCalled();
+    expect(t.alert.atencao).not.toHaveBeenCalled();
+  });
 
   it('a mesma tela recusada logo depois do login não volta em círculo', () => {
     criar('/a', { sso: true }).chamar();

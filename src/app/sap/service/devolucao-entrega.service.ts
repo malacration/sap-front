@@ -56,7 +56,7 @@ export interface DevolucaoAConcluir { docEntry: number; docNum: string | null; }
 export class DevolucaoEntregaService {
   url: string;
   /** O modal mostra o proprio erro, amigavel; sem isso o alerta global empilhava o texto tecnico do endpoint. */
-  private erroNaTela = () => ({ context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) });
+  private erroNaTela = (contexto = new HttpContext()) => ({ context: contexto.set(SCREEN_SHOWS_ERRORS, true) });
 
   constructor(config: ConfigService, private http: HttpClient) {
     this.url = config.getHost() + '/contrato-venda-futura';
@@ -70,8 +70,8 @@ export class DevolucaoEntregaService {
     return aguardarPrevia(this.http.post<PreviaDevolucaoV2>(`${this.url}/${contrato}/entregas/${nota}/devolucao/previa`, copiaDoPedido(pedido), this.erroNaTela()));
   }
 
-  devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido, this.erroNaTela());
+  devolverV2(contrato: number, nota: number, pedido: PedidoDevolucaoV2, contexto?: HttpContext): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucoes`, pedido, this.erroNaTela(contexto));
   }
 
   /** Nulo (204) = nenhuma por concluir. Vem também enquanto a primeira execução ainda trabalha. */
@@ -80,8 +80,8 @@ export class DevolucaoEntregaService {
   }
 
   /** Termina a que já foi gravada; nunca emite outra. */
-  concluir(contrato: number, nota: number): Observable<OperacaoContrato> {
-    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucao/concluir`, null, this.erroNaTela());
+  concluir(contrato: number, nota: number, contexto?: HttpContext): Observable<OperacaoContrato> {
+    return this.http.post<OperacaoContrato>(`${this.url}/${contrato}/entregas/${nota}/devolucao/concluir`, null, this.erroNaTela(contexto));
   }
 
   operacao(contrato: number, id: string): Observable<OperacaoContrato> {

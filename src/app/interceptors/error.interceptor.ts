@@ -40,6 +40,10 @@ export class ErrorInterceptor implements HttpInterceptor {
     const deCliente = this.auth.isTokenDeCliente();
     return next.handle(req).pipe(
       catchError((error: HttpErrorResponse) => {
+        // Uma gravação pode terminar em segundo plano depois que a tela deixa de acompanhá-la.
+        if (req.context.get(SILENT_ERRORS)) {
+          return throwError(() => error);
+        }
         if (error.status === 401 && this.sessaoAcabou(req, deCliente)) {
           return throwError(error);
         }
