@@ -401,16 +401,31 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
     return boleto.status?.trim().toLowerCase() === 'cancelado';
   }
 
-  adiantamentoParaBaixar(boleto: BoletoBanco, boletosBanco: BoletoBanco[]): BoletoVf | undefined {
-    if (this.loadingBoletos || this.erroBoletos || boleto.adiantamentoDesfeito || boleto.alerta ||
+  /**
+   * O adiantamento por onde sai o PDF deste boleto, ou nada se ele nao pode ser entregue ao cliente. E a unica regra: as duas
+   * abas passam por aqui. Sem as duas leituras prontas nao ha resposta.
+   */
+  adiantamentoDoPdf(boleto: BoletoBanco): BoletoVf | undefined {
+    if (this.loadingBoletos || this.erroBoletos || this.loadingBoletosBanco || this.erroBoletosBanco ||
+        boleto.adiantamentoDesfeito || boleto.alerta ||
         boleto.parcela == null || !boleto.status?.trim() || this.boletoEncerrado(boleto)) return;
 
-    // A segunda via retorna o boleto mais recente da parcela. So ofereca no boleto que a rota vai baixar.
-    if (boletosBanco.some(outro => outro.id > boleto.id && outro.adiantamento === boleto.adiantamento &&
+    // O servidor entrega o boleto mais recente da parcela. So ofereca no boleto que a rota vai trazer.
+    if (this.boletosBanco?.some(outro => outro.id > boleto.id && outro.adiantamento === boleto.adiantamento &&
       outro.parcela === boleto.parcela && !this.boletoCancelado(outro))) return;
 
-    return this.boletos.find(adiantamento => adiantamento.DocEntry === boleto.adiantamento &&
-      adiantamento.InstallmentId === boleto.parcela && this.podeBaixarBoleto(adiantamento));
+    return this.boletos.find(it => it.DocEntry === boleto.adiantamento && it.InstallmentId === boleto.parcela &&
+      it.DocStatus === 'O' && !it.Devolucao);
+  }
+
+  /** O boleto do banco que a parcela pode entregar em PDF. */
+  boletoComPdf(adiantamento: BoletoVf): BoletoBanco | undefined {
+    return this.boletosBanco?.find(boleto => this.adiantamentoDoPdf(boleto) === adiantamento);
+  }
+
+  descricaoBoletoPdf(adiantamento: BoletoVf, boleto: BoletoBanco): string {
+    return 'Fazer download do PDF do boleto ' + (boleto.nossoNumero?.trim() ? `nº ${boleto.nossoNumero.trim()}`
+      : `do adiantamento nº ${adiantamento.DocNum}, parcela ${adiantamento.InstallmentId}`);
   }
 
   // ── PIX ──────────────────────────────────────────────────────────────────
@@ -443,19 +458,15 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
     return boleto.StatusPagamento !== 'CREDITO_DEVOLUCAO' && Boolean(boleto.U_pix_reference);
   }
 
-  /** Parcela em aberto pode ter boleto no banco; se nao tiver, o servidor diz. */
-  podeBaixarBoleto(boleto: BoletoVf): boolean {
-    return boleto.DocStatus === 'O' && !boleto.Devolucao && boleto.InstallmentId != null;
-  }
-
-  baixandoBoleto: BoletoVf | null = null;
+  /** `pixKey` da parcela cujo PDF esta vindo. */
+  pdfEmDownload: string | null = null;
   private downloadBoleto: Subscription;
 
-  /** Segunda via: so le, nunca emite nem cancela. */
-  baixarBoleto(boleto: BoletoVf): void {
-    this.baixandoBoleto = boleto;
+  /** So le o boleto ja emitido: nunca emite, cancela nem liquida. */
+  downloadBoletoPdf(boleto: BoletoVf): void {
+    this.pdfEmDownload = this.pixKey(boleto);
     this.downloadBoleto = this.vendaFuturaService.boletoPdf(this.selected.DocEntry, boleto.DocEntry, boleto.InstallmentId)
-      .pipe(finalize(() => this.baixandoBoleto = null))
+      .pipe(finalize(() => this.pdfEmDownload = null))
       .subscribe({
         next: pdf => {
           const url = URL.createObjectURL(pdf);
@@ -467,7 +478,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
           setTimeout(() => URL.revokeObjectURL(url));
         },
         error: err => {
-          if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, 'Não foi possível baixar o boleto. Tente de novo.'));
+          if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, 'Não foi possível fazer o download do boleto em PDF. Tente de novo.'));
         },
       });
   }

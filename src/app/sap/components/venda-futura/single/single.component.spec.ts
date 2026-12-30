@@ -939,22 +939,21 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(c.vinculandoDevolucao).toBeFalse();
     });
   }
-  it('segunda via do boleto: baixa o PDF; a recusa mostra o texto que veio como Blob', async () => {
+  it('boleto em PDF: faz o download; a recusa mostra o texto que veio como Blob', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; const clicar = spyOn(HTMLAnchorElement.prototype, 'click');
     let resposta: any = of(new Blob(['%PDF'])); const get = jasmine.createSpy('get').and.callFake(() => resposta);
     c.vendaFuturaService = new VendaFuturaService({ getHost: () => 'http://back' } as any, { get } as any);
     c.selected = { DocEntry: 7 }; c.alertService = { atencao: jasmine.createSpy('atencao') };
     const parcela = { DocEntry: 5, DocNum: '50', InstallmentId: 2, DocStatus: 'O' };
-    c.baixarBoleto(parcela);
+    c.downloadBoletoPdf(parcela);
     expect(get.calls.mostRecent().args[0]).toBe('http://back/contrato-venda-futura/7/adiantamentos/5/parcelas/2/boleto');
-    expect(clicar).toHaveBeenCalledTimes(1); expect(c.baixandoBoleto).toBeNull(); expect(c.alertService.atencao).not.toHaveBeenCalled();
+    expect(clicar).toHaveBeenCalledTimes(1); expect(c.pdfEmDownload).toBeNull(); expect(c.alertService.atencao).not.toHaveBeenCalled();
     resposta = throwError(() => ({ status: 404, error: new Blob(['{"mensagem":"Não há boleto ativo para esta parcela."}']) }));
-    c.baixarBoleto(parcela); await new Promise(r => setTimeout(r, 20));
-    expect(c.alertService.atencao).toHaveBeenCalledOnceWith('Não há boleto ativo para esta parcela.'); expect(c.baixandoBoleto).toBeNull();
+    c.downloadBoletoPdf(parcela); await new Promise(r => setTimeout(r, 20));
+    expect(c.alertService.atencao).toHaveBeenCalledOnceWith('Não há boleto ativo para esta parcela.'); expect(c.pdfEmDownload).toBeNull();
     resposta = throwError(() => ({ status: 504, error: new Blob(['<html>']) }));
-    c.baixarBoleto(parcela); await new Promise(r => setTimeout(r, 20));
-    expect(c.alertService.atencao).toHaveBeenCalledWith('Não foi possível baixar o boleto. Tente de novo.');
-    expect(c.podeBaixarBoleto(parcela)).toBeTrue(); expect(c.podeBaixarBoleto({ ...parcela, DocStatus: 'C' })).toBeFalse(); expect(c.podeBaixarBoleto({ ...parcela, Devolucao: '9' })).toBeFalse();
+    c.downloadBoletoPdf(parcela); await new Promise(r => setTimeout(r, 20));
+    expect(c.alertService.atencao).toHaveBeenCalledWith('Não foi possível fazer o download do boleto em PDF. Tente de novo.');
   });
   it('o spread sugerido é a diferença real, aceito com vírgula; valor inválido ou acima de R$ 1,00 não vai ao servidor', async () => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any; let digitado = '0,25';

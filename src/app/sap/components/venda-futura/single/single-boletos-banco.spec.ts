@@ -139,14 +139,14 @@ describe('VendaFuturaSingleComponent - aba Boletos', () => {
     expect(tela.querySelectorAll('.boleto-banco-alerta').length).toBe(2);
   });
 
-  it('não oferece a segunda via do boleto já baixado de uma parcela ainda aberta', () => {
+  it('não oferece o PDF do boleto já baixado no banco de uma parcela ainda aberta', () => {
     const { tela, abrir } = montar(of([boleto({ status: 'Baixado' })]));
     abrir('Boletos');
     expect(tela.querySelector('.boleto-banco-card')).not.toBeNull();
-    expect(tela.querySelector('.boleto-banco-baixar')).toBeNull();
+    expect(tela.querySelector('.boletos-banco .boleto-pdf')).toBeNull();
   });
 
-  it('oferece a rota de segunda via apenas para o boleto mais recente de uma parcela aberta e válida', () => {
+  it('oferece o PDF apenas para o boleto mais recente de uma parcela aberta e válida', () => {
     const { fixture, tela, abrir, boletoPdf, pdf } = montar(of([
       boleto(), boleto({ id: 2, nossoNumero: '001032' }),
       boleto({ id: 3, status: 'Cancelado' }),
@@ -154,14 +154,69 @@ describe('VendaFuturaSingleComponent - aba Boletos', () => {
       boleto({ id: 5, parcela: null }),
     ]));
     abrir('Boletos');
-    const botoes = tela.querySelectorAll<HTMLButtonElement>('.boleto-banco-baixar');
+    const botoes = tela.querySelectorAll<HTMLButtonElement>('.boletos-banco .boleto-pdf');
     expect(botoes.length).toBe(1);
-    expect(botoes[0].getAttribute('aria-label')).toBe('Baixar boleto 001032');
+    expect(botoes[0].getAttribute('aria-label')).toBe('Fazer download do PDF do boleto nº 001032');
     botoes[0].click();
     expect(boletoPdf).toHaveBeenCalledOnceWith(700, 20, 1);
     expect(pdf.observed).toBeTrue();
     fixture.destroy();
     expect(pdf.observed).toBeFalse();
+  });
+
+  it('o botão do PDF é o mesmo nas duas abas: rótulo, ícone, estilo, descrição, espera e erro', () => {
+    const { fixture, tela, abrir, boletoPdf, pdf, alerta } = montar(of([boleto()]));
+    const botao = () => tela.querySelector<HTMLButtonElement>('.boleto-pdf');
+    const visual = () => [botao().className, botao().title, botao().getAttribute('aria-label'), botao().textContent.trim(),
+      botao().querySelector('i').className, botao().disabled, botao().getAttribute('aria-busy')];
+    abrir('Adiantamentos');
+    expect(tela.querySelectorAll('.boleto-card .boleto-pdf').length).toBe(1);
+    const parado = visual();
+    expect(parado.slice(1, 4)).toEqual(['Fazer download do PDF do boleto nº 001031', 'Fazer download do PDF do boleto nº 001031', 'Boleto em PDF']);
+    expect(parado[4]).toContain('fa-file-pdf');
+    botao().click(); fixture.detectChanges();
+    const esperando = visual();
+    expect(esperando[4]).toContain('fa-spin'); expect(esperando[5]).toBeTrue();
+    abrir('Boletos');
+    expect(tela.querySelectorAll('.boleto-banco-card .boleto-pdf').length).toBe(1);
+    expect(visual()).toEqual(esperando);
+    pdf.error({ status: 504 }); fixture.detectChanges();
+    expect(visual()).toEqual(parado);
+    expect(boletoPdf).toHaveBeenCalledOnceWith(700, 20, 1);
+    expect(alerta.atencao).toHaveBeenCalledOnceWith('Não foi possível fazer o download do boleto em PDF. Tente de novo.');
+  });
+
+  it('sem o número do boleto, a descrição do PDF usa o adiantamento e a parcela', () => {
+    const { tela, abrir } = montar(of([boleto({ nossoNumero: null })]));
+    abrir('Adiantamentos');
+    expect(tela.querySelector<HTMLButtonElement>('.boleto-pdf').title).toBe('Fazer download do PDF do boleto do adiantamento nº 100, parcela 1');
+  });
+
+  it('em Adiantamentos, o PDF só aparece com um boleto entregável da mesma parcela', () => {
+    const casos: [string, Partial<BoletoBanco>, number][] = [['registrado', {}, 1], ['cancelado', { status: 'Cancelado' }, 0], ['liquidado', { status: 'Liquidado' }, 0],
+      ['sem status', { status: null }, 0], ['outra parcela', { parcela: 2 }, 0], ['outro adiantamento', { adiantamento: 21 }, 0], ['desfeito', { adiantamentoDesfeito: true }, 0]];
+    for (const [caso, campos, quantos] of casos) {
+      TestBed.resetTestingModule();
+      const { tela, abrir } = montar(of([boleto(campos)]));
+      abrir('Adiantamentos');
+      expect(tela.querySelector('.boleto-card')).withContext(caso).not.toBeNull();
+      expect(tela.querySelectorAll('.boleto-pdf').length).withContext(caso).toBe(quantos);
+    }
+  });
+
+  it('com a leitura dos boletos pendente ou com falha, Adiantamentos não mostra o PDF nem diz que não há boleto', () => {
+    const releitura = new Subject<BoletoBanco[]>();
+    const { fixture, tela, abrir, getBoletosBanco } = montar(of([boleto()]), releitura);
+    abrir('Adiantamentos');
+    expect(tela.querySelector('.boleto-pdf')).not.toBeNull();
+    fixture.componentInstance.carregarBoletosBanco(); fixture.detectChanges();
+    expect(tela.querySelector('.boleto-pdf')).toBeNull();
+    releitura.error({ status: 503 }); fixture.detectChanges();
+    expect(tela.querySelector('.boleto-pdf')).toBeNull();
+    expect(tela.querySelector('.boleto-card').textContent).not.toMatch(/boleto/i);
+    expect(getBoletosBanco).toHaveBeenCalledTimes(2);
+    abrir('Boletos');
+    expect(tela.querySelector('.erro-boletos-banco button').textContent).toContain('Tentar novamente');
   });
 
   it('cancela a consulta trocada, limpa o alerta anterior e cancela a leitura atual ao sair', () => {
@@ -215,6 +270,6 @@ describe('VendaFuturaSingleComponent - aba Boletos', () => {
     fixture.detectChanges();
     expect(tela.querySelector('.erro-adiantamentos').textContent).toContain('última consulta');
     expect(tela.querySelector('.boleto-card').textContent).toContain('#100');
-    expect(tela.querySelector('.boleto-card .baixar-boleto')).toBeNull();
+    expect(tela.querySelector('.boleto-card .boleto-pdf')).toBeNull();
   });
 });

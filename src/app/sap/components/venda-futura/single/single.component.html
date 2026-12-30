@@ -1,3 +1,14 @@
+<!-- O PDF do boleto e uma acao so: as abas Adiantamentos e Boletos usam este mesmo botao. -->
+<ng-template #botaoBoletoPdf let-adiantamento="adiantamento" let-boletoBanco="boletoBanco">
+  @let descricao = descricaoBoletoPdf(adiantamento, boletoBanco);
+  <button type="button" class="btn btn-xs btn-outline-secondary boleto-pdf" [disabled]="!!pdfEmDownload"
+    [title]="descricao" [attr.aria-label]="descricao" [attr.aria-busy]="pdfEmDownload === pixKey(adiantamento)"
+    (click)="downloadBoletoPdf(adiantamento)">
+    <i class="fas" [ngClass]="pdfEmDownload === pixKey(adiantamento) ? 'fa-sync-alt fa-spin' : 'fa-file-pdf'" aria-hidden="true"></i>
+    Boleto em PDF
+  </button>
+</ng-template>
+
 <br>
   <section class="content">
     <div class="card card-primary">
@@ -375,13 +386,10 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
-                            @if (!erroBoletos && podeBaixarBoleto(boleto)) {
-                              <button type="button" class="btn btn-xs btn-outline-secondary mt-1 mr-1 baixar-boleto"
-                                [disabled]="baixandoBoleto !== null" [attr.aria-label]="'Baixar boleto do adiantamento ' + boleto.DocNum + ', parcela ' + boleto.InstallmentId"
-                                (click)="baixarBoleto(boleto)">
-                                <i class="fas" [ngClass]="baixandoBoleto === boleto ? 'fa-sync-alt fa-spin' : 'fa-barcode'" aria-hidden="true"></i>
-                                Baixar boleto
-                              </button>
+                            @if (boletoComPdf(boleto); as boletoBanco) {
+                              <span class="d-inline-block mt-1 mr-1">
+                                <ng-container *ngTemplateOutlet="botaoBoletoPdf; context: { adiantamento: boleto, boletoBanco }"></ng-container>
+                              </span>
                             }
                             @if (!erroBoletos && podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
                               <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
@@ -535,13 +543,10 @@
                             @if (boleto.adiantamentoDesfeito) {
                               <small class="boleto-banco-nota">Adiantamento devolvido ou cancelado</small>
                             }
-                            @if (adiantamentoParaBaixar(boleto, boletos); as adiantamento) {
-                              <button type="button" class="btn btn-sm btn-outline-secondary boleto-banco-baixar"
-                                [disabled]="baixandoBoleto !== null" [attr.aria-label]="'Baixar boleto ' + (boleto.nossoNumero || boleto.id)"
-                                (click)="baixarBoleto(adiantamento)">
-                                <i class="fas" [ngClass]="baixandoBoleto === adiantamento ? 'fa-sync-alt fa-spin' : 'fa-file-download'" aria-hidden="true"></i>
-                                Baixar boleto
-                              </button>
+                            @if (adiantamentoDoPdf(boleto); as adiantamento) {
+                              <div class="boleto-banco-acao">
+                                <ng-container *ngTemplateOutlet="botaoBoletoPdf; context: { adiantamento, boletoBanco: boleto }"></ng-container>
+                              </div>
                             }
                           </li>
                         }
