@@ -226,16 +226,94 @@ describe('VincularAdiantamentoComponent', () => {
       }
     });
 
-    it('clicar no valor marca o adiantamento e escolhe o candidato, e o campo tem numero e valor no nome', () => {
+    const citados = (el: Element, campo: Element, atributo: string) =>
+      campo.getAttribute(atributo)!.split(' ').map(id => texto(el.querySelector('#' + id))).join(' | ');
+
+    it('o campo e lido com numero, valor, situacao, vencimento e quanto cobre', () => {
+      const { el } = abrir();
+      const marca = el.querySelector('#subst-3')!, opcao = el.querySelector('#novo-7')!;
+      expect(citados(el, marca, 'aria-labelledby')).toBe('Nº 30DocEntry 3 | R$ 1.000,00');
+      expect(citados(el, marca, 'aria-describedby')).toMatch(/^Aberto ?venc\. 10\/01\/2027 ?cobre R\$ 1\.000,00$/);
+      expect(citados(el, opcao, 'aria-labelledby')).toBe('Nº 70DocEntry 7 | R$ 1.000,00');
+      expect(citados(el, opcao, 'aria-describedby')).toMatch(/^OK ?01\/12\/2026$/);
+    });
+
+    it('todas as celulas da linha marcam o adiantamento ou escolhem o candidato', () => {
       const { f, el } = abrir();
-      const marca = el.querySelector<HTMLInputElement>('#subst-3')!;
-      expect(Array.from(marca.labels!).map(texto).join(' ')).toBe('Nº 30DocEntry 3 R$ 1.000,00');
-      expect(texto(el.querySelector('#' + marca.getAttribute('aria-describedby')))).toBe('Aberto');
-      marca.labels![1].click(); f.detectChanges();
-      expect(f.componentInstance.substituir.has(3)).toBeTrue();
-      el.querySelector<HTMLInputElement>('#novo-7')!.labels![1].click(); f.detectChanges();
-      expect(f.componentInstance.novo).toBe(7);
-      expect(el.querySelector<HTMLButtonElement>('.confirmar')!.disabled).toBeFalse();
+      const celulas = (linha: string) => el.querySelectorAll(`${linha} > td`).length;
+      for (let i = 0; i < celulas('.adiantamento-contrato'); i++) {
+        const antes = f.componentInstance.substituir.has(3);
+        el.querySelectorAll<HTMLLabelElement>('.adiantamento-contrato > td')[i].querySelector('label')!.click(); f.detectChanges();
+        expect(f.componentInstance.substituir.has(3)).withContext(`celula ${i}`).toBe(!antes);
+      }
+      for (let i = 0; i < celulas('.candidato'); i++) {
+        f.componentInstance.novo = null; f.detectChanges();
+        el.querySelector<HTMLInputElement>('#novo-7')!.checked = false;
+        el.querySelectorAll<HTMLLabelElement>('.candidato > td')[i].querySelector('label')!.click(); f.detectChanges();
+        expect(f.componentInstance.novo).withContext(`celula ${i}`).toBe(7);
+      }
+    });
+
+    it('o vencimento e o quanto cobre tem coluna propria', () => {
+      const { el } = abrir({ adiantamentos: [{ ...previa().adiantamentos[0], valorConsiderado: 400 }] });
+      expect(Array.from(el.querySelectorAll('.adiantamentos-contrato thead th')).map(texto)).toEqual(['Adiantamento', 'Vencimento', 'Situação', 'Valor', 'Cobre do contrato']);
+      expect(Array.from(el.querySelectorAll('.adiantamento-contrato > td')).slice(1).map(texto)).toEqual(['10/01/2027', 'Aberto', 'R$ 1.000,00', 'R$ 400,00']);
+    });
+
+    describe('campos desabilitados', () => {
+      const desabilitado = (el: HTMLElement, seletor: string) => el.querySelector<HTMLInputElement | HTMLButtonElement>(seletor)!.disabled;
+
+      it('o adiantamento que nao pode ser substituido nao se marca', () => {
+        const { el } = abrir({ adiantamentos: [previa().adiantamentos[0], { ...previa().adiantamentos[0], docEntry: 4, substituivel: false }] });
+        expect([desabilitado(el, '#subst-3'), desabilitado(el, '#subst-4')]).toEqual([false, true]);
+      });
+
+      it('lendo a previa de novo, nao se marca outro nem se vincula', () => {
+        const { f, el } = abrir();
+        f.componentInstance.escolher(f.componentInstance.previa!.candidatos[0]); f.detectChanges();
+        expect(desabilitado(el, '.confirmar')).toBeFalse();
+        service.previaVinculo.and.returnValue(new Subject<PreviaVinculo>()); f.componentInstance.carregar(); f.detectChanges();
+        expect(desabilitado(el, '#subst-3')).toBeTrue();
+        expect(desabilitado(el, '.confirmar')).toBeTrue();
+        expect(desabilitado(el, '.acoes-vinculo .btn-outline-secondary')).toBeTrue();
+      });
+
+      it('com o vinculo em curso, a selecao e os botoes ficam travados', () => {
+        const { f, el } = abrir();
+        f.componentInstance.escolher(f.componentInstance.previa!.candidatos[0]); f.componentInstance.executando = true; f.detectChanges();
+        for (const campo of ['#subst-3', '#novo-7', '.confirmar', '.acoes-vinculo .btn-outline-secondary'])
+          expect(desabilitado(el, campo)).withContext(campo).toBeTrue();
+      });
+    });
+
+    it('a barra mostra a diferenca do escolhido, ou por que nao da para vincular', () => {
+      const { f, el } = abrir({ candidatos: [candidato({ diferenca: -0.05 })] });
+      const barra = () => texto(el.querySelector('.situacao-vinculo'));
+      const c = f.componentInstance;
+      expect(barra()).toBe('Escolha o adiantamento novo.');
+      expect(el.querySelector('.confirmar')!.getAttribute('aria-describedby')).toBe('vinculo-motivo');
+      c.escolher(c.previa!.candidatos[0]); f.detectChanges();
+      expect(barra()).toBe('Diferença: -R$ 0,05Dentro da tolerância');
+      expect(el.querySelector('.confirmar')!.hasAttribute('aria-describedby')).toBeFalse();
+      c.previa!.erros = ['Contrato concluido']; f.detectChanges();
+      expect(barra()).toBe('Diferença: -R$ 0,05Dentro da tolerânciaNão é possível vincular: veja o motivo no topo.');
+      c.previa!.erros = []; c.carregando = true; f.detectChanges();
+      expect(barra()).toBe('Atualizando prévia...');
+      c.carregando = false; c.previa!.candidatos = []; f.detectChanges();
+      expect(barra()).toBe('Nenhum adiantamento disponível para vincular.');
+    });
+
+    it('a espera e anunciada numa regiao que ja existia e que nao esta ocupada', () => {
+      const { f, el } = abrir();
+      const regiao = el.querySelector('.anuncio')!;
+      expect(regiao.getAttribute('role')).toBe('status'); expect(texto(regiao)).toBe('');
+      service.previaVinculo.and.returnValue(new Subject<PreviaVinculo>()); f.componentInstance.carregar(); f.detectChanges();
+      expect(texto(regiao)).toBe('Atualizando prévia...');
+      expect(regiao.closest('[aria-busy]')).toBeNull();
+      expect(el.querySelector('.adiantamentos-contrato')!.getAttribute('aria-busy')).toBe('true');
+      f.componentInstance.reiniciar(); f.detectChanges();
+      expect(el.querySelector('.anuncio')).toBe(regiao);
+      expect(texto(regiao)).toBe('Consultando adiantamentos do contrato e do cliente...');
     });
 
     it('avisos e motivos aparecem na linha do adiantamento, e sem candidato elegivel nao ha tabela vazia', () => {

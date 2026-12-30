@@ -127,6 +127,23 @@ export class VincularAdiantamentoComponent implements OnDestroy {
       this.previa.erros.length === 0 && !!c && c.elegivel;
   }
 
+  /** Por que o Vincular está desabilitado; nulo quando pode confirmar ou já está processando. */
+  get motivoNaoConfirma(): string | null {
+    if (this.podeConfirmar || this.executando) return null;
+    if (this.carregando) return 'Atualizando prévia...';
+    if (this.previa?.erros.length) return 'Não é possível vincular: veja o motivo no topo.';
+    if (!this.candidatosElegiveis.length) return 'Nenhum adiantamento disponível para vincular.';
+    if (!this.candidatoEscolhido) return 'Escolha o adiantamento novo.';
+    return 'Atualize a prévia para continuar.';
+  }
+
+  /** Texto para o leitor de tela enquanto a tela espera. */
+  get anuncio(): string {
+    if (this.executando) return 'Processando...';
+    if (!this.carregando) return '';
+    return this.previa ? 'Atualizando prévia...' : 'Consultando adiantamentos do contrato e do cliente...';
+  }
+
   badgeComparacao(c: CandidatoVinculo): { texto: string; classe: string } {
     if (!c.elegivel) return { texto: 'Bloqueado', classe: 'badge-danger' };
     if (Number(c.diferenca) === 0) return { texto: 'OK', classe: 'badge-success' };
