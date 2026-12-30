@@ -189,3 +189,29 @@ blockquote.quote-info
 }
 
 .alert-preserve-lines { white-space: pre-line; }
+
+/* Status do contrato de venda futura, na lista e no contrato aberto. Vermelho e amarelo ficam para os avisos. */
+.status-contrato {
+  border: 1px solid #adb5bd;
+  background-color: #e9ecef;
+  color: #41464b;
+  font-size: 0.8rem;
+}
+
+.status-contrato--aberto {
+  border-color: #9ec5fe;
+  background-color: #e7f1ff;
+  color: #084298;
+}
+
+.status-contrato--entregue {
+  border-color: #c5b3e6;
+  background-color: #efe8fb;
+  color: #4b2a91;
+}
+
+.status-contrato--concluido {
+  border-color: #a3cfbb;
+  background-color: #dff3e6;
+  color: #0f5132;
+}

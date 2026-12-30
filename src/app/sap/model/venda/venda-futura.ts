@@ -27,9 +27,18 @@ export interface SaldoItemContrato {
   aEntregar: number;
 }
 
+/** Fonte unica dos status: filtro, lista e contrato aberto. A cor de cada um e a classe status-contrato--<status>, em styles.scss. */
+export const STATUS_CONTRATO = [
+  { valor: 'aberto', rotulo: 'Aberto' }, { valor: 'entregue', rotulo: 'Entregue' }, { valor: 'concluido', rotulo: 'Concluído' },
+  { valor: 'cancelado', rotulo: 'Cancelado' },
+] as const;
+
 export interface SituacaoContrato {
   status: string;
-  avisos: Array<{ texto: string; classe: string }>;
+  statusClasse: string;
+  avisos: Array<{ texto: string; icone: string; urgente?: true }>;
+  /** Vazio = sem problema. */
+  tituloProblemas: string;
   problemas: string[];
   outros: string[];
   naoConferido: boolean;
@@ -164,28 +173,29 @@ export class VendaFutura {
   /** Coluna "Situação": o status, os avisos e, por extenso, cada problema. */
   get situacao(): SituacaoContrato {
     const problemas = this.Problemas ?? [];
+    // com tres ou mais, um a vista basta: a linha nao pode crescer com a quantidade
+    const aVista = problemas.length > 2 ? 1 : 2;
     return {
       status: this.statusLabel,
+      statusClasse: this.statusClasse,
       avisos: [
-        ...(this.TituloVencido ? [{ texto: 'Título vencido', classe: 'badge-danger' }] : []),
-        ...(this.Desbalanceado ? [{ texto: 'Desbalanceado', classe: 'badge-warning' }] : []),
-        ...(problemas.length ? [{ texto: problemas.length === 1 ? '1 problema' : `${problemas.length} problemas`, classe: 'badge-dark' }] : []),
+        ...(this.TituloVencido ? [{ texto: 'Título vencido', icone: 'fa-calendar-times', urgente: true as const }] : []),
+        ...(this.Desbalanceado ? [{ texto: 'Desbalanceado', icone: 'fa-balance-scale' }] : []),
       ],
-      problemas: problemas.slice(0, 2),
-      outros: problemas.slice(2),
+      tituloProblemas: !problemas.length ? '' : problemas.length === 1 ? '1 problema' : `${problemas.length} problemas`,
+      problemas: problemas.slice(0, aVista),
+      outros: problemas.slice(aVista),
       // nulo = o servidor nao conseguiu conferir; undefined = contrato que nao veio da lista
       naoConferido: this.Problemas === null,
     };
   }
 
   get statusLabel(): string {
-    const labels: Record<string, string> = {
-      aberto: 'Aberto',
-      entregue: 'Entregue',
-      cancelado: 'Cancelado',
-      concluido: 'Concluído',
-    };
-    return labels[this.U_status] ?? this.U_status;
+    return STATUS_CONTRATO.find(it => it.valor === this.U_status)?.rotulo ?? this.U_status;
+  }
+
+  get statusClasse(): string {
+    return `status-contrato status-contrato--${this.U_status}`;
   }
 
   get dataCriacao() {

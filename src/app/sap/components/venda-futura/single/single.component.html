@@ -15,15 +15,7 @@
       <div class="card-header">
         <h3 class="card-title">
           <b>Detalhe do contrato da venda futura</b>
-          <span class="badge badge-pill ml-2" style="font-size: 0.8rem;"
-                    [ngClass]="{
-                        'badge-info': selected.U_status === 'aberto',
-                        'badge-warning': selected.U_status === 'entregue',
-                        'badge-light text-success': selected.U_status === 'concluido',
-                        'badge-danger': selected.U_status === 'cancelado'
-                    }">
-            {{ selected.statusLabel }}
-          </span>
+          <span class="badge badge-pill ml-2 {{ selected.statusClasse }}">{{ selected.statusLabel }}</span>
           @if (saldoDevolvido > 0) {
             <span class="badge badge-pill badge-light ml-1 saldo-devolvido" style="font-size: 0.8rem;"
               title="Há quantidade disponível neste contrato. O status é revisto pelo sistema.">
