@@ -372,7 +372,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
       finalize(() => this.loadingBoletosBanco = false),
     ).subscribe({
       next: boletos => {
-        this.boletosBanco = [...boletos].sort((a, b) => Number(this.boletoCancelado(a)) - Number(this.boletoCancelado(b)));
+        // ativos, depois os encerrados e por ultimo os cancelados; dentro de cada grupo fica a ordem do servidor
+        const ordem = (it: BoletoBanco) => Number(this.boletoEncerrado(it)) + Number(this.boletoCancelado(it));
+        this.boletosBanco = [...boletos].sort((a, b) => ordem(a) - ordem(b));
       },
       error: err => {
         if (semSessao(err)) { this.boletosBanco = null; return; }
@@ -382,7 +384,17 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
   }
 
   get alertasBoletosBanco(): BoletoBanco[] {
-    return this.boletosBanco?.filter(boleto => boleto.alerta && !this.boletoCancelado(boleto)) ?? [];
+    return this.boletosBanco?.filter(boleto => this.boletoEmRisco(boleto)) ?? [];
+  }
+
+  /** O `alerta` do servidor so descarta o cancelado; o pago ou baixado tambem nao pode mais ser cobrado. */
+  boletoEmRisco(boleto: BoletoBanco): boolean {
+    return boleto.alerta && !this.boletoEncerrado(boleto);
+  }
+
+  /** Descricoes finais do banco: Baixado, Cancelado, Rejeitado, Baixa..., Liquidado... Status vazio ou novo segue como ativo. */
+  boletoEncerrado(boleto: BoletoBanco): boolean {
+    return /^(baixado|baixa|cancelado|rejeitado|liquidado)\b/i.test(boleto.status?.trim() ?? '');
   }
 
   boletoCancelado(boleto: BoletoBanco): boolean {
@@ -391,7 +403,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
 
   adiantamentoParaBaixar(boleto: BoletoBanco, boletosBanco: BoletoBanco[]): BoletoVf | undefined {
     if (this.loadingBoletos || this.erroBoletos || boleto.adiantamentoDesfeito || boleto.alerta ||
-        boleto.parcela == null || !boleto.status?.trim() || this.boletoCancelado(boleto)) return;
+        boleto.parcela == null || !boleto.status?.trim() || this.boletoEncerrado(boleto)) return;
 
     // A segunda via retorna o boleto mais recente da parcela. So ofereca no boleto que a rota vai baixar.
     if (boletosBanco.some(outro => outro.id > boleto.id && outro.adiantamento === boleto.adiantamento &&

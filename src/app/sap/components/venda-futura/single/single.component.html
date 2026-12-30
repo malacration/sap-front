@@ -500,7 +500,7 @@
                       <ul class="list-unstyled mb-0">
                         @for (boleto of boletos; track boleto.id) {
                           <li class="card boleto-banco-card" [class.boleto-banco-cancelado]="boletoCancelado(boleto)"
-                            [class.boleto-banco-alerta]="boleto.alerta">
+                            [class.boleto-banco-alerta]="boletoEmRisco(boleto)">
                             <div class="boleto-banco-cabecalho">
                               <div class="boleto-banco-identificacao">
                                 <h6 class="mb-0 font-weight-bold">Boleto nº {{ boleto.nossoNumero || boleto.id }}</h6>

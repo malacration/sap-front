@@ -123,6 +123,29 @@ describe('VendaFuturaSingleComponent - aba Boletos', () => {
     expect(cards[2].querySelector('.boleto-banco-status').textContent).toBe('Cancelado');
   });
 
+  it('não acusa como ativo o boleto pago ou baixado, e o deixa entre os ativos e os cancelados', () => {
+    const { tela, abrir } = montar(of([
+      boleto({ id: 1, nossoNumero: 'C', status: 'Cancelado', adiantamentoDesfeito: true }),
+      boleto({ id: 2, nossoNumero: 'B', status: 'Baixado', adiantamentoDesfeito: true, alerta: true }),
+      boleto({ id: 3, nossoNumero: 'L', status: ' Liquidado no Cartão', adiantamentoDesfeito: true, alerta: true }),
+      boleto({ id: 4, nossoNumero: 'R', status: 'Rejeitado', parcela: 2 }),
+      boleto({ id: 5, nossoNumero: 'A', status: 'Aguardando Cancelamento', adiantamentoDesfeito: true, alerta: true }),
+      boleto({ id: 6, nossoNumero: 'S', status: null, adiantamentoDesfeito: true, alerta: true }),
+    ]));
+    const avisados = [...tela.querySelectorAll('.avisos-boletos-banco li')].map(it => it.textContent.trim().slice(0, 11));
+    expect(avisados).toEqual(['Boleto nº A', 'Boleto nº S']);
+    abrir('Boletos');
+    expect([...tela.querySelectorAll('.boleto-banco-card h6')].map(it => it.textContent.trim().slice(-1)).join('')).toBe('ASBLRC');
+    expect(tela.querySelectorAll('.boleto-banco-alerta').length).toBe(2);
+  });
+
+  it('não oferece a segunda via do boleto já baixado de uma parcela ainda aberta', () => {
+    const { tela, abrir } = montar(of([boleto({ status: 'Baixado' })]));
+    abrir('Boletos');
+    expect(tela.querySelector('.boleto-banco-card')).not.toBeNull();
+    expect(tela.querySelector('.boleto-banco-baixar')).toBeNull();
+  });
+
   it('oferece a rota de segunda via apenas para o boleto mais recente de uma parcela aberta e válida', () => {
     const { fixture, tela, abrir, boletoPdf, pdf } = montar(of([
       boleto(), boleto({ id: 2, nossoNumero: '001032' }),
