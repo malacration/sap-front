@@ -62,7 +62,8 @@
           <app-grupo-alternadores class="d-block form-group" titulo="Status" prefixo="status" [opcoes]="opcoesStatus" [desabilitado]="buscaPorId"
             [nota]="buscaPorId ? 'ignorado na busca por ID' : ''" (alternado)="alternarStatus($event)"></app-grupo-alternadores>
           <div class="form-group">
-            <app-grupo-alternadores titulo="Mostrar só" prefixo="situacao" [opcoes]="opcoesSituacao" (alternado)="alternarSituacao($event)"></app-grupo-alternadores>
+            <app-grupo-alternadores titulo="Mostrar só" prefixo="situacao" [opcoes]="opcoesSituacao"
+              [nota]="filtros.situacoes.length > 1 ? 'só contratos que atendem a todos' : ''" (alternado)="alternarSituacao($event)"></app-grupo-alternadores>
             @for (it of ajudas; track it.valor) {
               <small class="d-block text-muted mt-2 ajuda-situacao"><b>{{ it.rotulo }}:</b> {{ it.ajuda }}</small>
             }

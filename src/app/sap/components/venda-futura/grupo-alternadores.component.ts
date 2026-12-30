@@ -12,7 +12,7 @@ export interface Alternador { valor: string; rotulo: string; ligado: boolean }
 })
 export class GrupoAlternadoresComponent {
   @Input() titulo: string;
-  /** Ao lado do titulo: por que o grupo esta desabilitado. */
+  /** Ao lado do titulo: por que o grupo esta desabilitado ou como os ligados se combinam. */
   @Input() nota = '';
   /** Comeco do id de cada botao. */
   @Input() prefixo: string;

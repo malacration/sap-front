@@ -319,6 +319,23 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       t.c.limpar(); await t.ver(); expect(t.naUrl()).toEqual(SEM_URL); expect(naoAplicados(t)).toBe('');
     });
 
+    it('com dois ou mais em "Mostrar só", a tela diz que o contrato precisa atender a todos', async () => {
+      const t = montar(); await t.ver(); const titulo = () => t.textos('legend')[1];
+      expect(titulo()).toBe('Mostrar só');
+      t.c.alternarSituacao('desbalanceado'); await t.ver(); expect(titulo()).toBe('Mostrar só');
+      t.c.alternarSituacao('tituloVencido'); await t.ver(); expect(titulo()).toBe('Mostrar só (só contratos que atendem a todos)'); expect(t.textos('legend')[0]).toBe('Status');
+      t.c.alternarSituacao('desbalanceado'); await t.ver(); expect(titulo()).toBe('Mostrar só');
+    });
+
+    it('o foco do teclado em "Filtrar" e "Limpar" aparece, e por fora do anel de "não aplicados"', async () => {
+      const t = montar(); await t.ver(); const [filtrar, limpar] = [...t.tela.querySelectorAll<HTMLButtonElement>('.acoes-filtro button')];
+      const contorno = (b: HTMLButtonElement) => { b.focus({ focusVisible: true } as FocusOptions); const s = getComputedStyle(b); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset]; };
+      expect(contorno(filtrar)).toEqual(['solid', '3px', 'rgb(13, 110, 253)', '2px']); expect(contorno(limpar)).toEqual(['solid', '3px', 'rgb(13, 110, 253)', '2px']);
+      expect(getComputedStyle(filtrar).outlineStyle).toBe('none');
+      t.c.alternarStatus('entregue'); await t.ver(); expect(getComputedStyle(filtrar).outlineStyle).toBe('none');
+      expect(contorno(filtrar)).toEqual(['solid', '3px', 'rgb(13, 110, 253)', '5px']);
+    });
+
     it('cliente da URL sem contrato na lista continua à vista pelo código', async () => {
       const t = montar({ cliente: 'C9' }, ['admin'], []); await t.ver(); expect(String(t.c.clienteInicial)).toBe('C9');
     });

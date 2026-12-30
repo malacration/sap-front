@@ -17,6 +17,10 @@ app-table ::ng-deep .table-responsive { position: relative; }
   .btn { min-width: 6rem; }
   .pendente { box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.35); }
 
+  // O mesmo foco dos alternadores; com o anel de "nao aplicados", por fora dele.
+  .btn:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+  .pendente:focus-visible { outline-offset: 5px; }
+
   @media (max-width: 767.98px), (pointer: coarse) {
     .btn { min-height: 44px; }
   }
