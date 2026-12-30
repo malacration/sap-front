@@ -26,6 +26,7 @@ describe('leituras do contrato com 409 EM_ANDAMENTO', () => {
     ['entregas', () => vf().getEntregas(7), `${VF}/entregas/7`, []],
     ['pendentes de baixa', () => vf().listarPendentesBaixa(7), `${VF}/pendentes-baixa/7`, []],
     ['adiantamentos', () => TestBed.inject(DownPaymentService).getByContrato(7), 'http://b/down-payment/contrato-venda-futura/7', []],
+    ['boletos bancários', () => TestBed.inject(DownPaymentService).getBoletosBanco(7), 'http://b/down-payment/contrato-venda-futura/7?banco=true', []],
     ['pedidos', () => TestBed.inject(FutureDeliverySalesService).getPedidosByContrato(7), 'http://b/future-sales/pedidos/7', []],
     ['negociação', () => vf().negociacao(7), `${VF}/7/negociacao`, {}],
     ['endereços de entrega', () => vf().enderecosEntrega(7), `${VF}/7/enderecos-entrega`, []],

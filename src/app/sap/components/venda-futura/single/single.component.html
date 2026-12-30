@@ -262,6 +262,21 @@
           <dd class="col-sm-9">{{ selected.dataCriacao }}</dd>
 
           <dd class="col-sm">
+            @let alertas = alertasBoletosBanco;
+            @if (alertas.length) {
+              <div class="alert alert-warning avisos-boletos-banco" role="alert">
+                <strong><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Boletos ativos com adiantamento devolvido ou cancelado</strong>
+                @if (loadingBoletosBanco || erroBoletosBanco) {
+                  <p class="mb-1">Identificados na última consulta:</p>
+                }
+                <ul class="pl-4 my-1">
+                  @for (boleto of alertas; track boleto.id) {
+                    <li>Boleto nº {{ boleto.nossoNumero || boleto.id }} · adiantamento nº {{ boleto.adiantamentoNum ?? boleto.adiantamento }}@if (boleto.parcela != null) { · parcela {{ boleto.parcela }} }</li>
+                  }
+                </ul>
+                <p class="mb-0">Peça à cobrança para cancelar esses boletos.</p>
+              </div>
+            }
             <app-tabs>
               <app-tab tabTitle="Produtos" [carregando]="loadingSaldo" [active]="true">
                 @if (erroSaldo) { <div class="alert alert-danger">Não foi possível carregar o saldo. <button type="button" class="btn btn-sm btn-light" (click)="carregarSaldo()">Tentar novamente</button></div> }
@@ -298,7 +313,13 @@
               </app-tab>
 
               <app-tab tabTitle="Adiantamentos" [carregando]="loadingBoletos">
-                @if (erroBoletos) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarBoletos()">Tentar novamente</button></div> }
+                @if (erroBoletos) {
+                  <div class="alert alert-danger erro-adiantamentos" role="alert">
+                    Não foi possível carregar os adiantamentos.
+                    @if (boletos.length) { A lista abaixo é da última consulta. }
+                    <button type="button" class="btn btn-sm btn-light" (click)="carregarBoletos()">Tentar novamente</button>
+                  </div>
+                }
                 @if (loadingBoletos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
@@ -306,7 +327,7 @@
                   </div>
                 }
 
-                @if (!loadingBoletos && !erroBoletos) {
+                @if (!loadingBoletos && (!erroBoletos || boletos.length)) {
                   @if (boletos.length === 0) {
                     <div class="text-center text-muted py-4">
                       <i class="fas fa-file-invoice fa-2x mb-2"></i>
@@ -354,7 +375,7 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
-                            @if (podeBaixarBoleto(boleto)) {
+                            @if (!erroBoletos && podeBaixarBoleto(boleto)) {
                               <button type="button" class="btn btn-xs btn-outline-secondary mt-1 mr-1 baixar-boleto"
                                 [disabled]="baixandoBoleto !== null" [attr.aria-label]="'Baixar boleto do adiantamento ' + boleto.DocNum + ', parcela ' + boleto.InstallmentId"
                                 (click)="baixarBoleto(boleto)">
@@ -362,7 +383,7 @@
                                 Baixar boleto
                               </button>
                             }
-                            @if (podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
+                            @if (!erroBoletos && podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
                               <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
                                 [disabled]="devolvendoAdiantamento === boleto.DocEntry"
                                 (click)="devolverAdiantamento(boleto)">
@@ -377,7 +398,7 @@
                           </div>
                         </div>
                       </div>
-                      @if (possuiPix(boleto)) {
+                      @if (!erroBoletos && possuiPix(boleto)) {
                         <div class="card-body">
                           <!-- Com PIX -->
                           <div>
@@ -447,6 +468,87 @@
                     </div>
                   }
                 }
+              </app-tab>
+
+              <app-tab tabTitle="Boletos" [carregando]="loadingBoletosBanco">
+                <div class="boletos-banco">
+                  <div class="boletos-banco-barra">
+                    <p class="text-muted mb-0">Aqui ficam os boletos do banco. Consulte os adiantamentos na aba <strong>Adiantamentos</strong>.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap atualizar-boletos-banco"
+                      [disabled]="loadingBoletosBanco" (click)="carregarBoletosBanco()">
+                      <i class="fas fa-sync-alt" [class.fa-spin]="loadingBoletosBanco" aria-hidden="true"></i> Atualizar
+                    </button>
+                  </div>
+                  @if (loadingBoletosBanco) {
+                    <div class="tab-loading" role="status">
+                      <i class="fas fa-2x fa-sync-alt fa-spin text-secondary" aria-hidden="true"></i>
+                      <p class="mt-2 text-muted small mb-0">Carregando boletos...</p>
+                    </div>
+                  } @else if (erroBoletosBanco) {
+                    <div class="alert alert-danger mb-0 erro-boletos-banco" role="alert">
+                      {{ erroBoletosBanco }}
+                      <button type="button" class="btn btn-sm btn-light ml-2" (click)="carregarBoletosBanco()">Tentar novamente</button>
+                    </div>
+                  } @else if (boletosBanco; as boletos) {
+                    @if (boletos.length === 0) {
+                      <div class="text-center text-muted py-4 sem-boletos-banco">
+                        <i class="fas fa-barcode fa-2x mb-2" aria-hidden="true"></i>
+                        <p class="font-weight-bold mb-1">Nenhum boleto emitido para este contrato.</p>
+                        <p class="mb-0">A cobrança emite o boleto depois que o adiantamento é gerado.</p>
+                      </div>
+                    } @else {
+                      <ul class="list-unstyled mb-0">
+                        @for (boleto of boletos; track boleto.id) {
+                          <li class="card boleto-banco-card" [class.boleto-banco-cancelado]="boletoCancelado(boleto)"
+                            [class.boleto-banco-alerta]="boleto.alerta">
+                            <div class="boleto-banco-cabecalho">
+                              <div class="boleto-banco-identificacao">
+                                <h6 class="mb-0 font-weight-bold">Boleto nº {{ boleto.nossoNumero || boleto.id }}</h6>
+                                <span class="boleto-banco-status">{{ boleto.status?.trim() || 'Status indisponível' }}</span>
+                              </div>
+                              <strong class="boleto-banco-valor text-right text-nowrap">
+                                {{ (boleto.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR') ?? '—' }}
+                              </strong>
+                            </div>
+                            <dl class="boleto-banco-dados">
+                              <div>
+                                <dt>Adiantamento</dt>
+                                <dd>Nº {{ boleto.adiantamentoNum ?? boleto.adiantamento }}@if (boleto.parcela != null) { · parcela {{ boleto.parcela }} }</dd>
+                              </div>
+                              <div>
+                                <dt>Vencimento</dt>
+                                <dd>{{ dataCurta(boleto.vencimento) }}</dd>
+                              </div>
+                              @if (boleto.situacao) {
+                                <div class="boleto-banco-secundario">
+                                  <dt>Situação</dt>
+                                  <dd>{{ boleto.situacao }}</dd>
+                                </div>
+                              }
+                              @if (boleto.ocorrencia) {
+                                <div class="boleto-banco-secundario">
+                                  <dt>Última ocorrência</dt>
+                                  <dd>{{ dataCurta(boleto.ocorrencia) }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (boleto.adiantamentoDesfeito) {
+                              <small class="boleto-banco-nota">Adiantamento devolvido ou cancelado</small>
+                            }
+                            @if (adiantamentoParaBaixar(boleto, boletos); as adiantamento) {
+                              <button type="button" class="btn btn-sm btn-outline-secondary boleto-banco-baixar"
+                                [disabled]="baixandoBoleto !== null" [attr.aria-label]="'Baixar boleto ' + (boleto.nossoNumero || boleto.id)"
+                                (click)="baixarBoleto(adiantamento)">
+                                <i class="fas" [ngClass]="baixandoBoleto === adiantamento ? 'fa-sync-alt fa-spin' : 'fa-file-download'" aria-hidden="true"></i>
+                                Baixar boleto
+                              </button>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  }
+                </div>
               </app-tab>
 
               <app-tab tabTitle="Entregas" [carregando]="loadingEntregas">

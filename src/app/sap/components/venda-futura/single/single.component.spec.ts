@@ -592,6 +592,8 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.alertService.error.and.resolveTo({});
     c.adiantamentoContratoService = jasmine.createSpyObj('AdiantamentoContratoService', ['devolver', 'aguardar']);
     c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    c.recarregarBoletosBackground = jasmine.createSpy('recarregarBoletosBackground');
+    c.carregarBoletosBanco = jasmine.createSpy('carregarBoletosBanco');
     return c;
   };
 
@@ -617,6 +619,7 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     expect(c.adiantamentoContratoService.devolver).toHaveBeenCalledWith(1, 3);
     expect(c.alertService.info.calls.mostRecent().args[0]).toContain('Nº 900 (DocEntry 90)');
     expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
     expect(c.devolvendoAdiantamento).toBeNull();
   });
 
@@ -627,16 +630,23 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).toHaveBeenCalledWith('PIX ainda valido');
+    expect(c.carregarBoletos).not.toHaveBeenCalled();
+    expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
     c.alertService.error.calls.reset(); c.alertService.atencao = jasmine.createSpy('atencao');
     c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', mensagem: 'x', documentos: [] }));
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('antes de repetir');
-    c.adiantamentoContratoService.devolver.and.returnValue(throwError(() => ({ status: 504 }))); c.carregarBoletos.calls.reset();
+    c.adiantamentoContratoService.devolver.and.returnValue(throwError(() => ({ status: 504 })));
+    c.recarregarBoletosBackground.calls.reset(); c.carregarBoletosBanco.calls.reset();
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain('pode ter sido enfileirada'); expect(c.alertService.error).not.toHaveBeenCalled();
-    expect(c.carregarBoletos).toHaveBeenCalledTimes(1); expect(c.devolvendoAdiantamento).toBeNull();
+    expect(c.carregarBoletos).not.toHaveBeenCalled();
+    expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
+    expect(c.devolvendoAdiantamento).toBeNull();
 
     const d = montar();
     d.alertService.confirm.and.resolveTo({ isConfirmed: false });
@@ -817,6 +827,8 @@ describe('Equalização - resultado do servidor', () => {
   const montar = (extra: any, op: any) => {
     const c = Object.create(VendaFuturaSingleComponent.prototype) as any;
     c.selected = { DocEntry: 1 }; c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    c.recarregarBoletosBackground = jasmine.createSpy('recarregarBoletosBackground');
+    c.carregarBoletosBanco = jasmine.createSpy('carregarBoletosBanco');
     c.alertService = { confirm: jasmine.createSpy().and.returnValues(Promise.resolve({ isConfirmed: true }), Promise.resolve({ isConfirmed: false })),
       error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
     c.adiantamentoContratoService = { previaEqualizacao: jasmine.createSpy('previa').and.returnValue(of({ ...previa, ...extra })),
@@ -838,7 +850,10 @@ describe('Equalização - resultado do servidor', () => {
       const c = montar({}, {}); c.adiantamentoContratoService.equalizar.and.returnValue(throwError(() => erro));
       await new Promise(r => setTimeout(r));
       expect(c.alertService.atencao.calls.mostRecent().args[0]).toContain(texto); expect(c.alertService.error).not.toHaveBeenCalled();
-      expect(c.carregarBoletos).toHaveBeenCalledTimes(releituras); expect(c.equalizando).toBeFalse();
+      expect(c.carregarBoletos).not.toHaveBeenCalled();
+      expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(releituras);
+      expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(releituras);
+      expect(c.equalizando).toBeFalse();
     }
   });
   it('sair do contrato: a prévia atrasada não pergunta; a pergunta aberta fecha e, mesmo confirmada, nada é enviado', async () => {
@@ -877,6 +892,8 @@ describe('Equalização - resultado do servidor', () => {
     expect(c.alertService.confirm.calls.mostRecent().args[0]).toContain('foi interrompida');
     await new Promise(r => setTimeout(r));
     expect(c.adiantamentoContratoService.equalizar).toHaveBeenCalledOnceWith(1, 'r');
+    expect(c.carregarBoletos).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
   });
   it('sucesso separa adiantamentos do plano de devoluções desta tentativa e aponta o histórico; sem documentos, não', async () => {
     const texto = async (documentos: any[]) => {
@@ -894,14 +911,16 @@ describe('Equalização - resultado do servidor', () => {
     await new Promise(r => setTimeout(r));
     const texto = c.alertService.atencao.calls.mostRecent().args[0];
     expect(texto).toContain('pode ter sido gravada. Confira os adiantamentos antes de repetir'); expect(texto).not.toContain('java');
-    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletos).not.toHaveBeenCalled(); expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
   });
   it('gravação parcial lista o que foi feito e orienta a executar de novo', async () => {
     const c = montar({}, { codigo: 'GRAVADO_PARCIAL', mensagem: 'Emissão falhou.', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 5, docNum: 50 }] });
     await new Promise(r => setTimeout(r));
     const texto = c.alertService.atencao.calls.mostRecent().args[0];
     expect(texto).toContain('Documentos já gravados (devoluções, só as desta tentativa):\n• Devolução Nº 50 (DocEntry 5)'); expect(texto).toContain('de novo');
-    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.carregarBoletos).toHaveBeenCalled();
+    expect(c.alertService.error).not.toHaveBeenCalled(); expect(c.recarregarBoletosBackground).toHaveBeenCalledTimes(1);
+    expect(c.carregarBoletos).not.toHaveBeenCalled(); expect(c.carregarBoletosBanco).toHaveBeenCalledTimes(1);
   });
 });
 

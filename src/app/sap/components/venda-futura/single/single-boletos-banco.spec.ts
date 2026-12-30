@@ -1,0 +1,197 @@
+import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, NO_ERRORS_SCHEMA, Output } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
+import { TabComponent } from '../../../../shared/components/tabs/tab/tab.component';
+import { TabsComponent } from '../../../../shared/components/tabs/tabs.component';
+import { AlertService } from '../../../../shared/service/alert.service';
+import { AuthService } from '../../../../shared/service/auth.service';
+import { VendaFutura } from '../../../model/venda/venda-futura';
+import { AdiantamentoContratoService } from '../../../service/adiantamento-contrato.service';
+import { BoletoBanco, BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
+import { FutureDeliverySalesService } from '../../../service/FutureDeliverySales.service';
+import { PixService } from '../../../service/pix.service';
+import { VendaFuturaService } from '../../../service/venda-futura.service';
+import { VendaFuturaSingleComponent } from './single.component';
+
+@Component({ selector: 'app-venda-futura-troca', template: '', standalone: false })
+class TrocaTesteComponent {
+  @Output() eventoTrocou = new EventEmitter<void>();
+}
+
+describe('VendaFuturaSingleComponent - aba Boletos', () => {
+  const contrato = (DocEntry: number) => Object.assign(new VendaFutura(), { DocEntry, U_status: 'aberto' });
+  const boleto = (campos: Partial<BoletoBanco> = {}): BoletoBanco => ({
+    id: 1, adiantamento: 20, adiantamentoNum: 100, parcela: 1, nossoNumero: '001031',
+    vencimento: '2027-01-20', valor: 1250, status: 'Registrado', situacao: 'Aceito',
+    ocorrencia: '2027-01-02', adiantamentoDesfeito: false, alerta: false, ...campos,
+  });
+  const adiantamento: BoletoVf = { DocEntry: 20, DocNum: '100', DocStatus: 'O', InstallmentId: 1,
+    DocDueDate: '2027-01-20', DocTotal: '1250' };
+
+  function montar(...respostas: Observable<BoletoBanco[]>[]) {
+    const getBoletosBanco = jasmine.createSpy('getBoletosBanco').and.returnValues(...respostas);
+    const getByContrato = jasmine.createSpy('getByContrato').and.returnValue(of([adiantamento]));
+    const pdf = new Subject<Blob>();
+    const boletoPdf = jasmine.createSpy('boletoPdf').and.returnValue(pdf);
+    const alerta = jasmine.createSpyObj<AlertService>('AlertService', ['info', 'error', 'atencao']);
+    TestBed.configureTestingModule({
+      declarations: [VendaFuturaSingleComponent, TabsComponent, TabComponent, TrocaTesteComponent],
+      imports: [CommonModule],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: AuthService, useValue: { hasRole: (papel: string) => papel === 'vendedor_viewer' } },
+        { provide: DownPaymentService, useValue: { getBoletosBanco, getByContrato } },
+        { provide: FutureDeliverySalesService, useValue: { getPedidosByContrato: () => of([]) } },
+        { provide: VendaFuturaService, useValue: {
+          get: (id: string) => of(contrato(Number(id))), getAllItens: () => of([]),
+          getSaldo: () => of([{ item: 'P001', contratado: 1, entregue: 0, reservado: 0, aEntregar: 1 }]),
+          getEntregas: () => of([]), boletoPdf,
+        } },
+        { provide: AlertService, useValue: alerta },
+        ...[PixService, AdiantamentoContratoService, UsuarioAtualService].map(provide => ({ provide, useValue: {} })),
+      ],
+    });
+    const fixture = TestBed.createComponent(VendaFuturaSingleComponent);
+    const tela: HTMLElement = fixture.nativeElement;
+    const abas = () => [...tela.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const abrir = (titulo: string) => {
+      abas().find(aba => aba.textContent?.includes(titulo)).click();
+      fixture.detectChanges();
+    };
+    fixture.componentRef.setInput('selected', contrato(700));
+    fixture.detectChanges();
+    return { fixture, tela, abas, abrir, getBoletosBanco, getByContrato, boletoPdf, pdf, alerta };
+  }
+
+  it('consulta junto com o contrato e exibe carregamento, erro, nova tentativa e vazio confirmado', () => {
+    const primeira = new Subject<BoletoBanco[]>();
+    const { fixture, tela, abas, abrir, getBoletosBanco, alerta } = montar(primeira, of([]), of([boleto()]));
+    const titulos = abas().map(aba => aba.textContent.trim());
+    expect(titulos[titulos.indexOf('Adiantamentos') + 1]).toBe('Boletos');
+    expect(getBoletosBanco).toHaveBeenCalledOnceWith(700);
+    expect(abas()[0].getAttribute('aria-selected')).toBe('true');
+    expect(tela.querySelector('.boletos-banco')).toBeNull();
+    abrir('Adiantamentos');
+    expect(tela.querySelector('.boleto-card')).not.toBeNull();
+
+    abrir('Boletos');
+    expect(tela.querySelector('.boletos-banco [role="status"]').textContent).toContain('Carregando boletos');
+    expect(tela.querySelector<HTMLButtonElement>('.atualizar-boletos-banco').disabled).toBeTrue();
+    primeira.error({ status: 503 });
+    fixture.detectChanges();
+    const erro = tela.querySelector('.erro-boletos-banco');
+    expect(erro.textContent).toContain('Não foi possível consultar');
+    expect(tela.querySelector('.sem-boletos-banco')).toBeNull();
+    expect(alerta.error).not.toHaveBeenCalled();
+    expect(erro.querySelector('button').textContent).toContain('Tentar novamente');
+    erro.querySelector('button').click();
+    fixture.detectChanges();
+    expect(tela.querySelector('.erro-boletos-banco')).toBeNull();
+    expect(tela.querySelector('.sem-boletos-banco').textContent).toContain('A cobrança emite o boleto');
+
+    tela.querySelector<HTMLButtonElement>('.atualizar-boletos-banco').click();
+    fixture.detectChanges();
+    expect(getBoletosBanco).toHaveBeenCalledTimes(3);
+    expect(tela.querySelector('.sem-boletos-banco')).toBeNull();
+    expect(tela.querySelector('.boleto-banco-card').textContent).toContain('001031');
+    expect(tela.querySelector('.boletos-banco').textContent).not.toContain('Gerar boleto');
+  });
+
+  it('identifica os boletos em risco acima das abas e ordena e formata a lista', () => {
+    const { tela, abrir, abas } = montar(of([
+      boleto({ id: 3, nossoNumero: '001033', status: ' Cancelado ', adiantamentoDesfeito: true }),
+      boleto(),
+      boleto({ id: 2, nossoNumero: '001032', adiantamentoDesfeito: true, alerta: true }),
+    ]));
+    const aviso = tela.querySelector('.avisos-boletos-banco');
+    expect(abas()[0].getAttribute('aria-selected')).toBe('true');
+    expect(aviso.textContent).toContain('Boleto nº 001032');
+    expect(aviso.textContent).toContain('Peça à cobrança para cancelar');
+    expect(aviso.textContent).not.toContain('001033');
+
+    abrir('Boletos');
+    const cards = [...tela.querySelectorAll('.boleto-banco-card')];
+    expect(cards.map(card => card.querySelector('h6').textContent.trim())).toEqual(['Boleto nº 001031', 'Boleto nº 001032', 'Boleto nº 001033']);
+    expect(cards[0].textContent).toContain('20/01/2027');
+    expect(cards[0].textContent).toContain('02/01/2027');
+    expect(cards[0].querySelector('.boleto-banco-valor').textContent).toContain('1.250,00');
+    expect(cards[1].classList.contains('boleto-banco-alerta')).toBeTrue();
+    expect(cards[2].classList.contains('boleto-banco-cancelado')).toBeTrue();
+    expect(cards[2].querySelector('.boleto-banco-status').textContent).toBe('Cancelado');
+  });
+
+  it('oferece a rota de segunda via apenas para o boleto mais recente de uma parcela aberta e válida', () => {
+    const { fixture, tela, abrir, boletoPdf, pdf } = montar(of([
+      boleto(), boleto({ id: 2, nossoNumero: '001032' }),
+      boleto({ id: 3, status: 'Cancelado' }),
+      boleto({ id: 4, adiantamento: 24, adiantamentoDesfeito: true, alerta: true }),
+      boleto({ id: 5, parcela: null }),
+    ]));
+    abrir('Boletos');
+    const botoes = tela.querySelectorAll<HTMLButtonElement>('.boleto-banco-baixar');
+    expect(botoes.length).toBe(1);
+    expect(botoes[0].getAttribute('aria-label')).toBe('Baixar boleto 001032');
+    botoes[0].click();
+    expect(boletoPdf).toHaveBeenCalledOnceWith(700, 20, 1);
+    expect(pdf.observed).toBeTrue();
+    fixture.destroy();
+    expect(pdf.observed).toBeFalse();
+  });
+
+  it('cancela a consulta trocada, limpa o alerta anterior e cancela a leitura atual ao sair', () => {
+    const antiga = new Subject<BoletoBanco[]>();
+    const nova = new Subject<BoletoBanco[]>();
+    const contratoAntigo = new Subject<VendaFutura>();
+    const { fixture, tela, abrir, getBoletosBanco } = montar(of([boleto({ alerta: true })]), antiga, nova);
+    spyOn(TestBed.inject(VendaFuturaService), 'get').and.returnValue(contratoAntigo);
+    abrir('Boletos');
+    tela.querySelector<HTMLButtonElement>('.atualizar-boletos-banco').click();
+    expect(antiga.observed).toBeTrue();
+    fixture.componentInstance.recarregar();
+    expect(contratoAntigo.observed).toBeTrue();
+    fixture.componentRef.setInput('selected', contrato(701));
+    fixture.detectChanges();
+    expect(getBoletosBanco).toHaveBeenCalledWith(701);
+    expect(antiga.observed).toBeFalse();
+    expect(contratoAntigo.observed).toBeFalse();
+    antiga.next([boleto({ alerta: true })]);
+    contratoAntigo.next(contrato(700));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selected.DocEntry).toBe(701);
+    expect(tela.querySelector('.avisos-boletos-banco')).toBeNull();
+    expect(tela.querySelector('.boleto-banco-card')).toBeNull();
+    expect(nova.observed).toBeTrue();
+    fixture.destroy();
+    expect(nova.observed).toBeFalse();
+  });
+
+  it('deixa o 401 a cargo do interceptor sem renderizar uma lista vazia', () => {
+    const { tela, abrir, alerta } = montar(throwError(() => ({ status: 401 })));
+    abrir('Boletos');
+    expect(tela.querySelector('.erro-boletos-banco')).toBeNull();
+    expect(tela.querySelector('.sem-boletos-banco')).toBeNull();
+    expect(alerta.error).not.toHaveBeenCalled();
+  });
+
+  it('relê os boletos após a troca e após a conclusão da geração de adiantamentos', () => {
+    const { fixture, getBoletosBanco } = montar(of([]), of([]), of([]));
+    fixture.debugElement.query(By.directive(TrocaTesteComponent)).componentInstance.eventoTrocou.emit();
+    expect(getBoletosBanco).toHaveBeenCalledTimes(2);
+    (fixture.componentInstance as any).concluirEmissao(700, []);
+    expect(getBoletosBanco).toHaveBeenCalledTimes(3);
+  });
+
+  it('mantém a lista de adiantamentos com aviso se a releitura de fundo falhar', () => {
+    const { fixture, tela, abrir, getByContrato } = montar(of([]), of([]));
+    abrir('Adiantamentos');
+    getByContrato.and.returnValue(throwError(() => ({ status: 504 })));
+    (fixture.componentInstance as any).atualizarAdiantamentos(700, false);
+    fixture.detectChanges();
+    expect(tela.querySelector('.erro-adiantamentos').textContent).toContain('última consulta');
+    expect(tela.querySelector('.boleto-card').textContent).toContain('#100');
+    expect(tela.querySelector('.boleto-card .baixar-boleto')).toBeNull();
+  });
+});

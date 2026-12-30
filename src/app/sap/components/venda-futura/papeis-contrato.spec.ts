@@ -37,7 +37,7 @@ describe('Ações do contrato por papel (tela renderizada)', () => {
         provide(DownPaymentService, { getByContrato: () => of([
           { DocEntry: 1, DocNum: '1', InstallmentId: 1, DocStatus: 'O', StatusPagamento: 'ABERTO' },
           { DocEntry: 2, DocNum: '2', InstallmentId: 1, DocStatus: 'O', StatusPagamento: 'ABERTO', U_pix_reference: 'ref' },
-        ]) }),
+        ]), getBoletosBanco: () => of([]) }),
       ],
     });
     const f = TestBed.createComponent(VendaFuturaSingleComponent);
