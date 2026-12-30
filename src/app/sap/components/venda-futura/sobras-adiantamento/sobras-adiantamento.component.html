@@ -1,4 +1,8 @@
-@if (loading) { <app-sap-lento></app-sap-lento> }
+@if (loading) {
+  <div class="text-center text-muted p-2" role="status">
+    <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Carregando...
+  </div>
+}
 @if (!loading && erro) {
   <div class="alert alert-warning py-2 mt-3">
     Não foi possível consultar as sobras de adiantamento.

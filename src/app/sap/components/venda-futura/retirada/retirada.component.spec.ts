@@ -1,10 +1,9 @@
 import { chaveGuardada, guardadasCom } from '../../../../core/guardados-por-usuario';
 import { RetiradaComponent } from './retirada.component';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
+import { defer, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS, SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
-import { SapLentoComponent } from '../../../../shared/components/sap-lento/sap-lento.component';
 import { aguardarPrevia } from '../../../service/aguardar-operacao';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BPAddress } from '../../../model/business-partner/business-partner';
@@ -329,7 +328,7 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
   const endereco = (AddressName: string, padrao = false) => ({ AddressName, AddressType: 'bo_ShipTo', Street: 'RUA EXEMPLO', StreetNo: null, ZipCode: null, U_Localidade: 5, padrao });
   function comEnderecos(...respostas: Observable<any>[]) {
     const enderecosEntrega = jasmine.createSpy('enderecosEntrega').and.returnValues(...respostas);
-    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent, SapLentoComponent], imports: [FormsModule],
+    TestBed.configureTestingModule({ declarations: [RetiradaComponent, SelectComponent], imports: [FormsModule],
       providers: [{ provide: AlertService, useValue: {} }, { provide: VendaFuturaService, useValue: { enderecosEntrega } }] });
     const f = TestBed.createComponent(RetiradaComponent); const tela: HTMLElement = f.nativeElement;
     f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { DocEntry: 77 })); f.detectChanges();
@@ -364,12 +363,21 @@ describe('RetiradaComponent - quantidade e confirmação', () => {
       await c.salvarPedido(); expect(confirm).toHaveBeenCalledTimes(1); TestBed.resetTestingModule();
     }
   });
-  it('enquanto lê os endereços avisa, também que o SAP está lento; sair cancela a leitura', () => {
-    const lenta = new Subject<any>(); const { f, tela, ver } = comEnderecos(lenta); expect(tela.textContent).toContain('Carregando endereços');
-    const outra = aguardarPrevia(throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }))).subscribe({ error: () => undefined });
-    ver(); expect(tela.textContent).toContain('O SAP está lento'); outra.unsubscribe();
-    f.destroy(); expect(lenta.observed).toBeFalse();
-  });
+  it('mostra o carregamento durante a repetição da consulta de endereços e cancela ao sair', fakeAsync(() => {
+    const segundaResposta = new Subject<any>();
+    const consulta = jasmine.createSpy('consulta').and.returnValues(
+      throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } })),
+      segundaResposta,
+    );
+    const { f, tela, ver } = comEnderecos(aguardarPrevia(defer(consulta)));
+    expect(tela.textContent).toContain('Carregando endereços');
+    tick(500); ver();
+    expect(consulta).toHaveBeenCalledTimes(2);
+    expect(tela.textContent).toContain('Carregando endereços');
+    expect(tela.querySelector('.erro-enderecos')).toBeNull();
+    f.destroy();
+    expect(segundaResposta.observed).toBeFalse();
+  }));
   it('retirada segura por uma regra de autorização não é anunciada como criada', async () => {
     const { c, alert, service } = criar(); c.quantity = 2; c.validateEhAdiciona();
     service.retirar.and.returnValue(of({ pendente: true, motivo: 'Desconto acima do limite' }));

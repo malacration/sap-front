@@ -3,7 +3,6 @@
     <div class="text-center p-4">
       <i class="fas fa-sync-alt fa-spin fa-2x text-secondary"></i>
       <p class="mt-2 text-muted small">Consultando adiantamentos do contrato e do cliente...</p>
-      <app-sap-lento></app-sap-lento>
     </div>
   }
 
@@ -105,7 +104,6 @@
     }
 
     <div class="text-right">
-      @if (carregando) { <app-sap-lento></app-sap-lento> }
       <button type="button" class="btn btn-outline-secondary btn-sm mr-2" [disabled]="carregando || executando" (click)="carregar()">
         <i class="fas fa-sync-alt" [class.fa-spin]="carregando"></i> Atualizar prévia
       </button>

@@ -110,7 +110,6 @@
       @if (itensNovos?.length > 0 && carregandoCondicao) {
         <small class="text-muted d-block">
           <i class="fas fa-sync fa-spin"></i> Aplicando o desconto da condição de pagamento...
-          <app-sap-lento></app-sap-lento>
         </small>
       }
       @if (itensNovos?.length > 0 && !carregandoCondicao && nomeCondicao && pendenciasCondicao.length == 0) {
@@ -136,7 +135,7 @@
     <div class="card-header">
       {{ textos.resultado }}
       @if (carregandoPrevia || previaDesatualizada) {
-        <small class="ml-2"><i class="fas fa-sync fa-spin"></i> calculando... <app-sap-lento></app-sap-lento></small>
+        <small class="ml-2"><i class="fas fa-sync fa-spin"></i> calculando...</small>
       }
     </div>
     <div class="card-body">
