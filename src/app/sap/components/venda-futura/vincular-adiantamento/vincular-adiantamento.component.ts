@@ -46,9 +46,9 @@ export class VincularAdiantamentoComponent implements OnDestroy {
     if (this.perguntaAberta) this.alertService.fechar();
   }
 
-  private perguntar(texto: string): ReturnType<AlertService['confirm']> {
+  private perguntar(...args: Parameters<AlertService['confirm']>): ReturnType<AlertService['confirm']> {
     this.perguntaAberta = true;
-    return this.alertService.confirm(texto);
+    return this.alertService.confirm(...args);
   }
 
   private confirmou(res: { isConfirmed: boolean }): boolean {
@@ -139,16 +139,15 @@ export class VincularAdiantamentoComponent implements OnDestroy {
   descricaoConfirmacao(): string {
     const c = this.candidatoEscolhido;
     const antigos = this.previa.adiantamentos.filter(a => this.substituir.has(a.docEntry));
-    let texto = `Vincular o adiantamento Nº ${c.docNum} (DocEntry ${c.docEntry}, ${this.moeda(c.valor)}) ao contrato ${this.contrato}`;
-    if (antigos.length)
-      texto += `; devolver (nota de crédito, sequência Cancelado) e desvincular os adiantamentos ` +
-        antigos.map(a => `Nº ${a.docNum} (DocEntry ${a.docEntry})`).join(', ');
-    return texto + '. Confirmar?';
+    const devolver = antigos.map(a => `• Nº ${a.docNum} (DocEntry ${a.docEntry}, ${this.moeda(a.valor)})`).join('\n');
+    return `Vincular o adiantamento Nº ${c.docNum} (DocEntry ${c.docEntry}, ${this.moeda(c.valor)}) ao contrato ${this.contrato}?` +
+      (devolver && `\n\nSerão devolvidos (nota de crédito, sequência Cancelado) e desvinculados do contrato:\n${devolver}`) +
+      '\n\nDepois de vincular, não é possível desfazer pelo portal.';
   }
 
   confirmar(): void {
     if (!this.podeConfirmar) return;
-    this.perguntar(this.descricaoConfirmacao()).then(res => {
+    this.perguntar(this.descricaoConfirmacao(), 'Confirmar vínculo', false, 'Cancelar', true).then(res => {
       if (!this.confirmou(res)) return;
       this.executando = true;
       this.service.vincular(this.contrato, {

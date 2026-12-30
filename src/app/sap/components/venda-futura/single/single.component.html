@@ -62,7 +62,7 @@
               }
               @if (podeGerarPix && pode('gerarPix')) {
                 <button class="dropdown-item" type="button" [disabled]="gerarPixLoading || contratoEncerrado"
-                  (click)="fecharMenuDoItem($event); gerarPixContrato(true)">
+                  (click)="fecharMenuDoItem($event); confirmarGerarPix(true)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.emitir"></i>
                   }
@@ -75,7 +75,7 @@
               @if (podeGerarPix && autorizadoPixSemJuros) {
                 <button class="dropdown-item" type="button"
                   [disabled]="gerarPixLoading || contratoEncerrado"
-                  (click)="fecharMenuDoItem($event); gerarPixContrato(false)">
+                  (click)="fecharMenuDoItem($event); confirmarGerarPix(false)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.semJuros"></i>
                   }

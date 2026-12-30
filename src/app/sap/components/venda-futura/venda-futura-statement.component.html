@@ -119,15 +119,17 @@
           </div>
         </form>
         <hr>
-          <app-table
-            [content]="$safeNavigationMigration(pageContent?.content)"
-            [definition]="definition"
-            (actionOutput)="action($event)">
-          </app-table>
           @if (erroBusca && !loading) {
             <div class="alert alert-danger erro-busca" role="alert">{{ mensagemBusca }}
               <button type="button" class="btn btn-sm btn-light" (click)="loadInicial()">Tentar novamente</button>
             </div>
+          }
+          @if (!erroBusca) {
+            <app-table
+              [content]="$safeNavigationMigration(pageContent?.content)"
+              [definition]="definition"
+              (actionOutput)="action($event)">
+            </app-table>
           }
           @if (carregandoEntregas) { <app-sap-lento></app-sap-lento> }
           @if (erroEntregas) {

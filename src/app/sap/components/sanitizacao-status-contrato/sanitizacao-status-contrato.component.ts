@@ -38,6 +38,12 @@ export class SanitizacaoStatusContratoComponent implements OnDestroy {
       `${c.contrato} ${c.docNum} ${c.cliente} ${c.nomeCliente}`.toLocaleLowerCase().includes(filtro));
   }
 
+  /** Continuam selecionados mesmo sem aparecer na tabela: a tela avisa antes de reabrir. */
+  get foraDoFiltro(): number {
+    const visiveis = new Set(this.visiveis.map(c => c.contrato));
+    return [...this.selecionados].filter(c => !visiveis.has(c)).length;
+  }
+
   divergentes(c: ContratoRevisaoStatus) {
     return c.itens.filter(i => Math.abs(i.entregue - i.contratado) >= 0.0001);
   }
@@ -65,8 +71,11 @@ export class SanitizacaoStatusContratoComponent implements OnDestroy {
   async reabrir(contratos: number[]): Promise<void> {
     contratos = contratos.filter(c => !this.resultados[c]);
     if (this.ocupado || !contratos.length) return;
-    const resposta = await this.alert.confirm(
-      `Voltar ${contratos.length} contrato(s) para aberto? Cada um é conferido de novo no SAP antes da alteração.`);
+    contratos.sort((a, b) => a - b);
+    const [pergunta, botao] = contratos.length === 1
+      ? [`Reabrir o contrato ${contratos[0]}? Ele voltará para Aberto no SAP.\n\nEle é conferido`, 'Reabrir contrato']
+      : [`Reabrir os contratos selecionados? Os contratos abaixo voltarão para Aberto no SAP.\n\n${contratos.join(', ')}\n\nCada um é conferido`, 'Reabrir contratos'];
+    const resposta = await this.alert.confirm(`${pergunta} de novo no SAP antes da alteração.`, botao, false, 'Cancelar', true);
     if (!resposta.isConfirmed || this.destruido) return;
     this.aplicando = true;
     this.erro = '';

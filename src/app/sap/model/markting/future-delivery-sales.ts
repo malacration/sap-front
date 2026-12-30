@@ -52,6 +52,8 @@ const escapeHtml = (valor: unknown): string =>
 const formatarQuantidade = (valor: number): string =>
   valor.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
+export type AcaoDevolucao = 'Emitir' | 'Retomar' | 'Conferir';
+
 export class DocumentLines {
   DocEntry: number;
   SequenceSerial: number;
@@ -199,13 +201,18 @@ export class DocumentLines {
   acoesBloqueadas = false;
   static podeEmitirDevolucao = false
 
+  /** O verbo do botao, que o titulo do dialogo repete. */
+  get acaoDevolucao(): AcaoDevolucao {
+    return !this.notaDevolvida ? 'Emitir' : this.devolucaoPendente ? 'Retomar' : 'Conferir';
+  }
+
   getActions(): Action[] {
     const acoes: Action[] = []
     if (this.acoesBloqueadas) return acoes;
     // segunda devolucao parcial tambem passa por aqui: a nota ja estornada continua elegivel
     // nota toda devolvida so abre para terminar uma devolucao gravada pela metade; se ha uma, so a tela dela pergunta ao SAP
     if(this.isVenda() && DocumentLines.podeEmitirDevolucao)
-      acoes.push(new Action(!this.notaDevolvida ? "Emitir devolução" : this.devolucaoPendente ? "Retomar devolução" : "Conferir devolução", new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
+      acoes.push(new Action(`${this.acaoDevolucao} devolução`, new ActionReturn("emitirDevolucao", this), "fas fa-undo", "warning"))
     return acoes
   }
 }

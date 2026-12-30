@@ -138,10 +138,23 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const { f } = montar(['admin'], of({})); const tela: HTMLElement = f.nativeElement; const busca = TestBed.inject(VendaFuturaService);
       const getAll = spyOn(busca, 'getAll').and.returnValue(throwError(() => ({ status: 504, error: null })));
       f.componentInstance.loadInicial(); f.changeDetectorRef.markForCheck(); f.detectChanges();
-      expect(tela.querySelector('.erro-busca').textContent).toContain('Não foi possível carregar os contratos.'); expect(tela.querySelector('.sem-resultado')).toBeNull();
+      expect(tela.querySelector('.erro-busca').textContent).toContain('Não foi possível buscar contratos com estes filtros. Tente novamente.'); expect(tela.querySelector('.sem-resultado')).toBeNull();
       getAll.and.returnValue(of(new Page<any>()));
       tela.querySelector<HTMLButtonElement>('.erro-busca button').click(); f.changeDetectorRef.markForCheck(); f.detectChanges();
       expect(getAll).toHaveBeenCalledTimes(2); expect(tela.querySelector('.erro-busca')).toBeNull();
+    });
+    it('busca nova que falha: some com as linhas e com o "Carregar Mais" dos filtros anteriores, e o erro vem no lugar da tabela', () => {
+      const { f } = montar(['admin'], of({})); const tela: HTMLElement = f.nativeElement; const c = f.componentInstance; const service: any = TestBed.inject(VendaFuturaService);
+      const ver = () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); }; const contrato = (DocEntry: number) => Object.assign(new VendaFutura(), { DocEntry });
+      c.pageContent = Object.assign(new Page<any>(), { content: [contrato(1)], nextLink: 'n' }); ver();
+      expect(tela.querySelector('app-table')).not.toBeNull(); expect(tela.querySelector('.card-footer button')).not.toBeNull();
+      spyOn(service, 'getAll').and.returnValues(throwError(() => ({ status: 503, error: null })), of(Object.assign(new Page<any>(), { content: [contrato(2)] })));
+      c.idContrato = '2'; c.loadInicial(); ver();
+      expect(c.pageContent.content.length).toBe(0); expect(tela.querySelector('app-table')).toBeNull(); expect(tela.querySelector('.card-footer button')).toBeNull();
+      const erro = tela.querySelector<HTMLElement>('.erro-busca'); expect(erro.getAttribute('role')).toBe('alert'); expect(erro.previousElementSibling.tagName).toBe('HR');
+      erro.querySelector('button').click(); ver();
+      expect(service.getAll.calls.mostRecent().args[1]).toBe('2'); expect(c.pageContent.content.map(it => it.DocEntry)).toEqual([2]);
+      expect(tela.querySelector('.erro-busca')).toBeNull(); expect(tela.querySelector('app-table')).not.toBeNull();
     });
     it('próxima página e valor entregue que não carregam: avisam na tela, mantêm a lista e tentam de novo', () => {
       const { f } = montar(['admin'], of({})); const tela: HTMLElement = f.nativeElement; const c = f.componentInstance; const service: any = TestBed.inject(VendaFuturaService);

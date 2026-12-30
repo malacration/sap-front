@@ -385,6 +385,41 @@ describe('DevolucaoEntregaComponent', () => {
       const { el } = tela({ itens: () => of({ ...itens, linhas: [linha] }) });
       expect(el.querySelector('.nada-a-devolver')).not.toBeNull(); expect(el.querySelector('selecao-lote')).toBeNull();
     });
+    it('nota já devolvida: o título é de conferência, a quantidade não se edita e só resta "Fechar"', async () => {
+      const { el, c } = tela({ itens: () => of({ ...itens, linhas: [{ ...itens.linhas[0], devolvido: 100, disponivel: 0 }] }) });
+      await Promise.resolve(); // o ngModel desliga o campo no microtask seguinte
+      expect(c.titulo).toBe('Conferir devolução da entrega'); expect(el.querySelector<HTMLInputElement>('input[type=number]').disabled).toBeTrue();
+      expect([...el.querySelectorAll('button')].map(b => b.textContent.trim())).toEqual(['Fechar']);
+    });
+    it('com quantidade disponível, continua oferecendo calcular e emitir', () => {
+      const { el, c } = tela({ itens: () => of(itens) }); expect(c.titulo).toBe('Emitir devolução da entrega');
+      expect([...el.querySelectorAll('button')].map(b => b.textContent.trim())).toEqual(['Calcular prévia', 'Emitir devolução', 'Fechar']);
+    });
+  });
+
+  describe('título', () => {
+    it('é o do botão enquanto o SAP não responde, e o que o SAP disser depois', () => {
+      const leitura = new Subject<any>(); const c = criar({ itens: () => leitura });
+      for (const acao of ['Conferir', 'Retomar', 'Emitir'] as const) { c.abrir(658, 270040, null, acao); expect(c.titulo).toBe(`${acao} devolução da entrega`); }
+      c.abrir(658, 270040, null, 'Conferir'); leitura.next(itens); expect(c.titulo).withContext('ainda há o que devolver').toBe('Emitir devolução da entrega');
+      const parada = criar({ pendente: () => of({ docEntry: 1, docNum: '1' }) }); parada.abrir(658, 270040, null, 'Conferir'); expect(parada.titulo).toBe('Retomar devolução da entrega');
+      const bloqueada = criar({ itens: () => of({ ...itens, bloqueios: [{ codigo: 'X', mensagem: 'x' }] }) }); bloqueada.abrir(658, 270040, null, 'Conferir');
+      expect(bloqueada.titulo).toBe('Conferir devolução da entrega');
+    });
+    it('emitindo continua "Emitir"; se o resultado fica pendente, passa a "Retomar"', async () => {
+      const envio = new Subject<any>(); const c = criar({ devolverV2: () => envio }); c.abrir(658, 270040); c.quantidades[0] = 25; c.consultarPrevia(); c.confirmar(); await Promise.resolve();
+      expect(c.executando).toBeTrue(); expect(c.titulo).toBe('Emitir devolução da entrega');
+      envio.error({ status: 0 }); expect(c.titulo).toBe('Retomar devolução da entrega');
+      c.enviarPendente(); expect(c.titulo).toBe('Retomar devolução da entrega');
+    });
+    it('usa o mesmo verbo do botão da linha', () => {
+      DocumentLines.podeEmitirDevolucao = true;
+      const linha = (devolvida: boolean, pendente: boolean) => { const l = Object.assign(new DocumentLines(), { DocObjectCode: 'oInvoices', DocumentStatus: 'bost_Close', devolucaoPendente: pendente });
+        Object.defineProperty(l, 'notaDevolvida', { value: devolvida }); return l; };
+      for (const [l, verbo] of [[linha(false, false), 'Emitir'], [linha(true, true), 'Retomar'], [linha(true, false), 'Conferir']] as const) {
+        expect(l.acaoDevolucao).toBe(verbo); expect(l.getActions()[0].label).toBe(`${verbo} devolução`);
+      }
+    });
   });
 
   it('allows discard only for an explicit pre-write HTTP refusal', async () => {

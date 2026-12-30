@@ -10,7 +10,7 @@ import { BloqueioDevolucao, DevolucaoAConcluir, DevolucaoEntregaService, ItensDe
 import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
 import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
-import { DocumentLines } from '../../../model/markting/future-delivery-sales';
+import { AcaoDevolucao, DocumentLines } from '../../../model/markting/future-delivery-sales';
 
 @Component({
   selector: 'app-devolucao-entrega', templateUrl: './devolucao-entrega.component.html',
@@ -41,6 +41,10 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   nadaNoSap = false;
   private chave = '';
   private revisao = 0;
+  /** O botao que abriu o dialogo. */
+  private acao: AcaoDevolucao = 'Emitir';
+  /** O envio em curso saiu do formulario agora, e nao de uma confirmacao guardada. */
+  private envioNovo = false;
 
   constructor(private service: DevolucaoEntregaService, private alertService: AlertService,
               private authService: AuthService, private ref: ChangeDetectorRef) {}
@@ -82,8 +86,16 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     return res.isConfirmed && !this.saiu;
   }
 
-  abrir(contrato: number, nota: number, notaFiscal: string | number | null = null): void {
+  /** Comeca pelo botao clicado; o que o SAP responder corrige, porque a lista pode estar velha. */
+  get titulo(): string {
+    const retomar = !!this.aConcluir || (!!this.pendente && !(this.executando && this.envioNovo));
+    const acao = retomar ? 'Retomar' : !this.itens || this.itens.bloqueios.length ? this.acao : this.nadaADevolver ? 'Conferir' : 'Emitir';
+    return `${acao} devolução da entrega`;
+  }
+
+  abrir(contrato: number, nota: number, notaFiscal: string | number | null = null, acao: AcaoDevolucao = 'Emitir'): void {
     if (this.executando) return;
+    this.acao = acao;
     this.cancelarLeituras();
     this.contrato = contrato; this.nota = nota; this.notaFiscal = notaFiscal; this.itens = null; this.previa = null;
     this.quantidades = {}; this.lotesSelecionados = {}; this.lotesDisponiveis = {};
@@ -218,7 +230,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         try { localStorage.setItem(this.chaveArmazenamento(), JSON.stringify({ ...pedido, em: this.pendenteEm })); }
         catch { this.alertService.error('Não foi possível guardar a confirmação. Verifique o armazenamento do navegador.'); return; }
         this.pendente = pedido;
-        this.enviarPendente();
+        this.enviarPendente(true);
       });
   }
   /** Only a server-confirmed pre-write refusal, or SAP having nothing to finish when the screen opened, allows discarding the retry key. */
@@ -232,8 +244,9 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
         this.ref.markForCheck();
       });
   }
-  enviarPendente(): void {
+  enviarPendente(novo = false): void {
     if (!this.pendente || this.executando) return;
+    this.envioNovo = novo;
     this.leituraItens?.unsubscribe();
     this.erroPendente = false; this.nadaNoSap = false;
     this.executando = true;

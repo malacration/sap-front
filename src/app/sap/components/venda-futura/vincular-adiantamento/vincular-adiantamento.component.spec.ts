@@ -102,7 +102,9 @@ describe('VincularAdiantamentoComponent', () => {
   it('confirmacao descreve vinculo e devolucoes e envia o saldo conferido', async () => {
     component.alternarSubstituicao(component.previa.adiantamentos[0]);
     component.escolher(component.previa.candidatos[0]);
-    expect(component.descricaoConfirmacao()).toContain('devolver (nota de crédito, sequência Cancelado)');
+    const texto = component.descricaoConfirmacao();
+    expect(texto).toContain('Serão devolvidos (nota de crédito, sequência Cancelado) e desvinculados do contrato:\n• Nº 30 (DocEntry 3,');
+    expect(texto).toContain('Depois de vincular, não é possível desfazer pelo portal.');
     alert.confirm.and.resolveTo({ isConfirmed: true });
     service.vincular.and.returnValue(of(operacao('PENDENTE')));
     service.aguardar.and.returnValue(of(operacao('CONCLUIDO', { documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] })));
@@ -110,9 +112,15 @@ describe('VincularAdiantamentoComponent', () => {
     component.concluido.subscribe(emitido);
     component.confirmar();
     await Promise.resolve(); await Promise.resolve();
+    expect(alert.confirm).toHaveBeenCalledOnceWith(texto, 'Confirmar vínculo', false, 'Cancelar', true);
     expect(service.vincular).toHaveBeenCalledWith(1, { novoDocEntry: 7, substituirDocEntries: [3], valorConferido: 1000 });
     expect(emitido).toHaveBeenCalled();
     expect(alert.info.calls.mostRecent().args[0]).toContain('Nº 900 (DocEntry 90)');
+  });
+
+  it('sem substituicao, a confirmacao nao fala em devolver', () => {
+    component.escolher(component.previa.candidatos[0]);
+    expect(component.descricaoConfirmacao()).not.toContain('devolvidos'); expect(component.descricaoConfirmacao()).toContain('não é possível desfazer');
   });
 
   it('erro da operacao mostra a mensagem do backend e atualiza a previa', async () => {

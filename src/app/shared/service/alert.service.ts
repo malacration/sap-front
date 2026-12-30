@@ -17,7 +17,8 @@ export class AlertService {
           })
     }
 
-    confirm(text : string = "Tem certeza que deseja continuar?", confirmar: string = "Confirmar", destrutiva = false, cancelar = 'Cancelar'): Promise<SweetAlertResult> {
+    /** `focarCancelar`: o foco começa no botão de cancelar, então apertar Enter sem ler não confirma. */
+    confirm(text : string = "Tem certeza que deseja continuar?", confirmar: string = "Confirmar", destrutiva = false, cancelar = 'Cancelar', focarCancelar = false): Promise<SweetAlertResult> {
         return Swal.fire({
             title: 'Atenção',
             text: text,
@@ -27,6 +28,7 @@ export class AlertService {
             confirmButtonColor: destrutiva ? '#dc3545' : undefined,
             customClass: { htmlContainer: 'alert-preserve-lines' },
             showCancelButton : true,
+            focusCancel: focarCancelar,
           })
     }
 

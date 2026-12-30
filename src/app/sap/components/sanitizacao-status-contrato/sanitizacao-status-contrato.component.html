@@ -10,12 +10,15 @@
       <i class="fas fa-search" [class.fa-spin]="carregando"></i>
       {{carregando ? 'Verificando contratos...' : 'Gerar prévia'}}
     </button>
-    <button type="button" class="btn btn-warning" [disabled]="ocupado || !selecionados.size" (click)="reabrir([...selecionados])">
-      <i class="fas fa-rotate-left"></i> {{aplicando ? 'Reabrindo...' : 'Voltar selecionados para aberto'}}
+    <button type="button" class="btn btn-warning reabrir-selecionados" [disabled]="ocupado || !selecionados.size" (click)="reabrir([...selecionados])">
+      <i class="fas fa-rotate-left"></i> {{aplicando ? 'Reabrindo...' : 'Reabrir contratos'}}
       @if (selecionados.size) {
         <span>({{selecionados.size}})</span>
       }
     </button>
+    @if (foraDoFiltro) {
+      <strong class="ml-2 text-danger fora-do-filtro" role="status">Selecionados fora do filtro: {{foraDoFiltro}}</strong>
+    }
     @if (totalProcessar) {
       <p class="mt-2" aria-live="polite">{{processados}} de {{totalProcessar}} contratos processados.</p>
     }
@@ -60,7 +63,7 @@
                       </div>
                     } @else {
                       <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="ocupado" (click)="reabrir([c.contrato])">
-                        Voltar para aberto
+                        Reabrir contrato
                       </button>
                     }
                   </td>
