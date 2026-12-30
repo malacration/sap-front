@@ -310,6 +310,13 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       t.tela.querySelector<HTMLButtonElement>('.filtro-vendedor button').click(); await t.ver(); expect(t.textos('#filtroVendedor option')).toEqual(['Todos', 'Vendedor 5']);
     });
 
+    it('contrato cancelado: traço em "A entregar", com o motivo para o leitor de tela, e o entregue continua', async () => {
+      const t = montar({}, ['admin'], [linha({ U_status: 'cancelado', U_valorProdutos: 100, Entregue: 30, AEntregar: null })]); await t.ver();
+      const [, entregue, aEntregar] = [...t.tela.querySelectorAll('tbody td.text-right')];
+      expect(entregue.textContent.replace(/\s+/g, ' ').trim()).toBe('R$ 30,00');
+      expect(aEntregar.querySelector('[aria-hidden=true]').textContent).toBe('—'); expect(aEntregar.querySelector('.sr-only').textContent).toBe('Nada a entregar: contrato cancelado');
+    });
+
     it('a linha mostra valores, avisos e diz qual é cada problema, sem interpretar HTML', async () => {
       const t = montar({}, ['admin'], [
         linha({ U_status: 'aberto', U_valorProdutos: 100, Entregue: 0, AEntregar: 60.5, TituloVencido: true, Desbalanceado: true, Problemas: ['NF 1 <b>x</b>', 'NF 2', 'NF 3', 'NF 4'] }),

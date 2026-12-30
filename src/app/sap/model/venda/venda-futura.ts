@@ -35,6 +35,9 @@ export interface SituacaoContrato {
   naoConferido: boolean;
 }
 
+/** HTML da celula da tabela: o leitor de tela diz o motivo no lugar do traco. */
+const NADA_A_ENTREGAR = '<span aria-hidden="true">—</span><span class="sr-only">Nada a entregar: contrato cancelado</span>';
+
 const emReais = (valor: number | string | null | undefined): string =>
   valor == null || valor === '' ? '-' : formatCurrency(Number(valor), 'pt', 'R$');
 
@@ -89,7 +92,8 @@ export class VendaFutura {
 
   /** So na linha da lista. */
   Entregue?: number;
-  AEntregar?: number;
+  /** Nulo no contrato cancelado. */
+  AEntregar?: number | null;
   Desbalanceado?: boolean;
   TituloVencido?: boolean;
   Problemas?: string[] | null;
@@ -155,7 +159,7 @@ export class VendaFutura {
   /** Notas de entrega menos devolucoes, com o frete delas. */
   get entregueCurrency(): string { return emReais(this.Entregue); }
   /** O que falta entregar pelo preco negociado, sem frete. */
-  get aEntregarCurrency(): string { return emReais(this.AEntregar); }
+  get aEntregarCurrency(): string { return this.U_status === 'cancelado' ? NADA_A_ENTREGAR : emReais(this.AEntregar); }
 
   /** Coluna "Situação": o status, os avisos e, por extenso, cada problema. */
   get situacao(): SituacaoContrato {
