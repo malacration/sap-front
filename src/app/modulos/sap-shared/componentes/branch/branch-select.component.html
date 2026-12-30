@@ -2,7 +2,7 @@
   [options]="opcoes"
   [label]="'Filial'"
   [multiple]="multiple"
-  [initialSelect]="selectedBranch"
+  [initialSelect]="permiteTodas ? selecaoDoFiltro : selectedBranch"
   [initialSelectMany]="filiaisIniciais"
   (selectedOut)="onChange($event)"
   [loading]="loading || somente === undefined">

@@ -416,9 +416,11 @@ li { margin: 5px 0; }
   white-space: nowrap;
 }
 .badge--aberto    { background: #eef4ff; color: #1d4ed8; border-color: #cfe0ff; }
-.badge--entregue  { background: #fff7ec; color: #b45309; border-color: #f6dcb0; }
+.badge--entregue  { background: #efe8fb; color: #4b2a91; border-color: #c5b3e6; }
+.badge--parcial   { background: #fff7ec; color: #b45309; border-color: #f6dcb0; }
 .badge--ok        { background: var(--brand-50); color: var(--brand-darker); border-color: var(--brand-100); }
-.badge--cancelado { background: #fef2f2; color: #b91c1c; border-color: #f6cccc; }
+.badge--cancelado { background: #e9ecef; color: #41464b; border-color: #adb5bd; }
+.badge--devolvido { background: #fef2f2; color: #b91c1c; border-color: #f6cccc; }
 .badge--vencido   { background: #fdecec; color: #c026a3; border-color: #f3c8e8; }
 
 /* ===== Tags (automático / manual) ===== */

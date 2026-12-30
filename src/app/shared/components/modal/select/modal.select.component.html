@@ -20,7 +20,7 @@
     <div class="input-group">
       <input type="text" class="form-control" name="id" disabled="true" value="{{content.toString()}}" />
       <span class="input-group-append">
-        <button type="button" class="btn btn-danger" (click)="clear()">
+        <button type="button" class="btn btn-danger" [attr.aria-label]="'Limpar ' + (name || 'seleção')" (click)="clear()">
           <i class="far fa-times-circle"></i>
         </button>
       </span>

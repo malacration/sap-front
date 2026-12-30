@@ -6,7 +6,7 @@ import { Page } from '../../model/page.model';
 import { Column } from '../../../shared/components/table/column.model';
 import { ActionReturn } from '../../../shared/components/action/action.model';
 import { VendaFuturaService } from '../../service/venda-futura.service';
-import { VendaFutura } from '../../model/venda/venda-futura';
+import { STATUS_CONTRATO, VendaFutura } from '../../model/venda/venda-futura';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
@@ -17,19 +17,20 @@ import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.se
 import { DocumentLines } from '../../model/markting/future-delivery-sales';
 import { VendaFuturaSingleComponent } from './single/single.component';
 import { Option } from '../../model/form/option';
-import { ReplaceFilial } from '../../../utils/replaceFilial';
 import {
-  combinacaoImpossivel, FILTROS_CONTRATO, FiltrosContratos, filtrosDaUrl, filtrosParaUrl, semFiltros, SituacaoFiltro, STATUS_CONTRATO,
+  alternar, combinacaoImpossivel, FILTROS_CONTRATO, FiltrosContratos, filtrosDaUrl, filtrosParaUrl, mesmosFiltros, semFiltros, SituacaoFiltro,
+  statusEmTexto, StatusFiltro, todosOsStatus, valeTodos,
 } from './filtros-contratos';
+import { Alternador } from './grupo-alternadores.component';
 import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
-/** Handlebars escapa os textos. Os dois primeiros problemas ficam a vista; os demais, num toque. */
-const SITUACAO_HTML = `<div class="situacao-contrato">{{value.status}}
-{{#each value.avisos}}<span class="badge badge-pill {{classe}}">{{texto}}</span> {{/each}}
-{{#each value.problemas}}<small class="d-block">{{this}}</small>{{/each}}
-{{#if value.outros.length}}<details><summary><small>e mais {{value.outros.length}}</small></summary>
-{{#each value.outros}}<small class="d-block">{{this}}</small>{{/each}}</details>{{/if}}
-{{#if value.naoConferido}}<small class="d-block text-muted">Problemas não conferidos agora</small>{{/if}}</div>`;
+/** Handlebars escapa os textos. Os problemas que nao ficam a vista abrem num toque. */
+const SITUACAO_HTML = `<div class="situacao-contrato"><span class="badge badge-pill {{value.statusClasse}}">{{value.status}}</span>
+{{#if value.avisos.length}}<div class="avisos">{{#each value.avisos}}<span class="aviso{{#if urgente}} aviso--urgente{{/if}}"><i class="fas {{icone}}" aria-hidden="true"></i>{{texto}}</span>{{/each}}</div>{{/if}}
+{{#if value.tituloProblemas}}<div class="aviso"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i>{{value.tituloProblemas}}</div>
+<ul class="problemas">{{#each value.problemas}}<li>{{this}}</li>{{/each}}
+{{#if value.outros.length}}<li><details><summary>e mais {{value.outros.length}}</summary><ul class="problemas">{{#each value.outros}}<li>{{this}}</li>{{/each}}</ul></details></li>{{/if}}</ul>{{/if}}
+{{#if value.naoConferido}}<div class="aviso aviso--neutro"><i class="fas fa-question-circle" aria-hidden="true"></i>Problemas não conferidos agora</div>{{/if}}</div>`;
 
 @Component({
     selector: 'app-venda-futura-statement',
@@ -65,13 +66,9 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   filtros = semFiltros();
   /** O que a lista na tela usou. */
   aplicados = semFiltros();
-  readonly opcoesStatus = STATUS_CONTRATO;
-  readonly opcoesSituacao = FILTROS_CONTRATO;
   /** Vazio para quem so ve a propria carteira: o filtro nem aparece. */
   vendedores: Option[] = [];
   erroVendedores = false;
-  /** Nome do que foi escolhido na tela. Vindo so da URL, vale o da linha da lista ou o codigo. */
-  private nomes: { filial?: string; cliente?: string } = {};
 
   routeSubscriptions: Array<Subscription> = new Array();
 
@@ -204,12 +201,13 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.listagem?.unsubscribe();
     this.loading = true;
     this.erroMais = '';
-    const f = (this.aplicados = { ...this.filtros, contrato: this.buscaPorId ? String(this.filtros.contrato).trim() : '', situacoes: [...this.filtros.situacoes] });
+    const f = (this.aplicados = this.escolhidos);
     this.listagem = this.service
-      .getAll(f.filial || '-1', f.contrato || '-1', f.status, f.cliente || '-1', { vendedor: f.vendedor, situacoes: f.situacoes })
+      .getAll(f.filial || '-1', f.contrato || '-1', statusEmTexto(f.status), f.cliente || '-1', { vendedor: f.vendedor, situacoes: f.situacoes })
       .subscribe({
         next: (it: Page<any>) => {
           this.pageContent = it;
+          this.nomearCliente();
           this.carregado = true;
           this.erroBusca = false;
         },
@@ -270,46 +268,60 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   }
 
   get avisoCombinacao(): string | null {
-    return combinacaoImpossivel({ ...this.filtros, contrato: this.buscaPorId ? String(this.filtros.contrato) : '' });
+    return combinacaoImpossivel(this.escolhidos);
   }
 
-  /** Mostrados acima da lista: o que ela usou, e nao o que ainda esta so escolhido. */
-  get ativos(): Array<{ campo: keyof FiltrosContratos; valor?: SituacaoFiltro; texto: string }> {
-    const f = this.aplicados;
-    const linha = this.pageContent?.content?.[0];
-    return [
-      ...(f.contrato ? [{ campo: 'contrato' as const, texto: `Contrato ${f.contrato}` }] : []),
-      ...(!f.contrato && f.status !== 'aberto' ? [{ campo: 'status' as const, texto: `Status: ${STATUS_CONTRATO.find((it) => it.valor === f.status).rotulo}` }] : []),
-      ...(f.filial ? [{ campo: 'filial' as const, texto: `Filial: ${this.nomes.filial ?? linha?.filialFormatada ?? f.filial}` }] : []),
-      ...(f.cliente ? [{ campo: 'cliente' as const, texto: `Cliente: ${this.nomes.cliente ?? linha?.U_cardName ?? f.cliente}` }] : []),
-      ...(f.vendedor ? [{ campo: 'vendedor' as const, texto: `Vendedor: ${this.vendedores.find((it) => it.value === f.vendedor)?.description ?? linha?.SalesEmployeeName ?? f.vendedor}` }] : []),
-      ...FILTROS_CONTRATO.filter((it) => f.situacoes.includes(it.valor)).map((it) => ({ campo: 'situacoes' as const, valor: it.valor, texto: it.rotulo })),
-    ];
+  /** O que a tela pediria agora, sem dividir listas com o formulario. */
+  private get escolhidos(): FiltrosContratos {
+    const f = this.filtros;
+    return { ...f, contrato: this.buscaPorId ? String(f.contrato).trim() : '', status: [...f.status], situacoes: [...f.situacoes] };
   }
 
-  /** Volta a lista de antes sem este filtro; o que estava escolhido e ainda nao filtrado e descartado. */
-  remover(ativo: { campo: keyof FiltrosContratos; valor?: SituacaoFiltro }): void {
-    this.filtros = {
-      ...this.aplicados,
-      [ativo.campo]: ativo.campo === 'situacoes' ? this.aplicados.situacoes.filter((it) => it !== ativo.valor) : semFiltros()[ativo.campo],
-    };
-    if (ativo.campo === 'filial') this.limparFilial();
-    if (ativo.campo === 'cliente') this.limparCliente();
-    this.filtrar();
+  /** O formulario mudou e a lista ainda e a de antes. */
+  get naoAplicados(): boolean {
+    return !mesmosFiltros(this.escolhidos, this.aplicados);
   }
 
-  alternarSituacao(valor: SituacaoFiltro): void {
-    const atuais = this.filtros.situacoes;
-    this.filtros.situacoes = atuais.includes(valor) ? atuais.filter((it) => it !== valor) : [...atuais, valor];
+  get opcoesStatus(): Alternador[] {
+    const ligados = this.filtros.status;
+    return [...STATUS_CONTRATO.map((it) => ({ ...it, ligado: ligados.includes(it.valor) })), { valor: 'todos', rotulo: 'Todos', ligado: valeTodos(ligados) }];
   }
 
+  get opcoesSituacao(): Alternador[] {
+    return FILTROS_CONTRATO.map((it) => ({ ...it, ligado: this.filtros.situacoes.includes(it.valor) }));
+  }
+
+  get ajudas(): typeof FILTROS_CONTRATO {
+    return FILTROS_CONTRATO.filter((it) => this.filtros.situacoes.includes(it.valor));
+  }
+
+  alternarStatus(valor: string): void {
+    this.filtros.status = valor === 'todos' ? todosOsStatus() : alternar(todosOsStatus(), this.filtros.status, valor as StatusFiltro);
+  }
+
+  alternarSituacao(valor: string): void {
+    this.filtros.situacoes = alternar(FILTROS_CONTRATO.map((it) => it.valor), this.filtros.situacoes, valor as SituacaoFiltro);
+  }
+
+  /** O vendedor que veio pela URL aparece no campo mesmo sem estar entre as opcoes: filtro ligado nunca fica escondido. */
+  get opcoesVendedor(): Option[] {
+    const codigo = this.filtros.vendedor;
+    const opcoes = this.vendedores.length ? this.vendedores : [new Option('', 'Todos')];
+    if (!codigo || opcoes.some((it) => it.value === codigo)) return opcoes;
+    const linha = this.pageContent?.content?.find((it) => String(it.U_vendedor) === codigo);
+    return [...opcoes, new Option(codigo, linha?.SalesEmployeeName ?? `Vendedor ${codigo}`)];
+  }
+
+  get mostraVendedor(): boolean {
+    return !!(this.vendedores.length || this.filtros.vendedor || this.aplicados.vendedor);
+  }
+
+  /** Nulo = "Todas". */
   selectBranch($event) {
-    this.filtros.filial = String($event.Bplid);
-    this.nomes.filial = ReplaceFilial.limparFilial($event.Bplname) || undefined;
+    this.filtros.filial = $event ? String($event.Bplid) : '';
   }
 
   private limparFilial(): void {
-    this.nomes.filial = undefined;
     this.filialSelect?.limpar();
   }
 
@@ -327,12 +339,19 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   selectParceiro($event) {
     this.filtros.cliente = $event?.CardCode ?? '';
-    this.nomes.cliente = $event?.CardName;
     this.clienteInicial = $event ?? null;
   }
 
   /** Quem voltou de um contrato ou abriu pela URL ve no campo o cliente que esta filtrando. */
-  clienteInicial: { CardCode: string; toString(): string } | null = null;
+  clienteInicial: { CardCode: string; CardName?: string; toString(): string } | null = null;
+
+  /** A URL so tem o codigo do cliente: o nome vem da primeira linha da lista dele. */
+  private nomearCliente(): void {
+    const nome = this.pageContent?.content?.[0]?.U_cardName;
+    const cliente = this.aplicados.cliente;
+    if (nome && cliente && this.clienteInicial?.CardCode === cliente && !this.clienteInicial.CardName)
+      this.clienteInicial = { CardCode: cliente, CardName: nome, toString: () => nome };
+  }
 
   abrirManual(): void {
     const url = new URL('assets/docs/venda-futura/index.html', document.baseURI).href;
