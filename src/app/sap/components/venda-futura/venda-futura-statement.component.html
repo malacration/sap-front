@@ -68,22 +68,23 @@
                   <small class="text-muted">(ignorado na busca por ID)</small>
                 }
               </legend>
-              @for (it of opcoesStatus; track it.valor) {
-                <div class="form-check form-check-inline">
-                  <input class="form-check-input" type="radio" name="status" [id]="'status-' + it.valor" [(ngModel)]="filtros.status" [value]="it.valor" />
-                  <label class="form-check-label" [for]="'status-' + it.valor">{{ it.rotulo }}</label>
-                </div>
-              }
+              <div class="alternadores">
+                @for (it of opcoesStatus; track it.valor) {
+                  <button type="button" class="btn alternador" [id]="'status-' + it.valor" [attr.aria-pressed]="filtros.status.includes(it.valor)"
+                    (click)="alternarStatus(it.valor)"><i class="{{ filtros.status.includes(it.valor) ? 'fas fa-check-circle' : 'far fa-circle' }}" aria-hidden="true"></i> {{ it.rotulo }}</button>
+                }
+                <button type="button" class="btn alternador" id="status-todos" [attr.aria-pressed]="todosLigado"
+                  (click)="ligarTodos()"><i class="{{ todosLigado ? 'fas fa-check-circle' : 'far fa-circle' }}" aria-hidden="true"></i> Todos</button>
+              </div>
             </fieldset>
             <fieldset class="col-12 col-lg-auto form-group">
               <legend class="rotulo-grupo">Mostrar só</legend>
-              @for (it of opcoesSituacao; track it.valor) {
-                <div class="form-check form-check-inline">
-                  <input class="form-check-input" type="checkbox" [id]="'situacao-' + it.valor" [checked]="filtros.situacoes.includes(it.valor)"
-                    (change)="alternarSituacao(it.valor)" />
-                  <label class="form-check-label" [for]="'situacao-' + it.valor">{{ it.rotulo }}</label>
-                </div>
-              }
+              <div class="alternadores">
+                @for (it of opcoesSituacao; track it.valor) {
+                  <button type="button" class="btn alternador" [id]="'situacao-' + it.valor" [attr.aria-pressed]="filtros.situacoes.includes(it.valor)"
+                    (click)="alternarSituacao(it.valor)"><i class="{{ filtros.situacoes.includes(it.valor) ? 'fas fa-check-circle' : 'far fa-circle' }}" aria-hidden="true"></i> {{ it.rotulo }}</button>
+                }
+              </div>
               @for (it of opcoesSituacao; track it.valor) {
                 @if (filtros.situacoes.includes(it.valor)) {
                   <small class="d-block text-muted ajuda-situacao"><b>{{ it.rotulo }}:</b> {{ it.ajuda }}</small>

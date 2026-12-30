@@ -20,6 +20,7 @@ import { Option } from '../../model/form/option';
 import { ReplaceFilial } from '../../../utils/replaceFilial';
 import {
   combinacaoImpossivel, FILTROS_CONTRATO, FiltrosContratos, filtrosDaUrl, filtrosParaUrl, semFiltros, SituacaoFiltro, STATUS_CONTRATO,
+  statusEmTexto, StatusFiltro, todosOsStatus, valeTodos,
 } from './filtros-contratos';
 import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
@@ -204,9 +205,9 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     this.listagem?.unsubscribe();
     this.loading = true;
     this.erroMais = '';
-    const f = (this.aplicados = { ...this.filtros, contrato: this.buscaPorId ? String(this.filtros.contrato).trim() : '', situacoes: [...this.filtros.situacoes] });
+    const f = (this.aplicados = { ...this.filtros, contrato: this.buscaPorId ? String(this.filtros.contrato).trim() : '', status: [...this.filtros.status], situacoes: [...this.filtros.situacoes] });
     this.listagem = this.service
-      .getAll(f.filial || '-1', f.contrato || '-1', f.status, f.cliente || '-1', { vendedor: f.vendedor, situacoes: f.situacoes })
+      .getAll(f.filial || '-1', f.contrato || '-1', statusEmTexto(f.status), f.cliente || '-1', { vendedor: f.vendedor, situacoes: f.situacoes })
       .subscribe({
         next: (it: Page<any>) => {
           this.pageContent = it;
@@ -279,12 +280,30 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     const linha = this.pageContent?.content?.[0];
     return [
       ...(f.contrato ? [{ campo: 'contrato' as const, texto: `Contrato ${f.contrato}` }] : []),
-      ...(!f.contrato && f.status !== 'aberto' ? [{ campo: 'status' as const, texto: `Status: ${STATUS_CONTRATO.find((it) => it.valor === f.status).rotulo}` }] : []),
+      ...(!f.contrato && statusEmTexto(f.status) !== 'aberto' ? [{ campo: 'status' as const, texto: `Status: ${this.rotuloStatus(f.status)}` }] : []),
       ...(f.filial ? [{ campo: 'filial' as const, texto: `Filial: ${this.nomes.filial ?? linha?.filialFormatada ?? f.filial}` }] : []),
       ...(f.cliente ? [{ campo: 'cliente' as const, texto: `Cliente: ${this.nomes.cliente ?? linha?.U_cardName ?? f.cliente}` }] : []),
       ...(f.vendedor ? [{ campo: 'vendedor' as const, texto: `Vendedor: ${this.vendedores.find((it) => it.value === f.vendedor)?.description ?? linha?.SalesEmployeeName ?? f.vendedor}` }] : []),
       ...FILTROS_CONTRATO.filter((it) => f.situacoes.includes(it.valor)).map((it) => ({ campo: 'situacoes' as const, valor: it.valor, texto: it.rotulo })),
     ];
+  }
+
+  private rotuloStatus(status: StatusFiltro[]): string {
+    return valeTodos(status) ? 'Todos' : STATUS_CONTRATO.filter((it) => status.includes(it.valor)).map((it) => it.rotulo).join(', ');
+  }
+
+  get todosLigado(): boolean {
+    return valeTodos(this.filtros.status);
+  }
+
+  alternarStatus(valor: StatusFiltro): void {
+    const atuais = this.filtros.status;
+    // na ordem da tela, seja qual for a ordem dos toques
+    this.filtros.status = todosOsStatus().filter((it) => (it === valor) !== atuais.includes(it));
+  }
+
+  ligarTodos(): void {
+    this.filtros.status = todosOsStatus();
   }
 
   /** Volta a lista de antes sem este filtro; o que estava escolhido e ainda nao filtrado e descartado. */

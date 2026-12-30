@@ -20,7 +20,7 @@ import { AuthService } from '../../../shared/service/auth.service';
 import { ParameterService } from '../../../shared/service/parameter.service';
 import { BranchSelectComponent } from '../../../modulos/sap-shared/componentes/branch/branch-select.component';
 import { FormsModule } from '@angular/forms';
-import { semFiltros } from './filtros-contratos';
+import { semFiltros, StatusFiltro } from './filtros-contratos';
 import { podeSairGuard } from '../../../shared/components/relatorio-colunas/pode-sair.guard';
 import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
@@ -261,6 +261,41 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       expect(t.textos('.contagem')).toEqual(['Mostrando 1 de 45 contratos']);
     });
 
+    describe('botões de status', () => {
+      const tocar = async (t: ReturnType<typeof montar>, ...ids: string[]) => { for (const id of ids) { t.tela.querySelector<HTMLButtonElement>(`#status-${id}`).click(); await t.ver(); } };
+      const ligados = (t: ReturnType<typeof montar>) => [...t.tela.querySelectorAll('[id^=status-]')].filter(it => it.getAttribute('aria-pressed') === 'true').map(it => it.id.slice(7));
+      const filtrar = async (t: ReturnType<typeof montar>) => { t.tela.querySelector<HTMLButtonElement>('button[type=submit]').click(); await t.ver(); };
+
+      it('cada um liga e desliga sozinho, vários ao mesmo tempo, e só vale depois de "Filtrar"', async () => {
+        const t = montar(); await t.ver(); expect(ligados(t)).toEqual(['aberto']);
+        await tocar(t, 'cancelado', 'entregue'); expect(ligados(t)).toEqual(['aberto', 'entregue', 'cancelado']);
+        await tocar(t, 'cancelado'); expect(ligados(t)).toEqual(['aberto', 'entregue']); expect(t.getAll).toHaveBeenCalledTimes(1);
+        await filtrar(t); expect(t.ultima()[2]).toBe('aberto,entregue'); expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'aberto,entregue' });
+        expect(t.textos('.filtros-ativos button')).toEqual(['Status: Aberto, Entregue']);
+        t.tela.querySelector<HTMLButtonElement>('.filtros-ativos button').click(); await t.ver(); expect(ligados(t)).toEqual(['aberto']); expect(t.naUrl()).toEqual(SEM_URL);
+      });
+      it('"Todos" liga os quatro, e fica ligado quando os quatro estão', async () => {
+        const t = montar(); await t.ver(); const quatro = ['aberto', 'entregue', 'concluido', 'cancelado', 'todos'];
+        await tocar(t, 'todos'); expect(ligados(t)).toEqual(quatro);
+        await tocar(t, 'concluido'); expect(ligados(t)).toEqual(['aberto', 'entregue', 'cancelado']);
+        await tocar(t, 'concluido'); expect(ligados(t)).toEqual(quatro); await filtrar(t); expect(t.ultima()[2]).toBe('todos');
+      });
+      it('nenhum ligado vale "Todos", e a tela mostra isso', async () => {
+        const t = montar(); await t.ver(); await tocar(t, 'aberto'); expect(ligados(t)).toEqual(['todos']);
+        await filtrar(t); expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()['status']).toBe('todos'); expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos']);
+        await tocar(t, 'entregue'); expect(ligados(t)).toEqual(['entregue']);
+      });
+      ([['aberto,entregue', ['aberto', 'entregue']], ['cancelado,x,aberto', ['aberto', 'cancelado']], ['concluido', ['concluido']], ['x', ['aberto']],
+        ['todos', ['aberto', 'entregue', 'concluido', 'cancelado', 'todos']]] as const).forEach(([status, esperado]) => it(`a URL com status=${status}`, async () => {
+        const t = montar({ status }); await t.ver(); expect(ligados(t)).toEqual([...esperado]);
+      }));
+      it('na busca por ID ficam desabilitados; "Mostrar só" não', async () => {
+        const t = montar(); t.c.filtros.contrato = '7'; await t.ver();
+        const desabilitados = (css: string) => [...t.tela.querySelectorAll(css)].map(it => it.matches(':disabled'));
+        expect(desabilitados('[id^=status-]')).toEqual([true, true, true, true, true]); expect(desabilitados('[id^=situacao-]')).toEqual([false, false, false, false]);
+      });
+    });
+
     it('a URL traz os filtros de volta, com os nomes que a lista souber', async () => {
       const t = montar({ id: '9', status: 'entregue', filial: '2', cliente: 'C1', vendedor: '5', filtros: 'problema,inventado' }); await t.ver();
       expect(t.getAll).toHaveBeenCalledOnceWith('2', '-1', 'entregue', 'C1', { vendedor: '5', situacoes: ['problema'] });
@@ -288,13 +323,15 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       expect(t.textos('.aviso-combinacao')[0]).toContain('Contrato cancelado nunca aparece em "Desbalanceados"');
       for (const [filtros, esperado] of [[['entregaPendente'], '"Com entrega pendente".'], [['tituloVencido'], '"Títulos vencidos".'],
         [['tituloVencido', 'problema', 'desbalanceado'], '"Desbalanceados" nem em "Títulos vencidos".']] as const) {
-        t.c.filtros = { ...semFiltros(), status: 'cancelado', situacoes: [...filtros] }; await t.ver(); expect(t.textos('.aviso-combinacao')[0]).toContain(`nunca aparece em ${esperado}`);
+        t.c.filtros = { ...semFiltros(), status: ['cancelado'], situacoes: [...filtros] }; await t.ver(); expect(t.textos('.aviso-combinacao')[0]).toContain(`nunca aparece em ${esperado}`);
       }
       t.c.filtros.situacoes = ['problema']; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
       t.c.filtros.situacoes = ['desbalanceado'];
       // com o numero do contrato o status nao vale
       t.c.filtros.contrato = '7'; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
-      t.c.filtros = { ...semFiltros(), status: 'todos', situacoes: ['desbalanceado'] }; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
+      for (const status of [[], ['aberto', 'cancelado'], ['aberto', 'entregue', 'concluido', 'cancelado']] as StatusFiltro[][]) {
+        t.c.filtros = { ...semFiltros(), status, situacoes: ['desbalanceado'] }; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
+      }
     });
 
     it('vendedor só aparece para quem vê mais que a própria carteira', () => {
@@ -324,7 +361,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
     it('"Tentar novamente" leva para a URL o filtro mudado depois do erro', async () => {
       const t = montar(); t.getAll.and.returnValue(throwError(() => ({ status: 503 }))); t.c.loadInicial(); await t.ver();
-      t.getAll.and.returnValue(of(new Page<any>())); t.c.filtros.status = 'todos';
+      t.getAll.and.returnValue(of(new Page<any>())); t.c.ligarTodos();
       t.tela.querySelector<HTMLButtonElement>('.erro-busca button').click(); await t.ver();
       expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos' }); expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos']);
     });

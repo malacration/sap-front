@@ -18,6 +18,39 @@ app-table {
   text-align: left;
 }
 
+.alternadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// Ligado muda a cor, o preenchimento e o icone. O hover do desligado e leve: no toque ele fica preso e pareceria ligado.
+.alternador {
+  min-height: 2.375rem;
+  border-color: #6c757d;
+  border-radius: 2rem;
+  color: inherit;
+
+  &:hover:not(:disabled) { background-color: rgba(108, 117, 125, 0.15); }
+
+  &[aria-pressed=true],
+  &[aria-pressed=true]:hover:not(:disabled) {
+    border-color: var(--bs-success);
+    background-color: var(--bs-success);
+    color: var(--bs-success-text);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #0d6efd;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  &:disabled { cursor: not-allowed; }
+
+  @media (max-width: 767.98px), (pointer: coarse) { min-height: 44px; }
+}
+
 // O conteudo da celula entra por innerHTML, sem o atributo de escopo do componente.
 :host ::ng-deep .situacao-contrato {
   min-width: 12rem;

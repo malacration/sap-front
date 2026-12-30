@@ -12,12 +12,15 @@ export const FILTROS_CONTRATO: ReadonlyArray<{ valor: SituacaoFiltro; rotulo: st
 
 export const STATUS_CONTRATO = [
   { valor: 'aberto', rotulo: 'Aberto' }, { valor: 'entregue', rotulo: 'Entregue' }, { valor: 'concluido', rotulo: 'Concluído' },
-  { valor: 'cancelado', rotulo: 'Cancelado' }, { valor: 'todos', rotulo: 'Todos' },
+  { valor: 'cancelado', rotulo: 'Cancelado' },
 ] as const;
 export type StatusFiltro = typeof STATUS_CONTRATO[number]['valor'];
 
+export const todosOsStatus = (): StatusFiltro[] => STATUS_CONTRATO.map(it => it.valor);
+
 export interface FiltrosContratos {
-  status: StatusFiltro;
+  /** Os ligados. Nenhum vale o mesmo que os quatro: a lista nunca fica vazia por falta de status. */
+  status: StatusFiltro[];
   /** Vazio = todos, em todos os campos. */
   contrato: string;
   filial: string;
@@ -26,14 +29,26 @@ export interface FiltrosContratos {
   situacoes: SituacaoFiltro[];
 }
 
-export const semFiltros = (): FiltrosContratos => ({ status: 'aberto', contrato: '', filial: '', cliente: '', vendedor: '', situacoes: [] });
+export const semFiltros = (): FiltrosContratos => ({ status: ['aberto'], contrato: '', filial: '', cliente: '', vendedor: '', situacoes: [] });
+
+export const valeTodos = (status: StatusFiltro[]): boolean => !status.length || status.length === STATUS_CONTRATO.length;
+
+/** Como vai ao servidor e a URL: "todos" ou os ligados, separados por virgula. */
+export const statusEmTexto = (status: StatusFiltro[]): string => valeTodos(status) ? 'todos' : status.join(',');
+
+function statusDaUrl(texto: string | null): StatusFiltro[] {
+  const pedidos = (texto ?? '').split(',');
+  if (pedidos.includes('todos')) return todosOsStatus();
+  const validos = todosOsStatus().filter(it => pedidos.includes(it));
+  return validos.length ? validos : semFiltros().status;
+}
 
 /** O nome do parametro do contrato aberto e `id`; o do filtro precisa ser outro. O cliente vai so pelo codigo. */
 export function filtrosDaUrl(url: ParamMap): FiltrosContratos {
   const numero = (nome: string): string => /^-?\d+$/.test(url.get(nome) ?? '') ? url.get(nome) : '';
   const pedidas = (url.get('filtros') ?? '').split(',');
   return {
-    status: STATUS_CONTRATO.find(it => it.valor === url.get('status'))?.valor ?? 'aberto',
+    status: statusDaUrl(url.get('status')),
     contrato: numero('contrato'), filial: numero('filial'), cliente: url.get('cliente') ?? '', vendedor: numero('vendedor'),
     situacoes: FILTROS_CONTRATO.map(it => it.valor).filter(it => pedidas.includes(it)),
   };
@@ -41,15 +56,16 @@ export function filtrosDaUrl(url: ParamMap): FiltrosContratos {
 
 /** Nulo tira o parametro: a URL so leva o que foge do padrao. */
 export function filtrosParaUrl(f: FiltrosContratos): Record<string, string | null> {
+  const status = statusEmTexto(f.status);
   return {
-    status: f.status === 'aberto' ? null : f.status, contrato: f.contrato || null, filial: f.filial || null, cliente: f.cliente || null,
+    status: status === 'aberto' ? null : status, contrato: f.contrato || null, filial: f.filial || null, cliente: f.cliente || null,
     vendedor: f.vendedor || null, filtros: f.situacoes.join(',') || null,
   };
 }
 
 /** Filtros que juntos nunca trazem contrato; nulo quando podem trazer. A busca por numero ignora o status. */
 export function combinacaoImpossivel(f: FiltrosContratos): string | null {
-  if (f.status !== 'cancelado' || f.contrato) return null;
+  if (statusEmTexto(f.status) !== 'cancelado' || f.contrato) return null;
   const vazios = FILTROS_CONTRATO.filter(it => it.valor !== 'problema' && f.situacoes.includes(it.valor)).map(it => `"${it.rotulo}"`);
   return vazios.length ? `Contrato cancelado nunca aparece em ${vazios.join(' nem em ')}. Escolha outro status ou "Todos".` : null;
 }
