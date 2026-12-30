@@ -159,7 +159,7 @@ describe('CorrecaoPendenciaComponent', () => {
     const [pronta, aguardando] = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('tbody tr'));
     expect(pronta.querySelector('button')).not.toBeNull();
     expect(aguardando.querySelector('button')).toBeNull();
-    expect(aguardando.textContent).toContain('Aguardando outras correções do contrato');
+    expect(aguardando.textContent).toContain('Aguardando uma etapa anterior');
     expect(aguardando.textContent).toContain('Aplique antes: C3-61846, C2-65175');
     expect(component.quantidade('AGUARDANDO')).toBe(1);
     await component.aplicar(component.previa.itens[1]);

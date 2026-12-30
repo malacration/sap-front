@@ -5,6 +5,7 @@
       As rotinas automáticas pulam estes contratos até alguém decidir o que fazer. Depois de resolver o caso, registre a decisão:
       o contrato volta para as rotinas em até cinco minutos, se não faltar nenhuma correção.
       Correção feita à mão no SAP precisa ser conferida e marcada aqui.
+      Os mantidos fora por decisão não voltam, e os que uma correção resolve não precisam de decisão.
     </p>
     <button type="button" class="btn btn-primary" [disabled]="ocupado" (click)="consultar()">
       <i class="fas fa-search" [class.fa-spin]="carregando"></i>
@@ -44,17 +45,20 @@
                 <td class="text-right">{{c.documentosPulados}}</td>
                 <td style="min-width: 260px; max-width: 460px;">
                   <span class="badge" [ngClass]="situacoes[situacao(c)].classe">{{situacoes[situacao(c)].texto}}</span>
-                  @if (c.correcoesPendentes.length) {
+                  @if (c.resolvidoPor && !c.liberado) {
+                    <div><small>Será liberado pela correção {{c.resolvidoPor}}, na lista de correções; não precisa de decisão.</small></div>
+                  }
+                  @if (c.correcoesPendentes.length && !c.mantidoFora) {
                     <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>
                   }
                   @if (c.correcoesSemRegistro?.length) {
                     <div><small class="text-muted">Já concluídas no SAP, nada a fazer; o sistema ainda vai registrar no histórico: {{c.correcoesSemRegistro.join(', ')}}</small></div>
                   }
-                  @if (c.decisao) {
+                  @if (c.decisao && !c.mantidoFora) {
                     <div class="text-break">{{c.decisao.motivo}}</div>
                     <small class="text-muted">{{c.decisao.nome || 'Autor não informado'}}{{quando(c) ? ' · ' + quando(c) : ''}}</small>
                   }
-                  @if (c.correcoesDivergentes.length) {
+                  @if (c.correcoesDivergentes.length && !c.mantidoFora) {
                     <fieldset class="mt-2">
                       <legend class="h6 mb-1">Marque só as que você conferiu e que foram feitas à mão no SAP:</legend>
                       @for (id of c.correcoesDivergentes; track id) {
@@ -72,8 +76,8 @@
                   @if (podeRegistrar(c)) {
                     <div class="mt-2">
                       <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="ocupado" (click)="registrar(c)"
-                        [attr.aria-label]="(c.decisao ? 'Aceitar as correções marcadas do contrato ' : 'Registrar decisão e liberar o contrato ') + c.contrato">
-                        {{registrando === c.contrato ? 'Registrando...' : c.decisao ? 'Aceitar correções marcadas' : 'Registrar decisão e liberar contrato'}}
+                        [attr.aria-label]="(soAceita(c) ? 'Aceitar as correções marcadas do contrato ' : 'Registrar decisão e liberar o contrato ') + c.contrato">
+                        {{registrando === c.contrato ? 'Registrando...' : soAceita(c) ? 'Aceitar correções marcadas' : 'Registrar decisão e liberar contrato'}}
                       </button>
                     </div>
                   }

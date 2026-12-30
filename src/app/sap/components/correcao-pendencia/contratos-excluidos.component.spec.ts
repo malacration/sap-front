@@ -59,11 +59,61 @@ describe('ContratosExcluidosComponent', () => {
       excluido(1, semRegistro)]));
     await c.consultar();
     expect(linhas().map(l => l.querySelector('.badge')!.textContent)).toEqual(
-      ['Aguardando decisão', 'Decisão registrada; faltam correções', 'Decisão registrada; aguardando registro', 'Liberado']);
+      ['Aguardando decisão', 'Decisão registrada; faltam correções', 'Concluído; aguardando registro', 'Liberado']);
     for (const contrato of [1, 2, 3]) expect(linha(contrato).textContent).toContain('nada a fazer; o sistema ainda vai registrar no histórico: C2-7, C3-9');
     expect(linha(4).textContent).not.toContain('nada a fazer');
     expect(linha(3).textContent).not.toContain('Correções que faltam'); expect(linha(2).textContent).toContain('Correções que faltam: C12-177');
     expect([1, 2, 3, 4].map(n => !!linha(n).querySelector('button'))).toEqual([true, false, false, false]);
+  });
+
+  it('contrato que uma correção resolve: diz qual e não oferece decisão; sem o campo (servidor antigo), oferece', async () => {
+    const resolvidoPor = 'C13-55295', correcoesPendentes = [resolvidoPor];
+    service.contratosExcluidos.and.returnValue(of([
+      excluido(22, { resolvidoPor, correcoesPendentes }), excluido(23, { resolvidoPor, liberado: true }),
+      excluido(24, { resolvidoPor: null }), excluido(25)]));
+    await c.consultar();
+    expect(linha(22).querySelector('.badge')!.textContent).toBe('Aguardando correção');
+    expect(linha(22).textContent).toContain('Será liberado pela correção C13-55295, na lista de correções; não precisa de decisão.'); expect(linha(22).querySelector('button')).toBeNull();
+    expect(linha(23).querySelector('.badge')!.textContent).toBe('Liberado'); expect(linha(23).textContent).not.toContain('Será liberado pela');
+    for (const n of [24, 25]) expect(linha(n).querySelector('button')!.textContent).toContain('Registrar decisão e liberar contrato');
+    await c.registrar(c.contratos.find(x => x.contrato === 22)!); expect(alert.confirmWithInput).not.toHaveBeenCalled();
+  });
+
+  it('correção que resolve o contrato, concluída no SAP e sem registro: a situação não diz que falta correção nem que houve decisão', async () => {
+    const resolvidoPor = 'C13-55295', correcoesSemRegistro = [resolvidoPor];
+    service.contratosExcluidos.and.returnValue(of([
+      excluido(22, { resolvidoPor, correcoesSemRegistro }), excluido(23, { resolvidoPor, correcoesSemRegistro, correcoesPendentes: ['C3-9'] })]));
+    await c.consultar();
+    expect(linha(22).querySelector('.badge')!.textContent).toBe('Concluído; aguardando registro');
+    expect(linha(22).textContent).toContain('nada a fazer; o sistema ainda vai registrar no histórico: C13-55295');
+    expect(linha(22).textContent).not.toContain('Decisão registrada'); expect(linha(22).querySelector('button')).toBeNull();
+    expect(linha(23).querySelector('.badge')!.textContent).toBe('Aguardando correção');
+  });
+
+  it('contrato que uma correção resolve, feita à mão no SAP: só aceita a correção marcada', async () => {
+    service.contratosExcluidos.and.returnValue(of([excluido(22, { resolvidoPor: 'C13-55295', correcoesPendentes: ['C13-55295'], correcoesDivergentes: ['C13-55295'] })]));
+    await c.consultar();
+    expect(linha(22).querySelector('button')!.textContent).toContain('Aceitar correções marcadas');
+    await c.registrar(c.contratos[0]); expect(alert.confirmWithInput).not.toHaveBeenCalled();
+    expect(linha(22).querySelector('.alert-warning')!.textContent).toContain('não precisa de decisão. Marque as correções');
+    linha(22).querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    gravara(excluido(22, { resolvidoPor: 'C13-55295', liberado: true })); await c.registrar(c.contratos[0]);
+    expect(alert.confirmWithInput.calls.mostRecent().args[0]).toContain('Aceitar as correções marcadas');
+    expect(service.liberarContrato).toHaveBeenCalledOnceWith(22, 'Sobra devolvida ao cliente', ['C13-55295']);
+  });
+
+  it('contrato mantido fora por decisão: diz isso e não oferece nada, nem aceitar correção', async () => {
+    service.contratosExcluidos.and.returnValue(of([excluido(5, { decisao: decisao(5), liberado: true }), excluido(369, { mantidoFora: true, decisao: decisao(369) }),
+      excluido(474, { mantidoFora: true, correcoesPendentes: ['C3-9'], correcoesDivergentes: ['C3-9'] }), excluido(1, { mantidoFora: null })]));
+    await c.consultar();
+    expect(linhas().map(l => l.querySelector('.badge')!.textContent)).toEqual(['Aguardando decisão', 'Mantido fora por decisão', 'Mantido fora por decisão', 'Liberado']);
+    for (const n of [369, 474]) {
+      expect(linha(n).querySelector('button, input')).toBeNull();
+      // decisão antiga, que o servidor ignora: pareceria o motivo de o contrato ficar fora
+      expect(linha(n).textContent).not.toMatch(/Sobra devolvida|Pessoa Exemplo|Correções que faltam/);
+      await c.registrar(c.contratos.find(x => x.contrato === n)!);
+    }
+    expect(alert.confirmWithInput).not.toHaveBeenCalled(); expect(linha(1).querySelector('button')).not.toBeNull();
   });
 
   it('avisa que não tem volta e quem vê o texto, envia limpo, acompanha o registro e mostra a decisão que está na lista', async () => {

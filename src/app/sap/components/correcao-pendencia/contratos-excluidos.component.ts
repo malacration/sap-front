@@ -5,7 +5,7 @@ import { OperacaoContrato } from '../../service/adiantamento-contrato.service';
 import { resultadoDesconhecido } from '../../service/aguardar-operacao';
 import { ContratoExcluido, CorrecaoPendenciaService } from '../../service/correcao-pendencia.service';
 
-type SituacaoExcluido = 'AGUARDANDO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'LIBERADO';
+type SituacaoExcluido = 'AGUARDANDO' | 'POR_CORRECAO' | 'DECIDIDO' | 'SEM_REGISTRO' | 'MANTIDO_FORA' | 'LIBERADO';
 
 /** Contratos que as rotinas automáticas pulam até um admin registrar o que foi decidido. */
 @Component({
@@ -38,11 +38,13 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
 
   readonly situacoes: Record<SituacaoExcluido, { texto: string; classe: string }> = {
     AGUARDANDO: { texto: 'Aguardando decisão', classe: 'badge-warning' },
+    POR_CORRECAO: { texto: 'Aguardando correção', classe: 'badge-secondary' },
     DECIDIDO: { texto: 'Decisão registrada; faltam correções', classe: 'badge-info' },
-    SEM_REGISTRO: { texto: 'Decisão registrada; aguardando registro', classe: 'badge-secondary' },
+    SEM_REGISTRO: { texto: 'Concluído; aguardando registro', classe: 'badge-secondary' },
+    MANTIDO_FORA: { texto: 'Mantido fora por decisão', classe: 'badge-dark' },
     LIBERADO: { texto: 'Liberado', classe: 'badge-success' },
   };
-  readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'DECIDIDO', 'SEM_REGISTRO', 'LIBERADO'];
+  readonly ordem: SituacaoExcluido[] = ['AGUARDANDO', 'POR_CORRECAO', 'DECIDIDO', 'SEM_REGISTRO', 'MANTIDO_FORA', 'LIBERADO'];
   /** Entre uma consulta e outra, enquanto a decisão é gravada. */
   intervaloMs = 2000;
   private readonly incerto = { classe: 'alert-warning', mensagem:
@@ -63,14 +65,18 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
 
   get ocupado(): boolean { return this.carregando || this.registrando != null; }
   situacao(c: ContratoExcluido): SituacaoExcluido {
+    if (c.mantidoFora) return 'MANTIDO_FORA';
     if (c.liberado) return 'LIBERADO';
-    if (!c.decisao) return 'AGUARDANDO';
-    return !c.correcoesPendentes.length && c.correcoesSemRegistro?.length ? 'SEM_REGISTRO' : 'DECIDIDO';
+    // sem decisão e sem correção que o resolva, o contrato ainda espera a decisão, mesmo com as correções concluídas
+    if (this.soAceita(c) && !c.correcoesPendentes.length && c.correcoesSemRegistro?.length) return 'SEM_REGISTRO';
+    if (c.resolvidoPor) return 'POR_CORRECAO';
+    return c.decisao ? 'DECIDIDO' : 'AGUARDANDO';
   }
   quantidade(s: SituacaoExcluido): number { return (this.contratos || []).filter(c => this.situacao(c) === s).length; }
   documentos(c: ContratoExcluido): string { return c.documentos.map(d => `${this.nomes[d.tipo] ?? d.tipo} ${d.docNum || d.docEntry}`).join(', '); }
-  /** Com a decisão já gravada, só falta aceitar o que foi feito à mão. */
-  podeRegistrar(c: ContratoExcluido): boolean { return !!c.correcoesDivergentes.length || (!c.decisao && !c.liberado); }
+  /** Decisão já gravada, ou contrato que uma correção resolve: não há decisão a registrar, só o que foi feito à mão a aceitar. */
+  soAceita(c: ContratoExcluido): boolean { return !!(c.decisao || c.resolvidoPor); }
+  podeRegistrar(c: ContratoExcluido): boolean { return !c.mantidoFora && (!!c.correcoesDivergentes.length || (!this.soAceita(c) && !c.liberado)); }
   marcar(id: string, marcada: boolean): void { if (marcada) this.marcadas.add(id); else this.marcadas.delete(id); }
   quando(c: ContratoExcluido): string {
     const { data, hora } = c.decisao;
@@ -105,8 +111,9 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
   async registrar(c: ContratoExcluido): Promise<void> {
     if (this.ocupado || !this.podeRegistrar(c)) return;
     const aceitas = c.correcoesDivergentes.filter(id => this.marcadas.has(id));
-    if (c.decisao && !aceitas.length) {
-      this.resultados[c.contrato] = { classe: 'alert-warning', mensagem: 'A decisão já está registrada. Marque as correções que foram feitas à mão no SAP.' };
+    if (this.soAceita(c) && !aceitas.length) {
+      this.resultados[c.contrato] = { classe: 'alert-warning', mensagem:
+        `${c.decisao ? 'A decisão já está registrada' : 'Este contrato não precisa de decisão'}. Marque as correções que foram feitas à mão no SAP.` };
       return;
     }
     const maximo = this.maximo(aceitas);
@@ -117,13 +124,13 @@ export class ContratosExcluidosComponent implements OnChanges, OnDestroy {
       const feitas = aceitas.length ? `\nVocê confirma que conferiu e que foram feitas à mão no SAP: ${aceitas.join(', ')}.` : '';
       this.dialogoAberto = true;
       const resposta = await this.alert.confirmWithInput(
-        (c.decisao ? `Aceitar as correções marcadas do contrato ${c.contrato}?`
+        (this.soAceita(c) ? `Aceitar as correções marcadas do contrato ${c.contrato}?`
           : `Registrar a decisão e devolver o contrato ${c.contrato} às rotinas automáticas?`) + ` Não há como desfazer.${feitas}${faltam}\n\n` +
         'O texto fica no histórico do contrato, visível também para quem não é admin. CPF e CNPJ são mascarados; ' +
         'não escreva outros dados pessoais.', 'textarea', {
           inputLabel: `O que foi decidido (10 a ${maximo} caracteres)`, inputPlaceholder: 'Ex.: sobra devolvida ao cliente em 20/12',
           inputValue: this.rascunhos[c.contrato] ?? '', inputAttributes: { maxlength: String(maximo), 'aria-label': 'O que foi decidido' },
-          confirmButtonText: c.decisao ? 'Aceitar correções' : 'Registrar e liberar', cancelButtonText: 'Voltar',
+          confirmButtonText: this.soAceita(c) ? 'Aceitar correções' : 'Registrar e liberar', cancelButtonText: 'Voltar',
           customClass: { htmlContainer: 'alert-preserve-lines' }, preConfirm: undefined,
           inputValidator: (valor: string) => this.validar(valor, maximo),
         }, valor => this.validar(valor, maximo));

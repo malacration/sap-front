@@ -42,7 +42,7 @@ export class CorrecaoPendenciaComponent implements OnDestroy {
 
   readonly situacoes: Record<SituacaoCorrecao, { texto: string; classe: string }> = {
     PRONTA: { texto: 'Pronta para aplicar', classe: 'badge-primary' },
-    AGUARDANDO: { texto: 'Aguardando outras correções do contrato', classe: 'badge-secondary' },
+    AGUARDANDO: { texto: 'Aguardando uma etapa anterior', classe: 'badge-secondary' },
     INCOMPLETA: { texto: 'Falta concluir', classe: 'badge-warning' },
     DIVERGENTE: { texto: 'Mudou no SAP', classe: 'badge-danger' },
     APLICADA: { texto: 'Resolvida', classe: 'badge-success' },
