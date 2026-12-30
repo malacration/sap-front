@@ -317,6 +317,18 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       expect(aEntregar.querySelector('[aria-hidden=true]').textContent).toBe('—'); expect(aEntregar.querySelector('.sr-only').textContent).toBe('Nada a entregar: contrato cancelado');
     });
 
+    it('sair da tela cancela a consulta de vendedores', () => {
+      const vendedores = new Subject<any>(); const t = montar({}, ['admin'], [linha()], { getVendedores: () => vendedores });
+      expect(vendedores.observed).toBeTrue(); t.f.destroy(); expect(vendedores.observed).toBeFalse();
+    });
+
+    it('"Tentar novamente" leva para a URL o filtro mudado depois do erro', async () => {
+      const t = montar(); t.getAll.and.returnValue(throwError(() => ({ status: 503 }))); t.c.loadInicial(); await t.ver();
+      t.getAll.and.returnValue(of(new Page<any>())); t.c.filtros.status = 'todos';
+      t.tela.querySelector<HTMLButtonElement>('.erro-busca button').click(); await t.ver();
+      expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos' }); expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos']);
+    });
+
     it('a linha mostra valores, avisos e diz qual é cada problema, sem interpretar HTML', async () => {
       const t = montar({}, ['admin'], [
         linha({ U_status: 'aberto', U_valorProdutos: 100, Entregue: 0, AEntregar: 60.5, TituloVencido: true, Desbalanceado: true, Problemas: ['NF 1 <b>x</b>', 'NF 2', 'NF 3', 'NF 4'] }),

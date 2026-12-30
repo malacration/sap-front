@@ -100,7 +100,7 @@
         <hr>
           @if (erroBusca && !loading) {
             <div class="alert alert-danger erro-busca" role="alert">{{ mensagemBusca }}
-              <button type="button" class="btn btn-sm btn-light" (click)="loadInicial()">Tentar novamente</button>
+              <button type="button" class="btn btn-sm btn-light" (click)="filtrar()">Tentar novamente</button>
             </div>
           }
           @if (ativos.length) {

@@ -113,3 +113,29 @@ describe('TableComponent coluna clicavel', () => {
     expect(cliques).toEqual([{ item: linha, column: coluna }]);
   });
 });
+
+describe('TableComponent coluna com modelo Handlebars', () => {
+  it('compila o modelo uma vez por coluna, escapa o valor e acompanha a mudanca dele', () => {
+    TestBed.configureTestingModule({
+      declarations: [TableComponent, SafeHtmlDirective],
+      providers: [{ provide: AlertService, useValue: {} }],
+      schemas: [NO_ERRORS_SCHEMA],
+    });
+    const fixture = TestBed.createComponent(TableComponent);
+    const linhas = Array.from({ length: 30 }, (_, i) => ({ Nome: `<b>${i}</b>`, Tipo: 'x' }));
+    fixture.componentInstance.definition = [new Column('Nome', 'Nome', '<i>{{value}}</i>'), new Column('Tipo', 'Tipo', '<u>{{value}}</u>')];
+    fixture.componentInstance.content = linhas;
+    fixture.detectChanges();
+    const modelos: Map<string, unknown> = (fixture.componentInstance as any).modelos;
+    const [primeiro] = modelos.values();
+
+    linhas[0].Nome = 'novo';
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const celulas = fixture.nativeElement.querySelectorAll('tbody i');
+    expect([celulas[0].textContent, celulas[1].textContent, celulas.length]).toEqual(['novo', '<b>1</b>', 30]);
+    expect(modelos.size).toBe(2);
+    expect([...modelos.values()][0]).toBe(primeiro);
+  });
+});

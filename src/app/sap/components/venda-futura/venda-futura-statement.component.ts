@@ -106,13 +106,13 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     const cliente = this.filtros.cliente;
     if (cliente) this.clienteInicial = { CardCode: cliente, toString: () => cliente };
     this.loadInicial();
-    this.carregarVendedores();
 
     this.routeSubscriptions = this.parameterService.subscribeToParam(
       this.route,
       'id',
       (id) => this.abrirContrato(id)
     );
+    this.carregarVendedores();
     this.carregarFiliaisDoFiltro();
   }
 
