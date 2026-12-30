@@ -204,6 +204,22 @@ describe('VendaFuturaSingleComponent - aba Boletos', () => {
     }
   });
 
+  it('o PDF só sai de adiantamento a pagar: fechado, devolvido ou pago com o título ainda aberto não oferecem em nenhuma aba', () => {
+    const casos: [string, Partial<BoletoVf>, number][] = [['aberto', { StatusPagamento: 'ABERTO' }, 1], ['parcial', { StatusPagamento: 'PARCIAL' }, 1],
+      ['fechado', { DocStatus: 'C' }, 0], ['devolvido', { Devolucao: '90' }, 0], ['pago com o título aberto', { StatusPagamento: 'PAGO' }, 0]];
+    for (const [caso, campos, quantos] of casos) {
+      TestBed.resetTestingModule();
+      const { fixture, tela, abrir, getByContrato } = montar(of([boleto()]));
+      getByContrato.and.returnValue(of([{ ...adiantamento, ...campos }]));
+      fixture.componentInstance.carregarBoletos(); fixture.detectChanges();
+      for (const [aba, card] of [['Adiantamentos', '.boleto-card'], ['Boletos', '.boleto-banco-card']]) {
+        abrir(aba);
+        expect(tela.querySelector(card)).withContext(`${caso}, ${aba}`).not.toBeNull();
+        expect(tela.querySelectorAll('.boleto-pdf').length).withContext(`${caso}, ${aba}`).toBe(quantos);
+      }
+    }
+  });
+
   it('com a leitura dos boletos pendente ou com falha, Adiantamentos não mostra o PDF nem diz que não há boleto', () => {
     const releitura = new Subject<BoletoBanco[]>();
     const { fixture, tela, abrir, getBoletosBanco } = montar(of([boleto()]), releitura);

@@ -418,8 +418,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (this.boletosBanco?.some(outro => outro.id > boleto.id && outro.adiantamento === boleto.adiantamento &&
       outro.parcela === boleto.parcela && !this.boletoCancelado(outro))) return;
 
+    // pago com o titulo ainda aberto (falta de ate R$ 0,01): o cliente poderia pagar de novo
     return this.boletos.find(it => it.DocEntry === boleto.adiantamento && it.InstallmentId === boleto.parcela &&
-      it.DocStatus === 'O' && !it.Devolucao);
+      it.DocStatus === 'O' && it.StatusPagamento !== 'PAGO' && !it.Devolucao);
   }
 
   /** O boleto do banco que a parcela pode entregar em PDF. */
@@ -765,7 +766,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   private limparEmissao(id: number): boolean {
     try { localStorage.removeItem(this.chaveEmissao(id)); return true; }
     catch {
-      this.alertService.error('Não foi possível limpar a confirmação salva. Verifique o armazenamento do navegador.');
+      this.avisosDe(id).error('Não foi possível limpar a confirmação salva. Verifique o armazenamento do navegador.');
       return false;
     }
   }
@@ -773,6 +774,11 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   /** Saida manual quando repetir a mesma confirmacao nao resolve: so descarta depois que o usuario diz que conferiu. */
   private oferecerDescarte(id: number, motivo: string): void {
     this.loadingCriaBoletos = false;
+    // fora do contrato a resposta nao valeria: so avisa, e a confirmacao continua salva
+    if (this.saiuDe(id)) {
+      this.avisosDe(id).atencao(`${motivo}\nAbra o contrato e use “Retomar emissão” no menu Financeiro.`, 'Resultado não confirmado');
+      return;
+    }
     this.perguntar(
       `${motivo}\nConfira na aba Adiantamentos e com o financeiro o que já foi gerado para este contrato. ` +
       'Depois de conferir, descarte a confirmação salva para abrir uma nova prévia.', 'Já conferi, descartar', true
@@ -792,7 +798,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.loadingCriaBoletos = false;
     if (!this.limparEmissao(id)) return;
     if (!this.saiu && this.selected?.DocEntry === id) this.recarregar();
-    Promise.resolve(this.alertService.atencao(mensagem, 'Adiantamentos não gerados')).then(() => { if (abrirPrevia) this.reabrirPrevia(id); });
+    Promise.resolve(this.avisosDe(id).atencao(mensagem, 'Adiantamentos não gerados')).then(() => { if (abrirPrevia) this.reabrirPrevia(id); });
   }
 
   /** Parte das parcelas foi gravada: o saldo mudou, entao o que falta sai de uma previa nova. */
@@ -800,7 +806,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     this.loadingCriaBoletos = false;
     if (!this.limparEmissao(id)) return;
     const gerados = (op.documentos ?? []).map(d => `• Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
-    this.alertService.atencao([
+    this.avisosDe(id).atencao([
       this.mensagemOperacao(op, 'A emissão foi interrompida antes de terminar.'),
       gerados && `Já gerados:\n${gerados}`,
       'Abra “Gerar adiantamentos” de novo para conferir as parcelas que faltam.',
@@ -816,7 +822,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
    * Recusa que o servidor garante que nao gravou nada e aviso; o resto e falha. Resultado que ninguem sabe tambem e aviso:
    * `confira` diz o que olhar antes de repetir.
    */
-  private avisarFalha(op: OperacaoContrato, padrao: string, confira: string, alerta: Avisos = this.alertService): void {
+  private avisarFalha(op: OperacaoContrato, padrao: string, confira: string, alerta: Avisos): void {
     if (resultadoDesconhecido(op)) {
       alerta.atencao(`Não foi possível confirmar o resultado: parte da operação pode ter sido gravada. ${confira}`, 'Resultado não confirmado');
       return;
@@ -839,11 +845,11 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     }
     this.vendaFuturaService.iniciarEmissao(id, { chave: pedido.chave, valorConferido: pedido.valorConferido }).subscribe({
       next: op => {
-        if (!op || !op.id || !op.situacao) return this.emissaoIncerta();
+        if (!op || !op.id || !op.situacao) return this.emissaoIncerta(id);
         if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return this.finalizarEmissao(id, op, primeiraTentativa);
         this.vendaFuturaService.aguardarEmissao(id, op).subscribe({
-          next: final => final ? this.finalizarEmissao(id, final, primeiraTentativa) : this.emissaoIncerta(),
-          error: err => { if (semSessao(err)) this.loadingCriaBoletos = false; else this.emissaoIncerta(); },
+          next: final => final ? this.finalizarEmissao(id, final, primeiraTentativa) : this.emissaoIncerta(id),
+          error: err => { if (semSessao(err)) this.loadingCriaBoletos = false; else this.emissaoIncerta(id); },
         });
       },
       error: err => this.tratarErroEnvio(id, err, primeiraTentativa),
@@ -868,12 +874,12 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
       ? 'Você não tem permissão para gerar adiantamentos neste contrato.'
       : 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.');
     if (codigo === 'NADA_GRAVADO' || codigo === 'PREVIA_DIVERGENTE') return this.emissaoRecusada(id, mensagem, status !== 403);
-    if (this.filaCheia(err?.error)) return this.avisarFilaCheia();
-    if (codigo) return this.emissaoIncerta();
+    if (this.filaCheia(err?.error)) return this.avisarFilaCheia(id);
+    if (codigo) return this.emissaoIncerta(id);
     if (primeiraTentativa && [400, 403, 404, 409, 422].includes(status)) return this.emissaoRecusada(id, mensagem, status !== 403);
     if (!primeiraTentativa && [400, 403, 404, 422].includes(status))
       return this.oferecerDescarte(id, mensagemErroVendaFutura(err, 'Não foi possível retomar a emissão anterior.'));
-    this.emissaoIncerta();
+    this.emissaoIncerta(id);
   }
 
   /** API antiga nao manda o codigo: ai vale o texto. */
@@ -882,15 +888,15 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
   }
 
   /** A operacao nem comecou: a chave fica guardada e basta tentar de novo, sem oferecer descarte. */
-  private avisarFilaCheia(): void {
+  private avisarFilaCheia(id: number): void {
     this.loadingCriaBoletos = false;
-    this.alertService.atencao('Há muitas operações em andamento. Aguarde alguns instantes e use “Retomar emissão” no menu Financeiro.',
+    this.avisosDe(id).atencao('Há muitas operações em andamento. Aguarde alguns instantes e use “Retomar emissão” no menu Financeiro.',
       'Emissão não iniciada');
   }
 
-  private emissaoIncerta(): void {
+  private emissaoIncerta(id: number): void {
     this.loadingCriaBoletos = false;
-    this.alertService.atencao('Não foi possível confirmar o resultado da emissão. Use “Retomar emissão” no menu Financeiro antes de gerar novos adiantamentos.',
+    this.avisosDe(id).atencao('Não foi possível confirmar o resultado da emissão. Use “Retomar emissão” no menu Financeiro antes de gerar novos adiantamentos.',
       'Resultado não confirmado');
   }
 
@@ -899,35 +905,37 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'PREVIA_DIVERGENTE')
       return this.emissaoRecusada(id, this.mensagemOperacao(op, 'A emissão foi recusada e nada foi gravado. Confira a nova prévia.'));
     if (op.codigo === 'GRAVADO_PARCIAL') return this.emissaoParcial(id, op);
-    if (this.filaCheia(op)) return this.avisarFilaCheia();
+    if (this.filaCheia(op)) return this.avisarFilaCheia(id);
     // Sem codigo conhecido o resultado e incerto: guarda a chave. Se repetir tambem falhou, oferece a saida manual.
     const desconhecido = resultadoDesconhecido(op);
     const mensagem = desconhecido ? 'Não foi possível confirmar o resultado da emissão.'
       : this.mensagemOperacao(op, 'A emissão precisa ser retomada com a mesma confirmação.');
     if (!primeiraTentativa) return this.oferecerDescarte(id, mensagem);
-    if (desconhecido || op.codigo === 'RESULTADO_INCERTO') return this.emissaoIncerta();
+    if (desconhecido || op.codigo === 'RESULTADO_INCERTO') return this.emissaoIncerta(id);
     this.loadingCriaBoletos = false;
-    this.alertService.error(mensagem);
+    this.avisosDe(id).error(mensagem);
   }
 
   private concluirEmissao(id: number, avisos: string[]): void {
     try { localStorage.removeItem(this.chaveEmissao(id)); }
     catch {
       this.loadingCriaBoletos = false;
-      this.alertService.error('A emissão foi concluída, mas não foi possível limpar a confirmação salva. Verifique o armazenamento do navegador.');
+      this.avisosDe(id).error('A emissão foi concluída, mas não foi possível limpar a confirmação salva. Verifique o armazenamento do navegador.');
       return;
     }
     this.loadingCriaBoletos = false;
-    if (avisos.length) this.alertService.atencao(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`);
-    else this.alertService.info('Adiantamentos gerados com sucesso.');
+    if (avisos.length) this.avisosDe(id).atencao(`Adiantamentos gerados, mas com pendência:\n${avisos.join('\n')}`);
+    else this.avisosDe(id).info('Adiantamentos gerados com sucesso.');
     if (!this.saiu && this.selected?.DocEntry === id) this.recarregar();
   }
 
   // ── Equalizar títulos financeiros (só admin) ─────────────────────────────
 
+  private saiuDe(id: number): boolean { return this.saiu || this.selected?.DocEntry !== id; }
+
   /** O resultado chega mesmo depois de sair do contrato; ai o texto diz de qual contrato ele e. */
   private avisosDe(id: number): Avisos {
-    const texto = (t: string) => this.saiu || this.selected?.DocEntry !== id ? `Contrato ${id}: ${t}` : t;
+    const texto = (t: string) => this.saiuDe(id) ? `Contrato ${id}: ${t}` : t;
     return {
       info: (t, ...resto) => this.alertService.info(texto(t), ...resto),
       atencao: (t, ...resto) => this.alertService.atencao(texto(t), ...resto),
@@ -983,9 +991,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
               if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { this.terminarEqualizacao(id, op); return; }
               this.adiantamentoContratoService.aguardar(id, op).subscribe({
                 next: fim => this.terminarEqualizacao(id, fim),
-                error: () => {
+                error: err => {
                   this.equalizando = false;
-                  this.avisosDe(id).info('A equalização continua em andamento. Atualize a tela em instantes para conferir.');
+                  if (!semSessao(err)) this.avisosDe(id).info('A equalização continua em andamento. Atualize a tela em instantes para conferir.');
                 },
               });
             },
@@ -1101,9 +1109,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
           if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') { terminar(op); return; }
           this.adiantamentoContratoService.aguardar(id, op).subscribe({
             next: terminar,
-            error: () => {
+            error: err => {
               this.devolvendoAdiantamento = null;
-              this.avisosDe(id).info('A devolução continua em andamento. Atualize a tela em instantes para conferir.');
+              if (!semSessao(err)) this.avisosDe(id).info('A devolução continua em andamento. Atualize a tela em instantes para conferir.');
             },
           });
         },
@@ -1372,7 +1380,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
         if (semSessao(err)) { this.encerrando = false; return; }
         if (![400, 403, 404, 409, 422].includes(err?.status)) return this.encerramentoIncerto(id);
         this.encerrando = false;
-        this.alertService.atencao(mensagemErroVendaFutura(err, err.status === 403
+        this.avisosDe(id).atencao(mensagemErroVendaFutura(err, err.status === 403
           ? 'Você não tem permissão para cancelar este contrato.' : 'O cancelamento foi recusado.'), 'Contrato não cancelado');
       },
     });
@@ -1380,9 +1388,10 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   private encerramentoIncerto(id: number): void {
     this.encerrando = false;
-    this.alertService.atencao('Não foi possível confirmar o cancelamento. O contrato foi recarregado: confira o status e os adiantamentos. ' +
+    this.avisosDe(id).atencao('Não foi possível confirmar o cancelamento. ' +
+      (this.saiuDe(id) ? 'Abra o contrato e confira' : 'O contrato foi recarregado: confira') + ' o status e os adiantamentos. ' +
       'Se ele continuar aberto, use “Cancelar Contrato” de novo.');
-    if (this.selected?.DocEntry === id) this.recarregar();
+    if (!this.saiuDe(id)) this.recarregar();
   }
 
   private terminarEncerramento(id: number, op: OperacaoContrato): void {
@@ -1392,10 +1401,10 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     if (op.situacao === 'CONCLUIDO') {
       const extras = [docs &&
         `Notas de crédito geradas nesta tentativa:\n${docs}\nTodos os adiantamentos devolvidos estão na aba Histórico.`, ...(op.avisos ?? [])].filter(Boolean).join('\n');
-      if (extras) this.alertService.atencao(extras, 'Contrato cancelado com sucesso');
-      else this.alertService.info('Contrato cancelado com sucesso.');
+      if (extras) this.avisosDe(id).atencao(extras, 'Contrato cancelado com sucesso');
+      else this.avisosDe(id).info('Contrato cancelado com sucesso.');
     } else if (op.codigo === 'GRAVADO_PARCIAL') {
-      this.alertService.atencao([
+      this.avisosDe(id).atencao([
         this.mensagemOperacao(op, 'O cancelamento foi interrompido antes de terminar.'),
         docs && `Notas de crédito geradas nesta tentativa:\n${docs}`,
         'O contrato ainda não foi cancelado. Use “Cancelar Contrato” de novo para concluir.',
@@ -1403,9 +1412,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     } else if (resultadoDesconhecido(op)) {
       return this.encerramentoIncerto(id);
     } else {
-      this.avisarFalha(op, 'Não foi possível cancelar o contrato.', '');
+      this.avisarFalha(op, 'Não foi possível cancelar o contrato.', '', this.avisosDe(id));
     }
-    if (this.selected?.DocEntry === id) this.recarregar();
+    if (!this.saiuDe(id)) this.recarregar();
   }
 
   // ── Definições de tabela ─────────────────────────────────────────────────
