@@ -49,6 +49,7 @@ export function filtrosParaUrl(f: FiltrosContratos): Record<string, string | nul
 
 /** Filtros que juntos nunca trazem contrato; nulo quando podem trazer. A busca por numero ignora o status. */
 export function combinacaoImpossivel(f: FiltrosContratos): string | null {
-  return f.status === 'cancelado' && !f.contrato && f.situacoes.includes('desbalanceado')
-    ? 'Contrato cancelado nunca aparece em "Desbalanceados". Escolha outro status ou "Todos".' : null;
+  if (f.status !== 'cancelado' || f.contrato) return null;
+  const vazios = FILTROS_CONTRATO.filter(it => it.valor !== 'problema' && f.situacoes.includes(it.valor)).map(it => `"${it.rotulo}"`);
+  return vazios.length ? `Contrato cancelado nunca aparece em ${vazios.join(' nem em ')}. Escolha outro status ou "Todos".` : null;
 }

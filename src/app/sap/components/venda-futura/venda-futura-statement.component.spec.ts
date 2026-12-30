@@ -286,6 +286,12 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     it('explica a combinação que nunca traz contrato', async () => {
       const t = montar({ status: 'cancelado', filtros: 'desbalanceado' }); await t.ver();
       expect(t.textos('.aviso-combinacao')[0]).toContain('Contrato cancelado nunca aparece em "Desbalanceados"');
+      for (const [filtros, esperado] of [[['entregaPendente'], '"Com entrega pendente".'], [['tituloVencido'], '"Títulos vencidos".'],
+        [['tituloVencido', 'problema', 'desbalanceado'], '"Desbalanceados" nem em "Títulos vencidos".']] as const) {
+        t.c.filtros = { ...semFiltros(), status: 'cancelado', situacoes: [...filtros] }; await t.ver(); expect(t.textos('.aviso-combinacao')[0]).toContain(`nunca aparece em ${esperado}`);
+      }
+      t.c.filtros.situacoes = ['problema']; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
+      t.c.filtros.situacoes = ['desbalanceado'];
       // com o numero do contrato o status nao vale
       t.c.filtros.contrato = '7'; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
       t.c.filtros = { ...semFiltros(), status: 'todos', situacoes: ['desbalanceado'] }; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
