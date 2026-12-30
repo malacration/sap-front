@@ -29,13 +29,6 @@ export interface ResultadoSincronizacaoNotas {
   todosFaturados: boolean;
 }
 
-export interface CarregamentoDetalhes {
-  DocEntry: number;
-  Quantity: number;
-  Weight1: number;
-  docEntryQuantity: number;
-}
-
 export interface OrdemCarregamentoFilter {
   id?: string | null;
   status?: string | null;
@@ -128,10 +121,6 @@ export class OrdemCarregamentoService {
 
   saveSelectedLotes(docEntry: number, lotes: any[]): Observable<any> {
     return this.http.post(`${this.url}/generate-from-loading-order/${docEntry}`, lotes);
-  }
-
-  getDetalhes(id: number): Observable<CarregamentoDetalhes[]> {
-    return this.http.get<CarregamentoDetalhes[]>(`${this.url}/${id}/detalhes`);
   }
 
   private ordemCarregamentoAssign(it: any): OrdemCarregamento {

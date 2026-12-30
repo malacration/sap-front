@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, from, map } from 'rxjs';
 import { ConfigService } from '../../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../../interceptors/error.interceptor';
 import { BusinessPartner } from '../../../sap/model/business-partner/business-partner';
 import { Page } from '../../../sap/model/page.model';
 import { SearchService } from '../../../sap/service/search.service';
@@ -9,6 +10,14 @@ import { LinhasPedido, PedidoVenda } from '../../../sap/model/document/pedido-ve
 import { ContaReceber } from '../../../sap/model/contas-receber.model';
 import { OfflineContextService } from '../../../core/offline/offline-context.service';
 import { OfflineCatalogRepository } from '../../../core/offline/offline-catalog.repository';
+
+export interface LinkAtualizacaoCadastral {
+  cardCode: string;
+  cardName: string | null;
+  link: string;
+  /** false = este ambiente nao envia e-mail nem Telegram. true = o aviso esta na fila, e nao entregue. */
+  avisado: boolean;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -22,12 +31,13 @@ export class BusinessPartnerService implements SearchService<BusinessPartner> {
     this.url = config.getHost()+"/business-partners"
   }
 
-  get(cardCode) : Observable<BusinessPartner>{
+  /** `erroNaTela`: quem chama mostra o erro, sem o alerta global. */
+  get(cardCode, erroNaTela = false) : Observable<BusinessPartner>{
     if(this.offline.shouldUseOfflineData)
       return from(this.catalog.get('businessPartners', String(cardCode)))
         .pipe(map(pn => Object.assign(new BusinessPartner(), pn)))
     return this.hppCliente
-      .get<BusinessPartner>(this.url+"/"+cardCode)
+      .get<BusinessPartner>(this.url+"/"+cardCode, { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, erroNaTela) })
       .pipe(map((pn) => Object.assign(new BusinessPartner(),pn)))
   }
 
@@ -37,15 +47,24 @@ export class BusinessPartnerService implements SearchService<BusinessPartner> {
       .pipe(map((pn) => Object.assign(new BusinessPartner(),pn)))
   }
 
+  // anexo e save do link publico: a tela do cadastro mostra o proprio erro
   attachment(hashCode : string, file : any) : Observable<BusinessPartner> {
     let formData = new FormData();
         formData.append('file', file, file.name);
-    return this.hppCliente.post<BusinessPartner>(this.url+"/key/"+hashCode+'/attachment',formData)
+    return this.hppCliente.post<BusinessPartner>(this.url+"/key/"+hashCode+'/attachment',formData,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
   }
 
 
   save(hashCode : string, pn : BusinessPartner) : Observable<BusinessPartner> {
-    return this.hppCliente.post<BusinessPartner>(this.url+"/key/"+hashCode,pn)
+    return this.hppCliente.post<BusinessPartner>(this.url+"/key/"+hashCode,pn,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
+  }
+
+  /** Cada chamada troca a chave do cliente: o link anterior deixa de valer. */
+  gerarLinkAtualizacao(cardCode : string) : Observable<LinkAtualizacaoCadastral> {
+    return this.hppCliente.post<LinkAtualizacaoCadastral>(`${this.url}/key/${encodeURIComponent(cardCode)}/create`, null,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
   }
 
   /** Cliente novo pela tela: o backend barra CPF/CNPJ ja cadastrado e vincula as formas de pagamento. */
@@ -75,12 +94,6 @@ export class BusinessPartnerService implements SearchService<BusinessPartner> {
     cpfCnpj = cpfCnpj.replace(/\D/g, '');
     return this.hppCliente
       .get<Array<any>>(this.url+"/cpf-cnpj/contact/"+cpfCnpj)
-  }
-
-  selectOTPContat(cpfCnpj : string, otp : string) : Observable<Array<any>>{
-    cpfCnpj = cpfCnpj.replace(/\D/g, '');
-    return this.hppCliente
-      .get<Array<any>>(this.url+"/cpf-cnpj/"+cpfCnpj+"/otp?otp="+otp)
   }
 
   search(keyWord) : Observable<Page<BusinessPartner>>{

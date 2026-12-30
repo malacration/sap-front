@@ -22,7 +22,8 @@
 }
 
 // Separador entre os itens do menu
-.acoes-dropdown .dropdown-item + .dropdown-item {
+// (item embrulhado em <span title> para o tooltip do desabilitado conta como item)
+.acoes-dropdown .dropdown-menu > * + * {
     border-top: 1px solid #e2e6ea;
 }
 
@@ -107,7 +108,9 @@
   
   @media (max-width: 768px) {
     .pdf-preview-content {
-      transform: scale(0.6); 
+      transform: scale(0.6);
+      // sem isto a folha encolhe para o centro e sai da area visivel
+      transform-origin: top left;
     }
   }
 
@@ -115,4 +118,135 @@
 .badge-success {
   background-color: #28a745;
   color: #fff;
+}
+
+.card-header .card-tools { gap: .25rem; max-width: 100%; }
+.card-body dd { min-width: 0; overflow-wrap: anywhere; }
+// as tabelas das abas ficam dentro de um dd: ali a quebra em qualquer letra partia "Fechado" e "R$ 1.250,00"
+.card-body dd app-tabs { overflow-wrap: normal; }
+// O cabecalho fixo das tabelas (z-index 1030/1040) vale so dentro das abas: solto, cobria o texto da camada de carregamento (50).
+app-tabs { display: block; isolation: isolate; }
+
+// Celular: o menu ocupa a largura do cabecalho, abaixo dos botoes, em vez de sair da tela a partir do botao.
+@media (max-width: 767.98px) {
+  .card-header .card-tools { position: relative; }
+  .acoes-dropdown { position: static; }
+  .acoes-dropdown .dropdown-menu,
+  .acoes-dropdown .dropdown-menu-right { left: 0; right: 0; max-width: 100%; }
+  .acoes-dropdown .dropdown-item { white-space: normal; }
+}
+.tab-content { overflow-x: auto; }
+
+.acoes-adiantamento {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 .25rem;
+}
+
+.boletos-banco {
+    padding: .5rem;
+    overflow-wrap: anywhere;
+}
+
+.boletos-banco-barra,
+.boleto-banco-cabecalho,
+.boleto-banco-identificacao {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.boletos-banco-barra,
+.boleto-banco-cabecalho {
+    justify-content: space-between;
+}
+
+.boletos-banco-barra {
+    margin-bottom: .75rem;
+}
+
+.boleto-banco-card {
+    margin-bottom: .5rem;
+    padding: .75rem;
+    border: 1px solid #dee2e6;
+    box-shadow: none;
+}
+
+.boleto-banco-status {
+    border-radius: .25rem;
+    padding: .125rem .5rem;
+    background-color: #e7f1fa;
+    color: #17466d;
+    font-size: .8125rem;
+}
+
+.boleto-banco-dados {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .5rem 1rem;
+    margin: .625rem 0 0;
+    font-size: .875rem;
+
+    dt {
+        color: #535d66;
+        font-weight: 600;
+    }
+
+    dd {
+        margin-bottom: 0;
+    }
+}
+
+.boleto-banco-valor {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.boleto-banco-acao,
+.boleto-banco-nota {
+    align-self: flex-start;
+    margin-top: .5rem;
+}
+
+.boleto-banco-cancelado {
+    background-color: #f8f9fa;
+    color: #535d66;
+
+    .boleto-banco-status {
+        background-color: #e9ecef;
+        color: #495057;
+    }
+}
+
+.boleto-banco-alerta {
+    border-color: #e0ae45;
+
+    .boleto-banco-status,
+    .boleto-banco-nota {
+        background-color: #fff4d8;
+        color: #604400;
+    }
+
+    .boleto-banco-nota {
+        border-radius: .25rem;
+        padding: .125rem .5rem;
+    }
+}
+
+.avisos-boletos-banco {
+    background-color: #fff4d8;
+    border-color: #e0ae45;
+    color: #543c00;
+}
+
+@media (max-width: 480px) {
+    .boleto-banco-dados {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .boleto-banco-secundario {
+        display: none;
+    }
 }

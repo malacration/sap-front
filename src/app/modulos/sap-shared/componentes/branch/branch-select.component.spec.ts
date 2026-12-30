@@ -48,6 +48,18 @@ describe('Branch select component', () => {
     expect(component.branches).toEqual(filiais);
   });
 
+  it('login sem filial: diz o que falta no SAP e permite tentar de novo', () => {
+    const buscar = spyOn(TestBed.inject(BranchService), 'get').and.returnValue(of([]));
+    const aviso = () => fixture.nativeElement.querySelector('.sem-filial');
+    fixture.detectChanges();
+    expect(aviso().textContent).toContain('cadastro de colaborador no SAP');
+    buscar.and.returnValue(of(filiais));
+    aviso().querySelector('button').click();
+    fixture.detectChanges();
+    expect(aviso()).toBeNull();
+    expect(component.branches).toEqual(filiais);
+  });
+
   it('cancela carregamento quando o formulario e destruido', () => {
     const resposta = new Subject<Branch[]>();
     spyOn(TestBed.inject(BranchService), 'get').and.returnValue(resposta);
@@ -155,11 +167,36 @@ describe('Branch select component', () => {
     expect(recemCriado.filiaisIniciais).toEqual([filiais[0]]);
   });
 
+  it('somente limita a lista às filiais informadas; null volta a oferecer todas', () => {
+    component.somente = undefined;
+    fixture.detectChanges();
+    expect(component.opcoes).toEqual([]);
+    component.somente = [7, 99];
+    expect(component.branches).toEqual([filiais[1]]);
+    expect(component.opcoes.map((it) => it.description)).toEqual(['SUSTENNUTRI Matriz']);
+    component.somente = [];
+    expect(component.opcoes).toEqual([]);
+    component.somente = null;
+    expect(component.branches).toEqual(filiais);
+  });
+
   it('resolve a selecao unica por id mesmo quando o objeto veio do IndexedDB', () => {
     component.selected = Object.assign(new Branch(), { Bplid: '7', Bplname: 'copia local' });
 
     fixture.detectChanges();
 
     expect(component.selectedBranch).toBe(filiais[1]);
+  });
+
+  it('permiteTodas: "Todas" é a primeira opção e emite null; a filial fora da lista aparece pelo código', () => {
+    const emitidas: any[] = []; component.selectedOut.subscribe((it) => emitidas.push(it));
+    component.permiteTodas = true;
+    fixture.detectChanges();
+    expect(component.opcoes[0].description).toBe('Todas'); expect(component.selecaoDoFiltro).toBe(component.opcoes[0].value);
+    component.selected = '7'; expect(component.selecaoDoFiltro).toBe(filiais[1]); expect(component.opcoes.length).toBe(filiais.length + 1);
+    component.selected = '99'; expect(component.opcoes[1].description).toBe('Filial 99'); expect(component.selecaoDoFiltro).toBe('99');
+    component.onChange(component.opcoes[0].value); component.onChange(filiais[0]);
+    expect(emitidas).toEqual([null, filiais[0]]);
+    component.limpar(); expect(component.selecaoDoFiltro).toBe(component.opcoes[0].value);
   });
 });

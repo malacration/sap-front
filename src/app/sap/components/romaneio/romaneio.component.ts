@@ -4,7 +4,6 @@ import { RomaneioPesagemService } from '../../service/romaneio-pesagem.service';
 import moment from 'moment';
 import { BusinessPlace } from '../../model/business-place';
 import { Filter } from '../../model/filter.model';
-import { TipoRomaneio } from '../../model/tipo-romaneio';
 
 
 
@@ -49,11 +48,6 @@ export class RomaneioComponent implements OnInit {
       this.filtros.delete('nfNum')
     else
       this.filtros.set('nfNum',new Filter("nfNum",event));
-    this.loadPage(this.currentPage);
-  }
-
-  tipoRomaneioFilter(event : TipoRomaneio) {
-    this.filtros.set('bp',new Filter("bp",event.DefaultVendorID));
     this.loadPage(this.currentPage);
   }
 

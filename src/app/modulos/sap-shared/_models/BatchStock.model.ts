@@ -31,10 +31,6 @@ export class BatchStock {
     }
   }
 
-  getFormattedInDate(): string | null {
-    return this.formatDate(this["InDate"]);
-  }
-
   quantitySelecionadaEditable: number = null
   //TODO , precisa resolver o bug visual do table pois fica internamente o valor correto mas na tela fica o valor digitado
   // private _quantitySelecionada = 0
@@ -50,12 +46,4 @@ export class BatchStock {
   //   else
   //     this._quantitySelecionada = valor
   // }
-
-  private formatDate(dateStr: string | null): string | null {
-    if (!dateStr || dateStr.length !== 8) return dateStr;
-    const year = dateStr.substring(0, 4);
-    const month = dateStr.substring(4, 6);
-    const day = dateStr.substring(6, 8);
-    return `${day}/${month}/${year}`;
-  }
 }

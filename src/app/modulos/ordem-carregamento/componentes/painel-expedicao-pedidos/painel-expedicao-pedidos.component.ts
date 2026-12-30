@@ -8,7 +8,6 @@ import { BusinessPartner } from '../../../../sap/model/business-partner/business
 import { Item } from '../../../../sap/model/item';
 import { Column } from '../../../../shared/components/table/column.model';
 import { Page } from '../../../../sap/model/page.model';
-import { NextLinkService } from '../../../../sap/service/nextLink.service';
 import { PainelExpedicaoPedidos } from '../../../../sap/model/painel-expedicao-pedidos.model';
 import { Localidade } from '../../../../sap/model/localidade/localidade';
 import { PainelExpedicaoPedidosService, PainelExpedicaoTotais } from '../../service/pedidos-carregamento.service';

@@ -2,7 +2,7 @@
   <div class="card card-primary">
     <div class="card-header">
       <h3 class="card-title"><b>{{ title }}</b></h3>
-      @if (mapaRelacoesTipo) {
+      @if (mostraMapaRelacoes) {
         <div class="card-tools float-right">
           <app-mapa-relacoes-modal-button
             [tipo]="mapaRelacoesTipo"
@@ -89,9 +89,10 @@
                     <button
                       type="button"
                       class="btn btn-success"
+                      [disabled]="saldoPixLoading"
                       (click)="abrirPix()"
                       >
-                      <i [ngClass]="icons.pix.emitir"></i> Gerar PIX
+                      <i [ngClass]="saldoPixLoading ? 'fas fa-spinner fa-spin' : icons.pix.emitir"></i> Gerar PIX
                     </button>
                   }
                 </div>
@@ -160,41 +161,6 @@
   }
 
   @if (pagamentoPixData) {
-    <div class="p-2">
-      <div class="mb-1"><strong>TxId:</strong> {{ pagamentoPixData.txId }}</div>
-      <div class="mb-1">
-        <strong>Status:</strong>
-        <span [ngClass]="pagamentoPixData.paid ? 'text-success' : 'text-warning'">
-          {{ pagamentoPixData.paid ? 'Pago' : 'Pendente' }}
-        </span>
-      </div>
-      <div class="mb-1">
-        <strong>Valor original:</strong>
-        @if (pagamentoPixData.originalAmount != null) {
-          <span>
-            {{ pagamentoPixData.originalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-          </span>
-        } @else {
-          -
-        }
-      </div>
-      @if (pagamentoPixData.receivedAmount != null) {
-        <div class="mb-1">
-          <strong>Valor recebido:</strong>
-          {{ pagamentoPixData.receivedAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-        </div>
-      }
-      <div class="mb-1">
-        <strong>Data do pagamento:</strong>
-        @if (pagamentoPixData.paymentDate) {
-          <span>
-            {{ pagamentoPixData.paymentDate | date:'dd/MM/yyyy HH:mm' }}
-          </span>
-        } @else {
-          -
-        }
-      </div>
-      <div class="mb-1"><strong>Tipo:</strong> {{ pagamentoPixData.paymentType || '-' }}</div>
-    </div>
+    <app-status-pagamento-pix [pagamento]="pagamentoPixData"></app-status-pagamento-pix>
   }
 </app-modal>

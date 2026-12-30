@@ -1,0 +1,92 @@
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Contratos excluídos das rotinas</h3></div>
+  <div class="card-body">
+    <p class="text-muted">
+      As rotinas automáticas pulam estes contratos até alguém decidir o que fazer. Depois de resolver o caso, registre a decisão:
+      o contrato volta para as rotinas em até cinco minutos, se não faltar nenhuma correção.
+      Correção feita à mão no SAP precisa ser conferida e marcada aqui.
+      Os mantidos fora por decisão não voltam, e os que uma correção resolve não precisam de decisão.
+    </p>
+    <button type="button" class="btn btn-primary" [disabled]="ocupado" (click)="consultar()">
+      <i class="fas fa-search" [class.fa-spin]="carregando"></i>
+      {{carregando ? 'Consultando o SAP...' : 'Consultar contratos excluídos'}}
+    </button>
+    @if (erro) {
+      <div class="alert alert-danger mt-3" role="alert">{{erro}}</div>
+    }
+    @if (aviso) {
+      <div class="alert alert-warning mt-3" role="status">
+        {{aviso}}
+        @if (contratos) {
+          A lista abaixo é a da consulta anterior.
+        }
+        <button type="button" class="btn btn-sm btn-outline-dark ml-2" [disabled]="ocupado" (click)="consultar()">Consultar de novo</button>
+      </div>
+    }
+    @if (contratos && !contratos.length) {
+      <div class="alert alert-success mt-3">Não há contratos excluídos nesta empresa.</div>
+    }
+    @if (contratos?.length) {
+      <p class="text-muted mt-3" aria-live="polite">
+        {{contratos.length}} contrato(s):
+        @for (s of ordem; track s) {
+          <span class="mr-2"><span class="badge" [ngClass]="situacoes[s].classe">{{quantidade(s)}}</span> {{situacoes[s].texto}}</span>
+        }
+      </p>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped">
+          <thead><tr><th>Contrato</th><th>Por que está fora</th><th>Documentos</th><th class="text-right">Notas e devoluções puladas agora</th><th>Situação</th></tr></thead>
+          <tbody>
+            @for (c of contratos; track c.contrato) {
+              <tr>
+                <td><strong>{{c.contrato}}</strong></td>
+                <td>{{c.motivo}}</td>
+                <td>{{documentos(c) || '—'}}</td>
+                <td class="text-right">{{c.documentosPulados}}</td>
+                <td style="min-width: 260px; max-width: 460px;">
+                  <span class="badge" [ngClass]="situacoes[situacao(c)].classe">{{situacoes[situacao(c)].texto}}</span>
+                  @if (c.resolvidoPor && !c.liberado) {
+                    <div><small>Será liberado pela correção {{c.resolvidoPor}}, na lista de correções; não precisa de decisão.</small></div>
+                  }
+                  @if (c.correcoesPendentes.length && !c.mantidoFora) {
+                    <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>
+                  }
+                  @if (c.correcoesSemRegistro?.length) {
+                    <div><small class="text-muted">Já concluídas no SAP, nada a fazer; o sistema ainda vai registrar no histórico: {{c.correcoesSemRegistro.join(', ')}}</small></div>
+                  }
+                  @if (c.decisao && !c.mantidoFora) {
+                    <div class="text-break">{{c.decisao.motivo}}</div>
+                    <small class="text-muted">{{c.decisao.nome || 'Autor não informado'}}{{quando(c) ? ' · ' + quando(c) : ''}}</small>
+                  }
+                  @if (c.correcoesDivergentes.length && !c.mantidoFora) {
+                    <fieldset class="mt-2">
+                      <legend class="h6 mb-1">Marque só as que você conferiu e que foram feitas à mão no SAP:</legend>
+                      @for (id of c.correcoesDivergentes; track id) {
+                        <div class="form-check">
+                          <input type="checkbox" class="form-check-input" [id]="'feita-a-mao-' + id" [checked]="marcadas.has(id)"
+                            [disabled]="ocupado" (change)="marcar(id, $any($event.target).checked)">
+                          <label class="form-check-label" [for]="'feita-a-mao-' + id">{{id}}</label>
+                        </div>
+                      }
+                    </fieldset>
+                  }
+                  @if (resultados[c.contrato]; as r) {
+                    <div class="alert p-2 mt-2 mb-0" [ngClass]="r.classe" role="status">{{r.mensagem}}</div>
+                  }
+                  @if (podeRegistrar(c)) {
+                    <div class="mt-2">
+                      <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="ocupado" (click)="registrar(c)"
+                        [attr.aria-label]="(soAceita(c) ? 'Aceitar as correções marcadas do contrato ' : 'Registrar decisão e liberar o contrato ') + c.contrato">
+                        {{registrando === c.contrato ? 'Registrando...' : soAceita(c) ? 'Aceitar correções marcadas' : 'Registrar decisão e liberar contrato'}}
+                      </button>
+                    </div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

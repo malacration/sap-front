@@ -6,7 +6,9 @@ export class Column {
   sticky = false
   highlightNegative = false
   wrap = false
+  nowrap = false
   clickable = false
+  alignRight = false
   
   constructor(label : string, property : string, html : string = null, sticky : boolean = false,highlightNegative: boolean = false ){
     this.label = label
@@ -18,6 +20,18 @@ export class Column {
 
   withWrap() : Column {
     this.wrap = true
+    return this
+  }
+
+  /** Status e valores: nunca quebra no meio. */
+  withNoWrap() : Column {
+    this.nowrap = true
+    return this
+  }
+
+  /** Valores em dinheiro: alinhados a direita, no cabecalho tambem. */
+  withAlignRight() : Column {
+    this.alignRight = true
     return this
   }
 

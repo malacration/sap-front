@@ -1,0 +1,106 @@
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Correção de pendências — venda futura</h3></div>
+  <div class="card-body">
+    <p class="text-muted">
+      Corrige as notas e os adiantamentos levantados no SAP em 22/12/2026. A lista é fixa: nada fora dela é alterado.
+      Cada correção é conferida de novo no SAP antes de gravar e é recusada se algum documento ou saldo mudou.
+    </p>
+    <button type="button" class="btn btn-primary" [disabled]="ocupado" (click)="verificar()">
+      <i class="fas fa-search" [class.fa-spin]="carregando"></i>
+      {{carregando ? 'Consultando o SAP...' : 'Consultar pendências'}}
+    </button>
+    @if (erro) {
+      <div class="alert alert-danger mt-3" role="alert">{{erro}}</div>
+    }
+
+    @if (previa) {
+      @if (!previa.habilitada) {
+        <div class="alert alert-info mt-3" role="status">A aplicação está desligada neste ambiente. A lista é só para consulta.</div>
+      }
+      @if (previa.impedimento) {
+        <div class="alert alert-warning mt-3" role="status">{{previa.impedimento}}</div>
+      }
+      @if (!previa.itens.length) {
+        <div class="alert alert-success mt-3">Não há correções cadastradas para esta empresa.</div>
+      } @else {
+        <div class="form-row align-items-end my-3">
+          <div class="col-md-8 mb-2">
+            <label for="filtro-correcao">Filtrar por contrato, nota ou tipo</label>
+            <input id="filtro-correcao" class="form-control" [(ngModel)]="filtro">
+          </div>
+          <div class="col-md-4 mb-2">
+            <label for="situacao-correcao">Situação</label>
+            <select id="situacao-correcao" class="form-control" [(ngModel)]="situacao">
+              <option value="PENDENTES">Pendentes ({{pendentes}})</option>
+              <option value="">Todas ({{previa.itens.length}})</option>
+              @for (s of ordem; track s) {
+                <option [value]="s">{{situacoes[s].texto}} ({{quantidade(s)}})</option>
+              }
+            </select>
+          </div>
+        </div>
+        <p class="text-muted" aria-live="polite">{{visiveis.length}} de {{previa.itens.length}} exibida(s).</p>
+        @if (!pendentes && situacao === 'PENDENTES') {
+          <div class="alert alert-success">Todas as correções da lista já foram resolvidas.</div>
+        }
+        <div class="table-responsive">
+          <table class="table table-sm table-striped">
+            <thead><tr><th>Contrato</th><th>Pendência</th><th class="text-right">Valor</th><th>O que será feito</th><th>Situação</th></tr></thead>
+            <tbody>
+              @for (it of visiveis; track it.id) {
+                <tr>
+                  <td><strong>{{it.contrato}}</strong><br><small class="text-muted">{{it.id}}</small></td>
+                  <td>{{it.documento}}<br><small>{{it.titulo}}</small></td>
+                  <td class="text-right text-nowrap">{{it.valor ? (it.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR') : '—'}}</td>
+                  <td style="min-width: 300px;">
+                    <ol class="pl-3 mb-0">@for (p of it.passos; track p) {
+                      <li>{{p}}</li>
+                    }</ol>
+                    @if (it.observacao) {
+                      <small class="text-muted">{{it.observacao}}</small>
+                    }
+                  </td>
+                  <td style="min-width: 220px; max-width: 420px;">
+                    <span class="badge" [ngClass]="situacoes[it.situacao].classe">{{situacoes[it.situacao].texto}}</span>
+                    @if (it.situacao === 'AGUARDANDO') {
+                      <div><small>Aplique antes: {{it.aguarda.join(', ')}}</small></div>
+                    }
+                    @if (it.divergencias.length) {
+                      <details class="mt-1">
+                        <summary>{{it.situacao === 'INCOMPLETA' ? 'O que falta' : 'O que mudou'}} ({{it.divergencias.length}})</summary>
+                        <ul class="pl-3 mb-0">@for (d of it.divergencias; track d) {
+                          <li><small>{{d}}</small></li>
+                        }</ul>
+                      </details>
+                    }
+                    @if (resultados[it.id]; as r) {
+                      <div class="alert p-2 mt-2 mb-0" [ngClass]="r.ok ? 'alert-success' : r.incerto ? 'alert-warning' : 'alert-danger'" role="status">
+                        {{r.mensagem}}
+                        @if (r.documentos.length) {
+                          <div><small>{{r.documentos.join(', ')}}</small></div>
+                        }
+                        @for (a of r.avisos; track a) {
+                          <div><small>{{a}}</small></div>
+                        }
+                      </div>
+                    }
+                    @if (it.situacao === 'PRONTA' || it.situacao === 'INCOMPLETA') {
+                      <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="!podeAplicar(it)" (click)="aplicar(it)"
+                          [attr.aria-label]="(it.situacao === 'INCOMPLETA' ? 'Concluir ' : 'Aplicar ') + it.documento + ' do contrato ' + it.contrato">
+                          {{aplicando === it.id ? 'Aplicando...' : it.situacao === 'INCOMPLETA' ? 'Concluir' : 'Aplicar'}}
+                        </button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+</div>
+
+<app-contratos-excluidos [atualizacao]="aplicadas" (aceitou)="atualizarLista()"></app-contratos-excluidos>

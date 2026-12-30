@@ -1,5 +1,4 @@
 import { Router } from '@angular/router';
-import { ConfigService } from '../core/services/config.service';
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { WsService } from '../shared/WsService';
 import { stdout } from 'process';
@@ -12,13 +11,5 @@ import { stdout } from 'process';
     standalone: false
 })
 export class HomeComponent {
-
-  constructor(
-    private config : ConfigService,
-  ) { }
-
-  public getUrlServer() {
-    return this.config.getHost();
-  }
 
 }

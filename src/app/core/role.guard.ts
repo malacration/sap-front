@@ -1,4 +1,4 @@
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Route, Router } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from '../shared/service/auth.service';
 import { OfflineContextService } from './offline/offline-context.service';
@@ -7,6 +7,38 @@ import { apisDaRota, flagsDaRota } from './route-flags';
 
 /** O guard espera a resposta das permissoes no maximo isto (F5 e login, quando ela ainda nao chegou). */
 const ESPERA_PERMISSOES_MS = 4000;
+
+type RotaComData = Parameters<typeof flagsDaRota>[0];
+
+/** Papeis de quem usa o app; offline e sem token, os gravados na sessao. */
+export function papeisAtuais(authService: AuthService, offline: OfflineContextService): Set<string> {
+  const papeis = new Set(authService.getRoles());
+  if (papeis.size === 0 && offline.canEnterOfflineRoutes) {
+    for (const r of offline.snapshot.session?.roles ?? []) {
+      papeis.add(r);
+    }
+  }
+  return papeis;
+}
+
+const excluida = (route: RotaComData, papeis: Set<string>) => flagsDaRota(route, 'role-not').some(r => papeis.has(r));
+
+/** A decisao do roleGuard, com o que ja se sabe agora. Quem oferece um link usa a mesma (RotaAcessivelService). */
+export function rotaLiberada(route: RotaComData, papeis: Set<string>, permissoes: PermissoesApiService): boolean {
+  if (excluida(route, papeis)) {
+    return false;
+  }
+  const apis = apisDaRota(route);
+  const resposta = permissoes.ativo && apis.length > 0 ? permissoes.permitido(apis) : undefined;
+  if (resposta !== undefined) {
+    return resposta;
+  }
+  const exigidas = flagsDaRota(route, 'role');
+  return exigidas.length === 0 || papeis.has('admin') || exigidas.some(r => papeis.has(r));
+}
+
+/** A rota passa por este guard? */
+export const usaRoleGuard = (route: Route) => (route.canActivate ?? []).includes(roleGuard);
 
 /**
  * Rota restrita por papel. Le os "role:X" do `data` da rota (que aqui e um array)
@@ -37,41 +69,14 @@ export const roleGuard: CanActivateFn = async (route) => {
   const negado = () => router.createUrlTree(['/home']);
 
   // routeConfig.data (array bruto) com fallback para Object.values: ver route-flags.ts.
-  const exigidas = flagsDaRota(route, 'role');
-  const excluidas = flagsDaRota(route, 'role-not');
   const apis = apisDaRota(route);
-
-  if (exigidas.length === 0 && excluidas.length === 0 && apis.length === 0) {
+  if (flagsDaRota(route, 'role').length === 0 && flagsDaRota(route, 'role-not').length === 0 && apis.length === 0) {
     return true;
   }
 
-  const papeis = new Set(authService.getRoles());
-  if (papeis.size === 0 && offline.canEnterOfflineRoutes) {
-    for (const r of offline.snapshot.session?.roles ?? []) {
-      papeis.add(r);
-    }
-  }
-
-  if (excluidas.some(r => papeis.has(r))) {
-    return negado();
-  }
-
-  if (permissoes.ativo && apis.length > 0) {
+  const papeis = papeisAtuais(authService, offline);
+  if (permissoes.ativo && apis.length > 0 && !excluida(route, papeis)) {
     await permissoes.whenReady(ESPERA_PERMISSOES_MS);
-    const resposta = permissoes.permitido(apis);
-    if (resposta !== undefined) {
-      return resposta ? true : negado();
-    }
   }
-
-  if (exigidas.length === 0) {
-    return true;
-  }
-  if (papeis.has('admin')) {
-    return true;
-  }
-  if (exigidas.some(r => papeis.has(r))) {
-    return true;
-  }
-  return negado();
+  return rotaLiberada(route, papeis, permissoes) ? true : negado();
 };

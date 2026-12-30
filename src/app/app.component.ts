@@ -12,6 +12,7 @@ import { OfflineContextService } from './core/offline/offline-context.service';
 import { OfflineCatalogService } from './core/offline/offline-catalog.service';
 import { OfflineQueueService } from './core/offline/offline-queue.service';
 import { AuthService } from './shared/service/auth.service';
+import { apagarGuardadosVencidos } from './core/guardados-por-usuario';
 
 @Component({
     selector: 'app-root',
@@ -41,6 +42,8 @@ export class AppComponent {
     private store: Store<AppState>) {}
 
   async ngOnInit() {
+    apagarGuardadosVencidos()
+
     this.changeColors()
 
     this.titleService.setTitle(this.config.title)

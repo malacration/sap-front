@@ -1,12 +1,14 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BusinessPartnerService } from '../../../modulos/sap-shared/_services/business-partners.service';
 import { AlertService } from '../../../shared/service/alert.service';
+import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload.component';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { AppState } from '../../../store/state';
 import { ToggleHeaderMenu } from '../../../store/ui/actions';
-import { Observable, concatAll, delay, forkJoin, from, map, merge, of, reduce, subscribeOn, switchMap, timer } from 'rxjs';
+import { concat, defer, finalize, switchMap, tap, toArray } from 'rxjs';
 import { BPAddress, BusinessPartner, Person, Referencia } from '../../model/business-partner/business-partner';
+import { envioIncerto, mensagemErroVendaFutura } from '../venda-futura/mensagem-erro';
 
 @Component({
     selector: 'app-cadastro',
@@ -28,6 +30,13 @@ export class CadastroComponent implements OnInit {
   hash: string
 
   files: Array<any> = [];
+
+  @ViewChild(FileUploadComponent) anexos: FileUploadComponent
+
+  /** Anexos que o servidor ja recebeu: tentar de novo nao os envia outra vez. */
+  private enviados = new Set<any>()
+  /** Um save anterior ficou sem resposta: ele pode ter gravado e gasto a chave. */
+  private saveSemResposta = false
 
   getFiles(files) {
     this.files = files
@@ -69,30 +78,40 @@ export class CadastroComponent implements OnInit {
   }
 
   onSubmit() {
-    let subiscribers = Array<Observable<any>>();
-    
-    if (this.files.length > 0) {
-      this.files.forEach(file => {
-        subiscribers.push(this.pnService.attachment(this.hash, file))
-      });
-    }
-
-    subiscribers.push(of(delay(1000)))
-    const data$ = from(subiscribers).pipe(
-      concatAll()
-    );
-    
+    this.anexos?.incluirEscolhido()
     this.loading = true
-    data$.pipe( 
-      switchMap(it => this.pnService.save(this.hash,this.pn).pipe(
-        map(() => {
-          this.alert.info('Cadastro atualizdo com sucesso').then(() => {
-            this.finalizado = true
-            window.close()
-          })}
-        )
-      ))
-    ).subscribe()
+    let salvando = false
+    //a chave do link vale para um save so: todos os anexos sobem antes, um por vez, e o cadastro e salvo uma vez no fim.
+    //toArray espera o ultimo e emite tambem sem anexo nenhum; se um anexo falha, nada e salvo e a chave continua valendo
+    const pendentes = this.files.filter(file => !this.enviados.has(file))
+    concat(...pendentes.map(file => this.pnService.attachment(this.hash, file).pipe(tap({ complete: () => this.enviados.add(file) })))).pipe(
+      toArray(),
+      switchMap(() => defer(() => { salvando = true; return this.pnService.save(this.hash, this.pn) })),
+      finalize(() => this.loading = false),
+    ).subscribe({
+      next: () => {
+        this.finalizado = true
+        this.alert.info('Cadastro atualizado. Este link não vale mais.').then(() => window.close())
+      },
+      error: err => this.avisarFalha(err, salvando),
+    })
+  }
+
+  private avisarFalha(err: any, salvando: boolean) {
+    if (err?.status === 404) {
+      this.alert.atencao(this.saveSemResposta
+        ? 'Este link não vale mais: o cadastro provavelmente foi atualizado na tentativa anterior. Confirme com o seu vendedor.'
+        : 'Este link não vale mais, e o cadastro não foi salvo. Peça um novo link ao seu vendedor.')
+      return
+    }
+    if (salvando && envioIncerto(err)) {
+      this.saveSemResposta = true
+      this.alert.atencao('Não foi possível confirmar se o cadastro foi salvo. Seus dados continuam na tela: clique em Salvar para tentar de novo.', 'Resultado não confirmado')
+      return
+    }
+    const oQueFalhou = salvando ? 'Não foi possível salvar o cadastro.' : 'Não foi possível enviar um dos anexos, e o cadastro ainda não foi salvo.'
+    const motivo = mensagemErroVendaFutura(err, '')
+    this.alert.error(`${oQueFalhou}${motivo ? `\n${motivo}` : ''}\nSeus dados continuam na tela: clique em Salvar para tentar de novo.`)
   }
 
   selecionaEndereco($event) {

@@ -1,8 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ConfigService } from '../../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../../interceptors/error.interceptor';
 import { Autorizacao } from '../../../sap/model/autorizacao';
+import { aguardarPrevia } from '../../../sap/service/aguardar-operacao';
 
 @Injectable({
   providedIn: 'root'
@@ -20,16 +22,17 @@ export class AutorizacaoService {
   }
 
   //fila do usuario logado - so o que ele pode decidir (roteamento por motivo em @AUTORIZADOR)
+  //SAP lento responde 409 EM_ANDAMENTO: repete sem o alerta global a cada tentativa
   getPendentes() : Observable<Array<Autorizacao>>{
-    return this.httpCliente
-      .get<Array<Autorizacao>>(this.url+"/pendentes")
+    return aguardarPrevia(this.httpCliente
+      .get<Array<Autorizacao>>(this.url+"/pendentes", { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }))
       .pipe(map(it => (it || []).map(a => this.toAutorizacao(a))))
   }
 
   //historico completo, pra auditoria
   getTodas() : Observable<Array<Autorizacao>>{
-    return this.httpCliente
-      .get<Array<Autorizacao>>(this.url)
+    return aguardarPrevia(this.httpCliente
+      .get<Array<Autorizacao>>(this.url, { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }))
       .pipe(map(it => (it || []).map(a => this.toAutorizacao(a))))
   }
 

@@ -157,14 +157,22 @@ export class AuthService {
   }
 
   isCliente() : boolean {
+    return this.isLoggedIn() && this.isTokenDeCliente()
+  }
+
+  /** Cliente externo = sessao via OTP (token interno, sem issuer Keycloak), ainda valida ou nao. */
+  isTokenDeCliente() : boolean {
     try {
-      // Cliente externo = sessao via OTP (token interno, sem issuer Keycloak).
-      if (this.isKeycloakToken())
-        return false
-      return this.isLoggedIn() && this.getId().length > 6
+      return !this.isKeycloakToken() && this.getId().length > 6
     } catch {
       return false
     }
+  }
+
+  /** O servidor recusou o token: descarta sem passar pelo logout do SSO. */
+  descartarSessao(): void {
+    this.removeToken();
+    this.loginChange.next();
   }
 
   private setToken(token: Token): boolean {

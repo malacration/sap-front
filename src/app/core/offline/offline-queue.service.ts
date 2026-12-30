@@ -181,7 +181,9 @@ export class OfflineQueueService {
         updatedAt: Date.now(),
       });
       if (httpError.status === 0) await this.context.checkBackend();
-      return false;
+      // 409: o backend recusou so esta cotacao (a situacao do contrato, por exemplo). Ela fica em ERROR com o motivo, para
+      // editar, reenviar ou excluir, e as outras seguem.
+      return httpError.status === 409;
     }
   }
 

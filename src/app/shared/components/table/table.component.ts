@@ -77,6 +77,15 @@ export class TableComponent implements OnInit {
     }
   }
 
+  /** Compilar custa mais que preencher, e a celula e refeita a cada deteccao de mudancas. */
+  private readonly modelos = new Map<string, Handlebars.TemplateDelegate>()
+
+  private modeloDe(html : string) : Handlebars.TemplateDelegate {
+    if (!this.modelos.has(html))
+      this.modelos.set(html, Handlebars.compile(html))
+    return this.modelos.get(html)
+  }
+
   renderContent(item : any, definition : Column){
     if (definition.clickable || this.isEditable(definition) || this.isRouterLink(item, definition)) {
       return undefined
@@ -85,7 +94,7 @@ export class TableComponent implements OnInit {
     const value = this.getValue(item,definition)
 
     if(definition.html){
-      return Handlebars.compile(definition.html)({ 'value' : value})
+      return this.modeloDe(definition.html)({ 'value' : value})
     }else if (definition.property.endsWith("Currency") && (typeof value == 'number')) {
       return formatCurrency(value, 'pt', 'R$');
     }
@@ -148,11 +157,6 @@ export class TableComponent implements OnInit {
       }
     }
     return item[key]
-  }
-
-  onInputBlur(item : any, definition : Column){
-    if(item[definition.property+"Blur"])
-      item[definition.property+"Blur"]()
   }
 
   processInputChange(item: any, definition: Column, value: any): void {

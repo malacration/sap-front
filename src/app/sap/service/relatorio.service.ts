@@ -78,10 +78,6 @@ export class RelatorioService {
     );
   }
 
-  listarAdmin(): Observable<RelatorioAdmin[]> {
-    return this.http.get<RelatorioAdmin[]>(`${this.apiUrl}/admin/relatorios`);
-  }
-
   obterAdmin(id: number, versao?: number): Observable<RelatorioAdminDetalhe> {
     let params = new HttpParams();
     if (versao != null) {
@@ -234,10 +230,6 @@ export class RelatorioService {
 
   listarExemplos(): Observable<ExemploRelatorio[]> {
     return this.http.get<ExemploRelatorio[]>(`${this.apiUrl}/admin/exemplos`);
-  }
-
-  obterSchema(): Observable<Record<string, unknown>> {
-    return this.http.get<Record<string, unknown>>(`${this.apiUrl}/admin/schema`);
   }
 
   async lerErro(error: unknown): Promise<Erro | ValidacaoFalha | undefined> {

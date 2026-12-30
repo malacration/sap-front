@@ -17,13 +17,18 @@ export class AlertService {
           })
     }
 
-    confirm(text : string = "Tem certeza que deseja continuar?"): Promise<SweetAlertResult> {
+    /** `focarCancelar`: o foco começa no botão de cancelar, então apertar Enter sem ler não confirma. */
+    confirm(text : string = "Tem certeza que deseja continuar?", confirmar: string = "Confirmar", destrutiva = false, cancelar = 'Cancelar', focarCancelar = false): Promise<SweetAlertResult> {
         return Swal.fire({
             title: 'Atenção',
             text: text,
             icon: 'question',
-            confirmButtonText: 'Ok',
+            confirmButtonText: confirmar,
+            cancelButtonText: cancelar,
+            confirmButtonColor: destrutiva ? '#dc3545' : undefined,
+            customClass: { htmlContainer: 'alert-preserve-lines' },
             showCancelButton : true,
+            focusCancel: focarCancelar,
           })
     }
 
@@ -50,7 +55,9 @@ export class AlertService {
     confirmWithInput(
         text: string = 'Tem certeza? Informe um motivo:',
         input: SweetAlertInput = 'text',
-        opts: Partial<SweetAlertOptions> = {}
+        opts: Partial<SweetAlertOptions> = {},
+        /** Confere a cada tecla: devolve o erro, ou null se o texto serve. Com erro, o botao de confirmar fica desligado. */
+        validarAoDigitar?: (valor: string) => string | null
       ): Promise<SweetAlertResult<string>> {
         const {
           inputLabel,
@@ -86,9 +93,25 @@ export class AlertService {
             }
             return value as any; // value vai para result.value
           },
+          ...(validarAoDigitar ? { didOpen: () => this.conferirAoDigitar(validarAoDigitar) } : {}),
           ...rest,
         } as SweetAlertOptions);
       }
+
+    private conferirAoDigitar(validar: (valor: string) => string | null): void {
+        const campo = Swal.getInput();
+        const confirmar = Swal.getConfirmButton();
+        if (!campo || !confirmar) return;
+        const conferir = () => {
+          const erro = validar(campo.value);
+          confirmar.disabled = !!erro;
+          // campo vazio ao abrir nao e erro de quem digitou: o botao desligado e o rotulo ja dizem a regra
+          if (erro && campo.value) Swal.showValidationMessage(erro);
+          else Swal.resetValidationMessage();
+        };
+        campo.addEventListener('input', conferir);
+        conferir();
+    }
       
 
     loading<T>(task: Promise<T> | Observable<T>) : Promise<T>{
@@ -110,21 +133,31 @@ export class AlertService {
         });
     }
 
+    /** Fecha o diálogo aberto, como quem desiste. */
+    fechar() : void { Swal.close(); }
+
     error(text : string, titulo : string = 'Erro!') : Promise<any> {
         return Swal.fire({
-            title: 'Erro!',
+            title: titulo,
             text: text,
             icon: 'error',
-            confirmButtonText: 'Ok'
+            confirmButtonText: 'Ok',
+            customClass: { htmlContainer: 'alert-preserve-lines' },
         })
+    }
+
+    /** Aviso ou recusa por regra de negocio; error() fica para falha. */
+    atencao(text: string, titulo = 'Atenção'): Promise<any> {
+        return Swal.fire({ title: titulo, text, icon: 'warning', confirmButtonText: 'Ok', customClass: { htmlContainer: 'alert-preserve-lines' } });
     }
 
     info(msg : string = 'Do you want to continue') : Promise<any>{
         return Swal.fire({
-            title: 'Info!',
+            title: 'Aviso',
             text: msg,
             icon: 'info',
-            confirmButtonText: 'Ok'
+            confirmButtonText: 'Ok',
+            customClass: { htmlContainer: 'alert-preserve-lines' },
         })
     }
 }

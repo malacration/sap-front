@@ -2,6 +2,7 @@ import { Component, Input, OnChanges, OnInit, SimpleChanges, ChangeDetectionStra
 import { ActivatedRoute } from '@angular/router';
 import { MapaRelacoesService } from '../../../modulos/sap-shared/_services/mapa-relacoes.service';
 import { AlertService } from '../../../shared/service/alert.service';
+import { mensagemErroVendaFutura, semSessao } from '../venda-futura/mensagem-erro';
 import { idDocumentoBuscado, mockMapaRelacoesResponse, MapaRelacoesResponse, TIPOS_BUSCA } from '../../model/mapa-relacoes';
 
 @Component({
@@ -18,6 +19,8 @@ export class MapaRelacoesComponent implements OnInit, OnChanges {
   @Input() mostrarControleZoom = true
 
   loading = false
+  /** Fica no lugar do mapa: num alerta, o dialogo do botao sobraria vazio. */
+  erro : string = null
   tiposBusca = TIPOS_BUSCA
   tipo : string = 'nota-fiscal'
   docEntry : number = null
@@ -69,6 +72,7 @@ export class MapaRelacoesComponent implements OnInit, OnChanges {
       this.alert.info('Selecione o tipo e informe o número do documento')
       return
     }
+    this.erro = null
     //docEntry -1 em qualquer tipo abre um grafo mock (sem chamar o back), pra testar a
     //tela com pelo menos um exemplo de cada tipo de documento
     if(this.docEntry === -1){
@@ -86,12 +90,9 @@ export class MapaRelacoesComponent implements OnInit, OnChanges {
       },
       error : (e) => {
         this.loading = false
-        this.alert.error(this.mensagemErro(e))
+        if(!semSessao(e))
+          this.erro = mensagemErroVendaFutura(e, 'Não foi possível montar o mapa de relações.')
       }
     })
-  }
-
-  private mensagemErro(e : any) : string {
-    return e?.error?.message || e?.error?.error?.message?.value || e?.message || 'Nao foi possivel montar o mapa de relacoes'
   }
 }

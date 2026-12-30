@@ -17,9 +17,6 @@ import { HeaderComponent } from './layout/header/header.component';
 import { StoreModule } from '@ngrx/store';
 import { uiReducer } from './store/ui/reducer';
 import { MenuSidebarComponent } from './layout/menu-sidebar/menu-sidebar.component';
-import { MessagesComponent } from './layout/header/messages/messages.component';
-import { NotificationsComponent } from './layout/header/notifications/notifications.component';
-import { UserComponent } from './layout/header/user/user.component';
 import { MenuItemComponent } from './layout/menu-sidebar/menu-item/menu-item.component';
 import { HomeComponent } from './home/home.component';
 import { RomaneioFazendaInsumoComponent } from './sap/components/romaneio-fazenda-insumo/romaneio-fazenda-insumo.component';
@@ -75,7 +72,9 @@ import { CotacoesStatementComponent } from './sap/components/marketing-document/
 import { DocumentCoreComponent } from './sap/components/marketing-document/core/document-core.component';
 import { CotacaoService } from './sap/service/document/cotacao.service';
 import { VendaFuturaStatementComponent } from './sap/components/venda-futura/venda-futura-statement.component';
+import { GrupoAlternadoresComponent } from './sap/components/venda-futura/grupo-alternadores.component';
 import { VendaFuturaSingleComponent } from './sap/components/venda-futura/single/single.component';
+import { VincularAdiantamentoComponent } from './sap/components/venda-futura/vincular-adiantamento/vincular-adiantamento.component';
 import { PedidosVendaService } from './sap/service/document/pedidos-venda.service';
 import { PedidosVendaStatementComponent } from './sap/components/marketing-document/pedido-venda-statement/pedidos-venda-statement.component';
 import { DocumentListSingleComponent } from './sap/components/marketing-document/core/single-document-list/single-document-list.component';
@@ -84,11 +83,15 @@ import { RetiradaComponent } from './sap/components/venda-futura/retirada/retira
 import { FutureDeliverySalesService } from './sap/service/FutureDeliverySales.service';
 import { FormaPagamentoService } from './sap/service/forma-pagamento.service';
 import { ParceiroNegocioComponent } from './sap/components/parceiro-negocio/parceiro-negocio.component';
+import { LinkAtualizacaoCadastralComponent } from './sap/components/parceiro-negocio/link-atualizacao-cadastral/link-atualizacao-cadastral.component';
 import { ParceiroNegocioSingleComponent } from './sap/components/parceiro-negocio/single-parceiro-negocio/single-parceiro-negocio.component';
 import { RegiaoComponent } from './sap/components/regiao/regiao.component';
 import { NormalizacaoCadastroComponent } from './sap/components/normalizacao-cadastro/normalizacao-cadastro.component';
 import { LancamentoRetornoComponent } from './sap/components/lancamento-retorno/lancamento-retorno.component';
 import { SanitizacaoContratoComponent } from './sap/components/sanitizacao-contrato/sanitizacao-contrato.component';
+import { SanitizacaoStatusContratoComponent } from './sap/components/sanitizacao-status-contrato/sanitizacao-status-contrato.component';
+import { CorrecaoPendenciaComponent } from './sap/components/correcao-pendencia/correcao-pendencia.component';
+import { ContratosExcluidosComponent } from './sap/components/correcao-pendencia/contratos-excluidos.component';
 import { RegiaoFretePdfComponent } from './sap/components/regiao/regiao-frete-pdf/regiao-frete-pdf.component';
 import { LocalidadeComponent } from './sap/components/localidade/localidade.component';
 import { MapaRelacoesComponent } from './sap/components/mapa-relacoes/mapa-relacoes.component';
@@ -107,14 +110,20 @@ import { DocumentosSapComponent } from './sap/components/documentos-sap/document
 import { RegrasAcessoComponent } from './sap/components/regras-acesso/regras-acesso.component';
 import { QuotationService } from './sap/service/document/quotation.service';
 import { TrocaComponent } from './sap/components/venda-futura/troca/troca.component';
+import { SobrasAdiantamentoComponent } from './sap/components/venda-futura/sobras-adiantamento/sobras-adiantamento.component';
+import { HistoricoContratoComponent } from './sap/components/venda-futura/historico-contrato/historico-contrato.component';
+import { ResumoContratoComponent } from './sap/components/venda-futura/resumo-contrato/resumo-contrato.component';
+import { DevolucaoEntregaComponent } from './sap/components/venda-futura/devolucao-entrega/devolucao-entrega.component';
 import { DescontoComponent } from './sap/components/document/desconto/desconto.component';
 import { GerarPixComponent } from './shared/components/gerar-pix/gerar-pix.component';
 import { PixLinkComponent } from './shared/components/pix-link/pix-link.component';
+import { StatusPagamentoPixComponent } from './sap/components/status-pagamento-pix/status-pagamento-pix.component';
 import { PixPageComponent } from './modulos/financeiro/pix-page/pix-page.component';
 import { ImportacaoLancamentoComponent } from './sap/components/importacao-lancamento/importacao-lancamento.component';
 import { GerarPdfComponent } from './sap/components/venda-futura/gerar-pdf/gerar-pdf.component';
 import { ServiceWorkerModule } from '@angular/service-worker';
 import { APP_CONFIG } from '../environments/environment';
+import { NovaVersaoComponent } from './core/nova-versao/nova-versao.component';
 import { OfflineStatusComponent } from './core/offline/offline-status/offline-status.component';
 import { OfflineHistoryComponent } from './core/offline/offline-history/offline-history.component';
 import { OfflineContextService } from './core/offline/offline-context.service';
@@ -151,9 +160,6 @@ registerLocaleData(localeBr);
     AppComponent,
     HeaderComponent,
     MenuSidebarComponent,
-    MessagesComponent,
-    NotificationsComponent,
-    UserComponent,
     MenuItemComponent,
     HomeComponent,
     RomaneioComponent,
@@ -188,13 +194,20 @@ registerLocaleData(localeBr);
     PedidosVendaStatementComponent,
     DocumentCoreComponent,
     VendaFuturaStatementComponent,
+    GrupoAlternadoresComponent,
     VendaFuturaSingleComponent,
+    ResumoContratoComponent,
+    VincularAdiantamentoComponent,
     ParceiroNegocioComponent,
     ParceiroNegocioSingleComponent,
+    LinkAtualizacaoCadastralComponent,
     RegiaoComponent,
     NormalizacaoCadastroComponent,
     LancamentoRetornoComponent,
     SanitizacaoContratoComponent,
+    SanitizacaoStatusContratoComponent,
+    CorrecaoPendenciaComponent,
+    ContratosExcluidosComponent,
     RegiaoFretePdfComponent,
     LocalidadeComponent,
     MapaRelacoesComponent,
@@ -218,10 +231,15 @@ registerLocaleData(localeBr);
     PedidosVendaStatementComponent,
     DescontoComponent,
     TrocaComponent,
+    SobrasAdiantamentoComponent,
+    HistoricoContratoComponent,
+    DevolucaoEntregaComponent,
     GerarPixComponent,
     PixLinkComponent,
+    StatusPagamentoPixComponent,
     PixPageComponent,
     ImportacaoLancamentoComponent,
+    NovaVersaoComponent,
     OfflineStatusComponent,
     OfflineHistoryComponent,
   ],

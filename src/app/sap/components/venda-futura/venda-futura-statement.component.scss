@@ -1,0 +1,73 @@
+// O cabecalho fixo da tabela tem z-index 1030/1040, acima do carregamento (50), e escondia o texto dele. Isolado, vale so dentro
+// da tabela. Subir o carregamento o poria tambem por cima do menu lateral (1038), que no celular abre sobre a pagina.
+app-table {
+  display: block;
+  isolation: isolate;
+}
+
+// O texto so para leitor de tela e absoluto: sem isto ele fura a rolagem da tabela e a pagina inteira rola de lado no celular.
+app-table ::ng-deep .table-responsive { position: relative; }
+
+.acoes-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  .btn { min-width: 6rem; }
+  .pendente { box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.35); }
+
+  // O mesmo foco dos alternadores; com o anel de "nao aplicados", por fora dele.
+  .btn:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+  .pendente:focus-visible { outline-offset: 5px; }
+
+  @media (max-width: 767.98px), (pointer: coarse) {
+    .btn { min-height: 44px; }
+  }
+}
+
+// O conteudo da celula entra por innerHTML, sem o atributo de escopo do componente. O status e o unico com fundo; os avisos vem
+// abaixo dele, so com icone e texto, para ninguem ler um aviso como segundo status.
+:host ::ng-deep .situacao-contrato {
+  min-width: 12rem;
+  line-height: 1.35;
+
+  .avisos {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+  }
+
+  .aviso {
+    margin-top: 0.25rem;
+    color: #8a4b00;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    i { width: 1.5rem; text-align: left; }
+  }
+
+  .aviso--urgente { color: #b02a37; }
+  .aviso--neutro {
+    padding-left: 1.5rem;
+    color: #5c636a;
+    font-weight: 400;
+    white-space: normal;
+
+    i { margin-left: -1.5rem; }
+  }
+
+  // A linha liga os textos ao "N problemas" de cima.
+  .problemas {
+    margin: 0.125rem 0 0 0.5rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid #d39e00;
+    font-size: 0.8125rem;
+    list-style: none;
+
+    .problemas { margin-left: 0; padding-left: 0; border-left: 0; }
+  }
+
+  summary { cursor: pointer; }
+}

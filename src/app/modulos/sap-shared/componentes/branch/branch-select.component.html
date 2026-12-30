@@ -2,11 +2,17 @@
   [options]="opcoes"
   [label]="'Filial'"
   [multiple]="multiple"
-  [initialSelect]="selectedBranch"
+  [initialSelect]="permiteTodas ? selecaoDoFiltro : selectedBranch"
   [initialSelectMany]="filiaisIniciais"
   (selectedOut)="onChange($event)"
-  [loading]="loading">
+  [loading]="loading || somente === undefined">
 </app-select>
+@if (semFilial) {
+  <div class="text-danger sem-filial" role="alert">
+    Nenhuma filial encontrada no SAP para o seu login. Se continuar assim depois de alguns minutos, peça ao administrador para incluir a filial no seu cadastro de colaborador no SAP (ou no cadastro do vendedor, se o seu login for vinculado a um).
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="carregar()">Tentar novamente</button>
+  </div>
+}
 @if (erro) {
   <div class="text-danger" role="alert">
     {{ erro }}

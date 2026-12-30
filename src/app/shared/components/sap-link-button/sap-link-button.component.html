@@ -1,5 +1,5 @@
-<span class="sap-link-button-group">
-  @if (!somenteCopiar) {
+<span class="sap-link-button-group" [class.sap-link-button-group--quebra]="quebrarTexto">
+  @if (!soTexto) {
     <button
       type="button"
       class="btn btn-sm sap-link-button"
@@ -17,17 +17,18 @@
       </span>
     </button>
   }
-  @if (somenteCopiar) {
-    <span class="sap-link-button__texto">
+  @if (soTexto) {
+    <span class="sap-link-button__texto" [attr.title]="semAcesso ? 'Seu perfil não tem acesso à tela deste documento' : null">
       <ng-container *ngTemplateOutlet="conteudo"></ng-container>
     </span>
   }
   <button
     type="button"
     class="btn btn-sm btn-outline-secondary sap-link-button-copy"
-    [class.sap-link-button-copy--unico]="somenteCopiar"
+    [class.sap-link-button-copy--unico]="soTexto"
     [disabled]="disabled || !valorParaCopiar"
-    [title]="copiado ? 'Copiado' : 'Copiar FK'"
+    [title]="copiado ? 'Copiado' : 'Copiar número'"
+    [attr.aria-label]="copiado ? 'Copiado' : 'Copiar número'"
     (click)="copiar($event)">
     <i [ngClass]="copiado ? 'fas fa-check' : 'far fa-copy'"></i>
   </button>

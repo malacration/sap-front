@@ -16,7 +16,11 @@ export class UsuarioAtual {
     origin : string
     bussinesPlace : Array<number> = []
     roles : Array<string> = []
+    /** Vendedor vinculado ao login, qualquer que seja a origem. Ausente enquanto o back nao o envia. */
+    salesPersonCode? : number | null
     vendedor : VendedorVinculado = null
+    /** O que falta no cadastro do SAP quando o login esta sem filial (texto pronto do back). */
+    avisoFilial? : string | null
 
     get temVendedor() : boolean {
         return !!this.vendedor

@@ -18,6 +18,8 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 export class CurrencyInputComponent implements ControlValueAccessor {
   @Input() placeholder: string = '';
   private _value: string = '';
+  /** O valor que o formulário tem: ao sair do campo é ele que aparece, nunca o texto lido de volta. */
+  private atual: number | null = null;
   private hasFocus: boolean = false;
   private firstFocus: boolean = true;
 
@@ -25,19 +27,12 @@ export class CurrencyInputComponent implements ControlValueAccessor {
     return this._value;
   }
 
-  set value(val: string) {
-    this._value = val;
-    this.onChange(this.parseValue(val));
-    this.onTouched();
-  }
-
   onChange: any = () => {};
   onTouched: any = () => {};
 
   writeValue(value: any): void {
-    if (value !== undefined) {
-      this._value = this.formatValue(value);
-    }
+    this.atual = value;
+    this._value = this.formatValue(value);
   }
 
   registerOnChange(fn: any): void {
@@ -67,11 +62,14 @@ export class CurrencyInputComponent implements ControlValueAccessor {
 
     // Atualiza o valor
     this._value = input;
-    this.onChange(this.parseValue(input));
+    // direto no campo: se o texto formatado for igual ao anterior, o binding não corrige o que foi digitado ou apagado
+    event.target.value = input;
+    this.atual = this.parseValue(input);
+    this.onChange(this.atual);
   }
 
   handleBlur(): void {
-    this._value = this.formatValue(this.parseValue(this._value));
+    this._value = this.formatValue(this.atual);
     this.hasFocus = false;
   }
 

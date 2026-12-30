@@ -185,6 +185,16 @@
                 para devolver o crédito ao passivo de adiantamento.</td>
             </tr>
             <tr>
+              <td><strong>Conta de perda (spread)</strong></td>
+              <td><span class="conta-role">venda-futura.conta-perda-spread</span></td>
+              <td>Recebe os <strong>centavos</strong> que o adiantamento não cobriu, na baixa com
+                spread e no arredondamento de uma devolução. O teto por baixa com spread é <strong>R$ 1,00</strong>
+                e só vale quando o cliente pagou menos que o contrato; nos outros casos, o limite é R$ 0,10. A
+                configuração <span class="conta-role">venda-futura.spread-baixa-maximo</span> só diminui esse
+                teto: um valor maior é ignorado. Sobra do
+                cliente não é baixada: fica no adiantamento.</td>
+            </tr>
+            <tr>
               <td>Sequência das notas de apropriação</td>
               <td><span class="conta-role">venda-futura.sequencia_adiantamento</span></td>
               <td>Identifica (SequenceCode) as notas fiscais de apropriação geradas pela
@@ -213,8 +223,18 @@
             <li><code>VFET</code> — Entrega Venda Futura (reclassificação da entrega);</li>
             <li><code>VFEC</code> — Entrega VF <strong>Conciliada</strong> (o VFET vira VFEC após a apropriação);</li>
             <li><code>VFDV</code> — Devolução Venda Futura;</li>
-            <li><code>AROU</code> — Outros (estorno de apropriação na devolução).</li>
+            <li><code>AROU</code> — Outros. Tem dois usos, que o memo distingue: a
+              <strong>baixa do adiantamento na devolução</strong> feita no SAP depois da apropriação
+              (“Baixa adiantamento…”) e a <strong>perda de spread</strong> (“Ajuste de
+              spread…”).</li>
           </ul>
+        </div>
+
+        <div class="callout callout--note">
+          <div class="callout__title">Perfil para gerar o link de atualização cadastral</div>
+          <p>O perfil <code>atualizacao_cadastral</code> é um <strong>complemento</strong>: sozinho, não abre a
+            tela de clientes. Atribua-o a quem já tem o perfil de vendedor, administrador de vendas ou cobrança.
+            O vendedor gera só para os clientes da sua carteira; o administrador de vendas, também para os das suas filiais; a cobrança, para qualquer cliente.</p>
         </div>
       </section>
 
@@ -280,13 +300,14 @@
           </header>
           <div class="step__body">
             <p>
-              Ao <strong>emitir os boletos</strong> do contrato, o sistema cria
+              Ao usar <strong>Gerar adiantamentos</strong>, o portal cria no SAP
               <strong>uma fatura de adiantamento por parcela</strong> da condição de
               pagamento. Cada fatura usa o <strong>item de adiantamento</strong>
               (<span class="conta-role">venda-futura.adiantamento-item</span>) — e é a
               <strong>conta contábil vinculada a esse item</strong> que recebe o crédito
               no <strong>passivo</strong>.
             </p>
+            <p>A equipe de cobrança emite os boletos manualmente.</p>
             <table class="partidas">
               <thead><tr><th>Conta</th><th>Natureza</th><th>D/C</th></tr></thead>
               <tbody>
@@ -420,7 +441,7 @@
               <li>Emite uma <strong>NF de apropriação</strong> — nota de serviço com o
                 item de adiantamento (valor da linha zero), cuja função é somente
                 <strong>consumir o adiantamento</strong> via
-                <code>DownPaymentsToDraw</code>, limitada ao valor da entrega;</li>
+                <code>DownPaymentsToDraw</code>, no valor <strong>exato</strong> da entrega;</li>
               <li>Essa nota usa a <strong>conta controle redutora</strong> como conta de
                 controle e a sequência própria
                 (<span class="conta-role">venda-futura.sequencia_adiantamento</span>);</li>
@@ -444,21 +465,62 @@
                 valor entregue;</li>
               <li>A <strong>conta redutora zera</strong> (débito do VFET × crédito da
                 apropriação, reconciliados);</li>
-              <li>Se a apropriação falhar após a emissão da nota, o sistema
-                <strong>cancela a nota de apropriação</strong> automaticamente
-                (rollback) e tenta no próximo ciclo.</li>
+              <li>Se o SAP recusar a reconciliação depois da emissão da nota, o sistema
+                <strong>cancela a nota de apropriação</strong> automaticamente e tenta no próximo
+                ciclo. Se a rotina for interrompida entre os dois passos, a nota emitida é
+                aproveitada: o ciclo seguinte só reconcilia. Cada entrega tem uma única
+                apropriação ativa.</li>
             </ul>
             <div class="callout callout--note">
               <div class="callout__title">Memo padrão</div>
               <p><em>“Apropriacao adt Com LC {JdtNum} da entrega. NF {N} | Cont {contrato}”</em></p>
             </div>
             <div class="callout callout--warn">
-              <div class="callout__title">Entrega maior que o saldo de adiantamento</div>
-              <p>A apropriação consome <strong>no máximo o saldo disponível</strong> dos
-                adiantamentos pagos. Se a entrega supera o que foi pago, a diferença
-                permanece a débito na conta redutora até que novos adiantamentos sejam
-                quitados — o LC segue <code>VFET</code> (não vira <code>VFEC</code>) e a
-                rotina reprocessa nos próximos ciclos.</p>
+              <div class="callout__title">A apropriação é tudo ou nada</div>
+              <p>Se os adiantamentos pagos não cobrem a <strong>entrega inteira</strong>, nada é
+                apropriado, nem a parte coberta: não há NF de apropriação, o LC segue
+                <code>VFET</code> e o <strong>valor total da entrega</strong> continua a débito na
+                conta redutora. A rotina tenta de novo a cada ciclo, até os adiantamentos pagos
+                cobrirem a entrega. Quando faltam só centavos, o administrador fecha com a
+                <strong>baixa com spread</strong>, abaixo.</p>
+              <p>O que sobra no adiantamento depois da apropriação, mesmo centavos, continua sendo do
+                cliente e fica no passivo: nunca vira ganho.</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5.5b -->
+        <article class="step">
+          <header class="step__head">
+            <span class="step__badge step__badge--alt">🪙</span>
+            <h3>Baixa com spread — perda de centavos (<code>AROU</code>)</h3>
+          </header>
+          <div class="step__body">
+            <p>Quando a nota fica alguns centavos acima dos adiantamentos pagos, o administrador usa
+              <strong>Baixar c/ Spread</strong>, na aba <strong>Pendentes de Baixa</strong> do
+              contrato. O sistema apropria tudo o que está disponível e lança a diferença como perda:</p>
+            <table class="partidas">
+              <thead><tr><th>Conta</th><th>Detalhe</th><th>D/C</th></tr></thead>
+              <tbody>
+                <tr><td>Conta de perda</td><td><span class="conta-role">venda-futura.conta-perda-spread</span>, com os centros de custo da nota</td><td class="dr">D</td></tr>
+                <tr><td>Conta controle redutora do passivo</td><td>ShortName = cliente</td><td class="cr">C</td></tr>
+              </tbody>
+            </table>
+            <ul>
+              <li>O valor é a <strong>diferença real</strong>, não o spread informado: o spread é só o
+                limite autorizado.</li>
+              <li>A NF de apropriação e o LC da perda são gravados <strong>juntos</strong>: ou os dois,
+                ou nenhum. O crédito das duas partes fecha o débito do <code>VFET</code>.</li>
+              <li>É recusada, sem lançar nada, quando o spread é zero, negativo ou acima do máximo;
+                quando a diferença é maior que o spread; quando a nota não tem centro de custo; ou
+                quando não há adiantamento disponível.</li>
+            </ul>
+            <div class="callout callout--note">
+              <div class="callout__title">Memo padrão</div>
+              <p>LC da perda, com <code>Reference = DocNum da NF</code>: <em>“Ajuste de spread na baixa
+                manual da venda futura. NF Num {N} | Cont {contrato} | Spread R$ {X} | por
+                {usuário}”</em>. A NF de apropriação recebe no fim <em>“| Baixa manual com spread
+                R$ {X} por {usuário}”</em>.</p>
             </div>
           </div>
         </article>
@@ -473,7 +535,7 @@
           mercadoria R$ 4.200 e R$ 2.800). Acompanhe os saldos:
         </p>
 
-        <h3 class="mt">Fase A — Emissão dos boletos (2 faturas de adiantamento)</h3>
+        <h3 class="mt">Fase A — Geração dos adiantamentos (2 faturas)</h3>
 <pre class="razonete">
       Clientes (Ativo)              Adiantamento de Clientes (Passivo)
    ┌──────────┬──────────┐            ┌──────────┬──────────┐
@@ -556,15 +618,20 @@
       <section id="devolucao" class="block">
         <h2><span class="h2-num">7</span> Devoluções e estornos</h2>
         <p>
-          Quando uma entrega é devolvida (nota de devolução vinculada à NF de saída,
-          concluída no SAP B1 após liberar a conciliação na tela), a rotina de estorno
-          detecta a devolução e desfaz o ciclo na medida certa. Há dois cenários:
+          Uma entrega pode ser devolvida de duas formas, com lançamentos <strong>diferentes</strong>:
         </p>
+        <ul>
+          <li><strong>No SAP B1</strong>, com a nota de devolução baseada na NF de saída: a rotina de
+            estorno (~10 min) detecta a devolução e desfaz o ciclo, conforme os cenários 1 e 2;</li>
+          <li><strong>Pelo portal</strong>, no botão <strong>Emitir devolução</strong> da aba Entregas:
+            o próprio portal grava a devolução e todos os acertos, conforme o cenário 3. A rotina
+            ignora essas devoluções.</li>
+        </ul>
 
         <article class="step">
           <header class="step__head">
             <span class="step__badge step__badge--alt">⟲</span>
-            <h3>Cenário 1 — Entrega ainda não apropriada (só <code>VFET</code>)</h3>
+            <h3>Cenário 1 — Devolução no SAP, entrega ainda não apropriada (só <code>VFET</code>)</h3>
           </header>
           <div class="step__body">
             <p>A devolução reverte receita/estoque (lançamento próprio da nota de
@@ -586,7 +653,7 @@
         <article class="step">
           <header class="step__head">
             <span class="step__badge step__badge--alt">⟲</span>
-            <h3>Cenário 2 — Entrega já apropriada (<code>VFEC</code>)</h3>
+            <h3>Cenário 2 — Devolução no SAP, entrega já apropriada (<code>VFEC</code>)</h3>
           </header>
           <div class="step__body">
             <p>Aqui o passivo de adiantamento já foi consumido; a devolução precisa
@@ -599,7 +666,7 @@
                 <span class="dr">D</span> conta de adiantamento /
                 <span class="cr">C</span> conta controle do PN;</li>
               <li>Uma <strong>nova fatura de adiantamento</strong>
-                (“Reconhecimento de adiantamento de devolução”) recriando o crédito no
+                (“Reconhecimento de adiantamento de devolucao da VF…”) recriando o crédito no
                 passivo — <span class="dr">D</span> Clientes /
                 <span class="cr">C</span> Adiantamento de Clientes — reconciliada com o
                 LC <code>AROU</code>.</li>
@@ -619,15 +686,86 @@
 
         <article class="step">
           <header class="step__head">
+            <span class="step__badge step__badge--alt">⟲</span>
+            <h3>Cenário 3 — Devolução emitida pelo portal</h3>
+          </header>
+          <div class="step__body">
+            <p>Aqui <strong>não nasce adiantamento novo</strong>: a apropriação é cancelada, os
+              adiantamentos originais ficam livres de novo e só o que restou da nota volta a ser
+              apropriado.</p>
+            <ol class="steps-inline">
+              <li>Em um único lote, tudo ou nada: cancela as reconciliações do <code>VFET</code> com a
+                NF de entrega e com a apropriação, <strong>cancela a NF de apropriação</strong> (com a
+                data do dia), volta o LC de <code>VFEC</code> para <code>VFET</code> e cria a
+                <strong>nota de devolução</strong>. Se a entrega ainda não tinha sido apropriada, não há
+                apropriação a cancelar;</li>
+              <li>Reconcilia a NF de entrega com a devolução e lança o <code>VFDV</code> do valor
+                devolvido: <span class="dr">D</span> conta controle do PN /
+                <span class="cr">C</span> conta controle redutora;</li>
+              <li>Na devolução <strong>parcial</strong> de uma entrega que já estava apropriada, emite
+                nova NF de apropriação só do <strong>saldo da nota</strong>, usando primeiro os mesmos
+                adiantamentos, e o LC volta a <code>VFEC</code>. Se eles não cobrirem o saldo, a entrega
+                fica em <strong>Pendentes de Baixa</strong>.</li>
+            </ol>
+            <p>Se as devoluções completarem a nota com centavos <strong>a menos</strong> (até R$ 0,10), a
+              diferença vai para a <strong>conta de perda</strong>, com o mesmo lançamento
+              <code>AROU</code> da baixa com spread. Centavos <strong>a mais</strong> ficam em aberto na
+              nota de devolução, como crédito do cliente.</p>
+            <p>Se o processo parar depois do primeiro passo, a nota de devolução fica com
+              <code>U_conciliar_automatico = 1</code> e faltam o <code>VFDV</code>, a reconciliação ou a nova
+              apropriação. Abra a devolução da mesma nota no portal e use <strong>Concluir
+              devolução</strong>: ela termina os passos que faltam, sem emitir outra nota.</p>
+            <p>O contrato entregue ou concluído volta para <em>Aberto</em>, porque a quantidade volta ao
+              saldo.</p>
+            <div class="callout callout--note">
+              <div class="callout__title">Como reconhecer</div>
+              <p>Nota de devolução: <em>“Devolucao da entrega NF {N} do contrato {C} pelo portal
+                ({usuário})”</em>, com <code>U_operacao_portal</code> preenchido. Nova apropriação:
+                memo terminado em <em>“| Saldo da devolucao {N}”</em>. Perda de arredondamento: memo
+                terminado em <em>“Arredondamento da devolucao {N}”</em>.</p>
+            </div>
+            <p>Entrega com ganho de sobra ou perda de spread já lançados não é devolvida pelo portal: o
+              acerto é manual no SAP.</p>
+          </div>
+        </article>
+
+        <article class="step">
+          <header class="step__head">
+            <span class="step__badge step__badge--alt">↩</span>
+            <h3>Notas de crédito de adiantamento (sem devolução de mercadoria)</h3>
+          </header>
+          <div class="step__body">
+            <p>Algumas operações do contrato <strong>devolvem uma fatura de adiantamento sem
+              pagamento</strong> com uma nota de crédito, que reverte a emissão:
+              <span class="dr">D</span> Adiantamento de Clientes / <span class="cr">C</span> Clientes.
+              Não envolvem receita nem estoque. São elas:</p>
+            <table class="tbl">
+              <thead><tr><th>Operação</th><th>O que devolve</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Troca que reduz o valor</strong></td><td>Adiantamentos em aberto até cobrir a redução; o saldo sai em um adiantamento novo.</td></tr>
+                <tr><td><strong>Equalizar títulos financeiros</strong></td><td>Os adiantamentos sem pagamento, refeitos conforme a condição de pagamento.</td></tr>
+                <tr><td><strong>Vincular / substituir adiantamento</strong></td><td>Os adiantamentos substituídos: <em>“Substituido pelo adiantamento {N} (DocEntry {X}) no contrato {C}”</em>.</td></tr>
+                <tr><td><strong>Devolver</strong> (na aba Adiantamentos)</td><td>O adiantamento escolhido: <em>“Adiantamento {N} devolvido no portal por {usuário} em {data} {hora} (contrato {C})”</em>.</td></tr>
+                <tr><td><strong>Cancelar Contrato</strong></td><td>Todos os adiantamentos sem pagamento do contrato.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="step">
+          <header class="step__head">
             <span class="step__badge step__badge--alt">⏱</span>
             <h3>PIX expirado (adiantamento não pago)</h3>
           </header>
           <div class="step__body">
-            <p>Adiantamentos com PIX vencido e não pago são estornados por
-              <strong>nota de devolução automática</strong> (“Estorno automático de
-              adiantamento PIX expirado”), revertendo o <span class="dr">D</span>
-              Clientes / <span class="cr">C</span> Passivo da fatura de adiantamento.
-              Nenhuma conta fica pendurada por cobrança que não se concretizou.</p>
+            <p>O adiantamento de <strong>venda futura</strong> cujo PIX venceu sem pagamento
+              <strong>não é estornado automaticamente</strong>: a fatura continua em aberto, com o
+              <span class="dr">D</span> Clientes / <span class="cr">C</span> Adiantamento de Clientes
+              da emissão. Ela continua sendo cobrada até ser paga ou até alguém devolvê-la por uma das
+              operações acima.</p>
+            <p>A rotina que estorna adiantamentos com PIX expirado (“Estorno automatico de
+              adiantamento PIX expirado”) vale só para adiantamentos <strong>fora</strong> da venda
+              futura.</p>
           </div>
         </article>
       </section>
@@ -642,15 +780,21 @@
               <td><strong>Reclassificação de entregas</strong></td>
               <td>a cada ~10 min</td>
               <td>Gera o LC <code>VFET</code> de cada NF de entrega em aberto e a
-                reconciliação interna com o título. Também processa os
-                <strong>estornos de devolução</strong> (<code>VFDV</code>/<code>AROU</code>).</td>
+                reconciliação interna com o título. Também cancela o <code>VFET</code> de nota
+                cancelada.</td>
+            </tr>
+            <tr>
+              <td><strong>Estorno de devoluções feitas no SAP</strong></td>
+              <td>a cada ~10 min</td>
+              <td>Gera <code>VFDV</code>/<code>AROU</code> (cenários 1 e 2). Ignora as devoluções
+                emitidas pelo portal.</td>
             </tr>
             <tr>
               <td><strong>Conciliação / apropriação</strong></td>
               <td>a cada ~15 min</td>
-              <td>Para cada LC <code>VFET</code>: emite a NF de apropriação consumindo
-                os adiantamentos pagos, reconcilia e promove o código a
-                <code>VFEC</code> (batch atômico, com rollback da nota em falha).</td>
+              <td>Para cada LC <code>VFET</code> <strong>coberto por inteiro</strong> pelos
+                adiantamentos pagos: emite a NF de apropriação, reconcilia e promove o código a
+                <code>VFEC</code> (cancela a nota se a reconciliação for recusada).</td>
             </tr>
             <tr>
               <td><strong>Conclusão de contratos</strong></td>
@@ -660,8 +804,9 @@
             </tr>
             <tr>
               <td><strong>Expiração de PIX</strong></td>
-              <td>agenda própria</td>
-              <td>Estorna (devolução) adiantamentos cujo PIX venceu sem pagamento.</td>
+              <td>a cada ~1 min</td>
+              <td><strong>Não se aplica à venda futura</strong>: só estorna adiantamentos sem
+                contrato.</td>
             </tr>
           </tbody>
         </table>
@@ -693,7 +838,8 @@
               <td><code>TransactionCode</code></td>
               <td>Lançamentos contábeis manuais</td>
               <td><code>VFET</code> (pendente), <code>VFEC</code> (conciliado),
-                <code>VFDV</code>/<code>AROU</code> (devolução).</td>
+                <code>VFDV</code> (devolução), <code>AROU</code> (devolução após apropriação ou perda de
+                spread; veja o memo).</td>
             </tr>
             <tr>
               <td><code>Reference</code></td>
@@ -715,7 +861,8 @@
               <td>Memos padronizados</td>
               <td>Todos os documentos gerados</td>
               <td>“Fatura de adiantamento…”, “Reclassificação entrega…”,
-                “Apropriacao adt Com LC…”, “Baixa adiantamento com devolucao…”.</td>
+                “Apropriacao adt Com LC…”, “Baixa adiantamento devolucao VF…” (nos lançamentos antigos,
+                “Baixa adiantamento com devolucao…”), “Ajuste de spread na baixa manual…”.</td>
             </tr>
           </tbody>
         </table>
@@ -737,10 +884,11 @@
 
         <details class="faq">
           <summary>Existem LCs <code>VFET</code> antigos que nunca viram <code>VFEC</code>. O que significa?</summary>
-          <p>A apropriação não encontrou <strong>adiantamento pago com saldo</strong>
-            para aquele contrato (boletos em aberto, adiantamento devolvido, ou entrega
-            maior que o pago). O débito fica na conta redutora até a quitação. Verifique
-            os boletos do contrato e o saldo de apropriação dos adiantamentos.</p>
+          <p>Os <strong>adiantamentos pagos com saldo</strong> daquele contrato não cobrem a
+            entrega inteira (boletos em aberto, adiantamento devolvido, ou entrega maior que o
+            pago). Como a apropriação é tudo ou nada, o valor total da entrega fica na conta
+            redutora até a quitação. Verifique a aba <strong>Pendentes de Baixa</strong> do
+            contrato; se a diferença for de centavos, use a baixa com spread.</p>
         </details>
 
         <details class="faq">
@@ -773,8 +921,8 @@
         <details class="faq">
           <summary>Quanto tempo até uma entrega aparecer conciliada?</summary>
           <p>No pior caso, a soma das janelas: reclassificação (~10 min) + conciliação
-            (~15 min). Se após ~30 minutos o LC segue <code>VFET</code>, trate como o
-            primeiro item deste checklist.</p>
+            (~15 min), desde que os adiantamentos pagos cubram a entrega inteira. Se após ~30
+            minutos o LC segue <code>VFET</code>, trate como a primeira pergunta desta lista.</p>
         </details>
       </section>
 

@@ -1,11 +1,14 @@
-import { Component, EventEmitter, Input, OnInit, OnDestroy, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, OnDestroy, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { BranchService } from '../../../../sap/service/branch.service';
 import { Branch } from '../../../../sap/model/branch';
 import { Option } from '../../../../sap/model/form/option';
 import { ReplaceFilial } from '../../../../utils/replaceFilial';
 
+/** Valor da opcao "Todas": precisa ser verdadeiro para o app-select marcar. */
+const TODAS = 'todas'
 
 @Component({
     selector: 'app-branch-select',
@@ -19,8 +22,20 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
 
   }
 
+  @ViewChild(SelectComponent) private selectComponent: SelectComponent;
+  limpar(): void {
+    this.selected = null;
+    this.selectComponent?.unselect();
+    if (this.permiteTodas && this.selectComponent) this.selectComponent.selected = TODAS;
+  }
+
+  /** Para filtro: a primeira opcao e "Todas" (emite null), e a filial escolhida que nao esta na lista aparece pelo codigo. */
+  @Input()
+  permiteTodas = false
+
   private selectedValue : string | number | Branch = null
   selectedBranch : Branch = null
+  selecaoDoFiltro : Branch | string = TODAS
 
   @Input()
   set selected(value : string | number | Branch){
@@ -31,6 +46,20 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
   get selected() : string | number | Branch {
     return this.selectedValue
   }
+
+  /** So estas filiais (Bplid) entram na lista; null = todas; undefined = quem usa ainda esta descobrindo quais. */
+  @Input()
+  set somente(ids : Array<string | number> | null | undefined){
+    this.idsPermitidos = ids
+    this.montaOpcoes()
+  }
+
+  get somente() : Array<string | number> | null | undefined {
+    return this.idsPermitidos
+  }
+
+  private idsPermitidos : Array<string | number> | null | undefined = null
+  private todas : Array<Branch> = []
 
   @Input()
   multiple : boolean = false
@@ -60,6 +89,8 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
 
   loading = false
   erro = ''
+  /** O login nao tem filial nenhuma no SAP, ou a consulta de la falhou: o backend responde vazio nos dois casos. */
+  semFilial = false
   private readonly destruir = new Subject<void>()
 
   @Output()
@@ -72,7 +103,7 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
     if(this.multiple)
       this.selectedManyOut.emit($event ?? [])
     else
-      this.selectedOut.emit($event)
+      this.selectedOut.emit($event === TODAS ? null : $event)
   }
 
   ngOnInit(): void {
@@ -82,11 +113,11 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
   carregar(): void {
     this.loading = true;
     this.erro = '';
+    this.semFilial = false;
     this.service.get().pipe(takeUntil(this.destruir)).subscribe({next: data => {
-      this.branches = data;
-      this.opcoes = data.map(it => new Option(it, this.descricaoDe(it)));
-      this.recalculaSelecaoUnica();
-      this.recalculaPreSelecao();
+      this.todas = data;
+      this.semFilial = !data?.length;
+      this.montaOpcoes();
       this.loading = false;
     }, error: () => {
       this.loading = false;
@@ -97,6 +128,14 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destruir.next();
     this.destruir.complete();
+  }
+
+  private montaOpcoes(){
+    const ids = this.idsPermitidos === undefined ? [] : this.idsPermitidos?.map(String)
+    this.branches = ids ? this.todas.filter(it => ids.includes(String(it.Bplid ?? it.BPLID))) : this.todas
+    this.opcoes = this.branches.map(it => new Option(it, this.descricaoDe(it)))
+    this.recalculaSelecaoUnica()
+    this.recalculaPreSelecao()
   }
 
   // Referencia nova so aqui: e ela que o app-select observa pra reaplicar a selecao, entao
@@ -112,6 +151,12 @@ export class BranchSelectComponent implements OnInit, OnDestroy {
     this.selectedBranch = this.branches.find(branch =>
       String(branch.Bplid ?? branch.BPLID) === String(selectedId)
     ) ?? null
+    if(!this.permiteTodas)
+      return
+    const fora = selectedId && !this.selectedBranch ? String(selectedId) : null
+    this.selecaoDoFiltro = this.selectedBranch ?? fora ?? TODAS
+    this.opcoes = [new Option(TODAS, 'Todas'), ...(fora ? [new Option(fora, `Filial ${fora}`)] : []),
+      ...this.branches.map(it => new Option(it, this.descricaoDe(it)))]
   }
 
   private estaPreSelecionada(branch : Branch){

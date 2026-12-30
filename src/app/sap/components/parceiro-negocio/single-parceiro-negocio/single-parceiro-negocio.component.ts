@@ -2,6 +2,7 @@ import {
   Component,
   EventEmitter,
   Input,
+  OnDestroy,
   OnInit,
   Output,
   ViewChild,
@@ -20,12 +21,16 @@ import { ContaReceber } from '../../../model/contas-receber.model';
 import { Page } from '../../../model/page.model';
 import { ActionReturn } from '../../../../shared/components/action/action.model';
 import { PixService } from '../../../service/pix.service';
+import { composicaoPix } from '../../../model/markting/composicao-pix';
 import { Icons } from '../../../../shared/icons';
 import { SalesPerson } from '../../../model/sales-person/sales-person';
 import { VendaFuturaService } from '../../../service/venda-futura.service';
 import { VendaFutura } from '../../../model/venda/venda-futura';
 import { SalesPersonService } from '../../../service/sales-person.service';
 import { AuthService } from '../../../../shared/service/auth.service';
+import { Subscription } from 'rxjs';
+import { RotaAcessivelService } from '../../../../core/rota-acessivel.service';
+import { mensagemErroVendaFutura } from '../../venda-futura/mensagem-erro';
 
 @Component({
     selector: 'app-parceiro-negocio-single',
@@ -34,7 +39,7 @@ import { AuthService } from '../../../../shared/service/auth.service';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class ParceiroNegocioSingleComponent implements OnInit {
+export class ParceiroNegocioSingleComponent implements OnInit, OnDestroy {
   constructor(
     private businessPartnerService: BusinessPartnerService,
     private orderSales: OrderSalesService,
@@ -44,7 +49,8 @@ export class ParceiroNegocioSingleComponent implements OnInit {
     private salesPersonService: SalesPersonService,
     private alert: AlertService,
     private router: Router,
-    private authService: AuthService
+    private authService: AuthService,
+    private rotas: RotaAcessivelService
   ) {}
 
   readonly icons = Icons;
@@ -62,6 +68,10 @@ export class ParceiroNegocioSingleComponent implements OnInit {
   contratosVendaFutura: Array<VendaFutura> = [];
   contratosVendaFuturaPage: Page<VendaFutura> = new Page();
   contratosVendaFuturaLoading = false;
+  erroContratos = '';
+  /** O que falhou foi a pagina seguinte: as linhas ja carregadas continuam valendo. */
+  erroMaisContratos = '';
+  private leituraContratos: Subscription;
   contratoVendaFuturaStatus: 'aberto' | 'entregue' | 'concluido' | 'cancelado' = 'aberto';
   pedidoDetalhe: PedidoVenda = null;
   cotacaoDetalhe: PedidoVenda = null;
@@ -102,6 +112,11 @@ export class ParceiroNegocioSingleComponent implements OnInit {
 
   pedidoFiltro: any = { status: 'bost_Open', docNum: null, dataInicial: null, dataFinal: null, salesPersonCode: null };
   cotacaoFiltro: any = { status: 'bost_Open', docNum: null, dataInicial: null, dataFinal: null, salesPersonCode: null };
+
+  /** Mesma decisao da tela de contratos. A aba que ja foi aberta fica, mesmo que o papel mude com a tela aberta. */
+  get mostraContratos(): boolean {
+    return this.abasCarregadas.contratosVendaFutura || this.rotas.podeAbrir('/venda/venda-futura');
+  }
 
   ativarAba(tabTitle: string) {
     if (tabTitle === 'Cotações' && !this.abasCarregadas.cotacoes) {
@@ -162,8 +177,10 @@ export class ParceiroNegocioSingleComponent implements OnInit {
   }
 
   loadContratosVendaFutura() {
+    this.leituraContratos?.unsubscribe();
     this.contratosVendaFuturaLoading = true;
-    this.vendaFuturaService
+    this.erroContratos = this.erroMaisContratos = '';
+    this.leituraContratos = this.vendaFuturaService
       .getAll('-1', '-1', this.contratoVendaFuturaStatus, this.selected.CardCode)
       .subscribe({
         next: (response) => {
@@ -173,22 +190,31 @@ export class ParceiroNegocioSingleComponent implements OnInit {
             this.contratoDetalhe = null;
         },
         complete: () => this.contratosVendaFuturaLoading = false,
-        error: () => this.contratosVendaFuturaLoading = false,
+        error: (err) => {
+          this.contratosVendaFuturaLoading = false;
+          this.erroContratos = mensagemErroVendaFutura(err, 'Não foi possível carregar os contratos.');
+        },
       });
   }
 
   carregarMaisContratosVendaFutura() {
     if(!this.contratosVendaFuturaPage?.nextLink) return;
     this.contratosVendaFuturaLoading = true;
-    this.vendaFuturaService.getNextLink(this.contratosVendaFuturaPage.nextLink).subscribe({
+    this.erroMaisContratos = '';
+    this.leituraContratos = this.vendaFuturaService.getNextLink(this.contratosVendaFuturaPage.nextLink).subscribe({
       next: (response) => {
         this.contratosVendaFutura = [...this.contratosVendaFutura, ...(response.content || [])];
         this.contratosVendaFuturaPage = response;
       },
       complete: () => this.contratosVendaFuturaLoading = false,
-      error: () => this.contratosVendaFuturaLoading = false,
+      error: (err) => {
+        this.contratosVendaFuturaLoading = false;
+        this.erroMaisContratos = mensagemErroVendaFutura(err, 'Não foi possível carregar mais contratos.');
+      },
     });
   }
+
+  ngOnDestroy(): void { this.leituraContratos?.unsubscribe(); }
 
   selecionaVendedorPedido(vendedor: SalesPerson) {
     this.pedidoFiltro.salesPersonCode = vendedor?.SalesEmployeeCode || null;
@@ -329,14 +355,11 @@ changePageFunction(nextLink: string) {
             throw new Error('PIX retornou múltiplos itens');
           }
           const item = res[0];
-          const valorTitulo = Number(item.ValorTitulo ?? item.Total ?? 0);
-          const juros = Number(item.JurosValor ?? 0);
-          const valorTotal = Number(item.ValorTotal ?? item.Total ?? valorTitulo + juros);
           const qrCode = item.U_QrCodePix || item.U_pix_textContent;
           const vencimento = item.U_pix_due_date ?? item.DueDate;
 
           if (qrCode) {
-            navigator.clipboard.writeText(this.montarLinkPix(qrCode, valorTotal, vencimento));
+            navigator.clipboard.writeText(this.montarLinkPix(qrCode, item.ValorCobradoPix, vencimento));
             conta.U_pix_reference = item.U_pix_reference ?? conta.U_pix_reference;
             conta.pixGerado = true;
           }
@@ -350,12 +373,11 @@ changePageFunction(nextLink: string) {
       });
   }
 
-  private montarLinkPix(qrCode: string, valor: number, vencimento: string): string {
+  private montarLinkPix(qrCode: string, valor: number | null | undefined, vencimento: string): string {
     const payload = {
       qrCode,
-      valor,
+      valor: valor ?? undefined,
       vencimento,
-      nome: this.selected?.CardName,
     };
     const encoded = btoa(JSON.stringify(payload));
     return `${window.location.origin}/pix-link?d=${encoded}`;
@@ -381,15 +403,13 @@ changePageFunction(nextLink: string) {
             throw new Error('PIX retornou múltiplos itens');
           }
           const item = res[0];
-          const juros = Number(item.JurosValor ?? 0);
-          const valorTitulo = Number(item.ValorTitulo ?? item.Total ?? 0);
-          const valorTotal = Number(item.ValorTotal ?? item.Total ?? valorTitulo + juros);
+          const partes = composicaoPix(item);
           this.qrCodeData = {
             qrCodeCopyPaste: item.U_QrCodePix,
             expirationDate: item.U_pix_due_date ?? item.DueDate,
-            total: valorTotal,
-            valorTitulo,
-            juros,
+            total: item.ValorCobradoPix ?? null,
+            valorTitulo: partes?.titulo,
+            juros: partes?.juros,
           };
           conta.U_pix_reference = item.U_pix_reference ?? conta.U_pix_reference;
           conta.pixGerado = true;

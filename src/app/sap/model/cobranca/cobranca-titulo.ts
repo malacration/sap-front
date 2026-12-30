@@ -97,14 +97,6 @@ export class CobrancaTitulo {
     return this.formatarData(this.DueDate);
   }
 
-  get dataAcaoFormatada(): string {
-    return this.formatarData(this.U_DataAcao);
-  }
-
-  get dataPromessaFormatada(): string {
-    return this.formatarData(this.U_DataPromessa);
-  }
-
   get dataPagamentoFormatada(): string {
     return this.formatarData(this.DataPagamento);
   }
@@ -127,10 +119,6 @@ export class CobrancaTitulo {
     return texto;
   }
 
-  get insTotalCurrency(): string {
-    return formatCurrency(this.InsTotal ?? 0, 'pt', 'R$');
-  }
-
   get saldoCurrency(): string {
     return formatCurrency(this.Saldo ?? 0, 'pt', 'R$');
   }
@@ -142,10 +130,6 @@ export class CobrancaTitulo {
 
   get serieFormatada(): string {
     return this.Serial || `${this.DocNum}`;
-  }
-
-  get jaEmAcompanhamento(): boolean {
-    return !!this.U_Status;
   }
 
   get statusFormatado(): string {

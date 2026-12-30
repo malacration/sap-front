@@ -199,15 +199,6 @@ export class DualListBoxComponent {
     return items.sort((a, b) => a.DocNum - b.DocNum || a.ItemCode.localeCompare(b.ItemCode));
   }
 
-  selectItem(item: PedidoVenda): void {
-    const itemsToMove = this.carregamentoPorPedido
-      ? this.availableItems.filter(i => chaveDocumento(i) == chaveDocumento(item))
-      : [item];
-    this.selectedItems = this.sortItems([...this.selectedItems, ...itemsToMove]);
-    this.atualizarDisponiveis(this.sortItems(this.availableItems.filter(i => !itemsToMove.includes(i))));
-    this.selectedItemsChange.emit(this.selectedItems);
-  }
-
   removeItem(item: PedidoVenda): void {
     const itemsToRemove = this.carregamentoPorPedido
       ? this.selectedItems.filter(i => chaveDocumento(i) == chaveDocumento(item))

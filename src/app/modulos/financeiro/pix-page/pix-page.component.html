@@ -72,15 +72,17 @@
                   </div>
                 }
                 <div class="mb-3">
-                  <span class="h4 font-weight-bold text-success">
-                    {{ (pixData.ValorTotal ?? pixData.Total) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                  </span>
-                  @if (pixData.JurosValor > 0) {
+                  @if (pixData.ValorCobradoPix != null) {
+                    <span class="h4 font-weight-bold text-success">
+                      {{ pixData.ValorCobradoPix | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                    </span>
+                  }
+                  @if (composicaoPix(pixData); as partes) {
                     <div class="mt-1">
                       <small class="text-muted">
-                        Valor nominal: {{ pixData.ValorTitulo | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                        Valor nominal: {{ partes.titulo | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                         &nbsp;|&nbsp;
-                        Juros: {{ pixData.JurosValor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                        Juros: {{ partes.juros | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                       </small>
                     </div>
                   }

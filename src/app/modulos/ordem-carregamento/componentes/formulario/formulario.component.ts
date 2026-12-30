@@ -82,20 +82,6 @@ export class FormularioComponent implements OnInit, OnChanges {
     }
   }
 
-  carregarOrdemParaEdicao(docEntry : string): void {
-    this.loading = true;
-    this.ordemCarregamentoService.get(docEntry).subscribe({
-      next: (ordem: OrdemCarregamento) => {
-        this.ordemCarregamento = ordem
-        this.carregarPedidosExistentes();
-      },
-      error: () => {
-        this.alertService.error('Erro ao carregar ordem para edição.');
-        this.loading = false;
-      }
-    });
-  }
-
 
   //TODO o back deveria voltar tudo no getOrdemCarregamento!
   carregarPedidosExistentes(): void {

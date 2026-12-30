@@ -14,7 +14,12 @@
             <dt class="col-sm-3">Origem:</dt>
             <dd class="col-sm-9">{{ usuario.origemLabel() }}</dd>
             <dt class="col-sm-3">Filiais:</dt>
-            <dd class="col-sm-9">{{ (usuario.bussinesPlace?.length ? usuario.bussinesPlace.join(', ') : '-') }}</dd>
+            <dd class="col-sm-9">
+              {{ (usuario.bussinesPlace?.length ? usuario.bussinesPlace.join(', ') : '-') }}
+              @if (usuario.avisoFilial) {
+                <div class="text-danger" role="status">{{ usuario.avisoFilial }}</div>
+              }
+            </dd>
             <dt class="col-sm-3">Papéis (roles):</dt>
             <dd class="col-sm-9">{{ (usuario.roles?.length ? usuario.roles.join(', ') : '-') }}</dd>
             <dt class="col-sm-3">Vendedor Vinculado:</dt>

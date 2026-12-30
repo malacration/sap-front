@@ -1,0 +1,27 @@
+@if (podeGerar) {
+  <button type="button" class="btn btn-warning btn-sm font-weight-bold" [disabled]="gerando" (click)="gerar()"
+    title="Exige o perfil atualizacao_cadastral, que complementa um perfil com acesso à tela de clientes. O vendedor gera só para os clientes da sua carteira.">
+    <i class="fas" [ngClass]="gerando ? 'fa-sync-alt fa-spin' : 'fa-link'" aria-hidden="true"></i> Gerar link de atualização cadastral
+  </button>
+}
+
+<app-modal #modalLink [title]="'Link de atualização cadastral'" modalSize="lg">
+  @if (gerado) {
+    <div class="p-2">
+      <p>Envie este link para <strong>{{ gerado.cardName || gerado.cardCode }}</strong>. Ele vale para <strong>uma atualização</strong>: depois que o cliente salvar, deixa de funcionar.</p>
+      <div class="input-group mb-3">
+        <input #campo type="text" class="form-control" aria-label="Link de atualização cadastral" [value]="gerado.link" readonly>
+        <div class="input-group-append">
+          <button type="button" class="btn" [ngClass]="copiado ? 'btn-success' : 'btn-primary'" (click)="copiar(campo)">
+            <i class="fas fa-copy" aria-hidden="true"></i> {{ copiado ? 'Copiado' : 'Copiar' }}
+          </button>
+        </div>
+      </div>
+      @if (gerado.avisado) {
+        <small class="text-muted">O aviso por e-mail e Telegram está sendo enviado.</small>
+      } @else {
+        <div class="alert alert-warning mb-0">Este ambiente não envia avisos. Envie o link você mesmo.</div>
+      }
+    </div>
+  }
+</app-modal>

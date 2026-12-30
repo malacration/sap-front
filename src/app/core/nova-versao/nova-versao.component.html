@@ -1,0 +1,12 @@
+<!-- a regiao existe antes do aviso: so assim o leitor de tela anuncia quando ele chega -->
+<div role="status">
+  @if (disponivel()) {
+    <div class="nova-versao">
+      <span><strong>Nova versão disponível.</strong> Salve o que estiver preenchendo e recarregue.</span>
+      <span class="text-nowrap">
+        <button type="button" class="btn btn-sm btn-primary recarregar" (click)="recarregar()">Recarregar</button>
+        <button type="button" class="btn btn-sm btn-light ml-2 depois" (click)="depois()">Depois</button>
+      </span>
+    </div>
+  }
+</div>

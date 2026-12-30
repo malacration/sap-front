@@ -3,6 +3,8 @@ import { Item } from '../../../model/item';
 import { ComissaoService } from '../../../../modulos/sap-shared/_services/comissao.service';
 import { Comissao } from '../../../model/comissao';
 
+export const ERRO_COMISSAO = 'erro' as const
+
 @Component({
     selector: 'card-itens',
     templateUrl: './itens.component.html',
@@ -16,8 +18,16 @@ export class ItensComponent implements OnInit {
   showThumbnail = false
 
   //cache da Comissao vinculada a cada tabela de preco (Item.PriceList), pra saber o
-  //desconto maximo permitido por item na tela de Vender
-  private comissaoPorTabela : { [tabela : string] : Comissao } = {}
+  //desconto maximo permitido por item na tela de Vender. null = carregando; ERRO = falhou.
+  //Falha fechada: enquanto o limite nao chega (ou se nao chegar) o teto e 0.
+  private comissaoPorTabela : { [tabela : string] : Comissao | null | typeof ERRO_COMISSAO } = {}
+
+  /**
+   * Troca de venda futura: desconto acima do teto nao e bloqueado na tela, porque a propria troca
+   * pede o codigo de liberacao (DESCONTO_CONTRATO). Na venda continua bloqueado.
+   */
+  @Input()
+  permiteLiberacao = false
 
   @Input()
   branchId = undefined
@@ -51,14 +61,29 @@ export class ItensComponent implements OnInit {
       return
     this.comissaoPorTabela[tabela] = null
     this.comissaoService.getByIdTabela(Number(tabela)).subscribe({
-      next : (it) => this.comissaoPorTabela[tabela] = it,
-      error : () => this.comissaoPorTabela[tabela] = null
+      next : (it) => this.comissaoPorTabela[tabela] = it ?? ERRO_COMISSAO,
+      //sem o limite o desconto fica bloqueado (antes o teto sumia e liberava tudo); sai do
+      //cache para tentar de novo quando o item for adicionado outra vez
+      error : () => this.comissaoPorTabela[tabela] = ERRO_COMISSAO
     })
   }
 
+  /** Teto (%) do item; 0 enquanto carrega ou se o limite nao pode ser lido. */
   descontoMaximoDoItem(item : Item) : number {
-    const comissao = item?.PriceList ? this.comissaoPorTabela[item.PriceList] : null
-    return comissao?.U_desconto ?? null
+    if(!item?.PriceList)
+      return 0
+    const comissao = this.comissaoPorTabela[item.PriceList]
+    if(!comissao || comissao === ERRO_COMISSAO)
+      return 0
+    return comissao.U_desconto ?? 0
+  }
+
+  limiteIndisponivel(item : Item) : boolean {
+    return !item?.PriceList || this.comissaoPorTabela[item.PriceList] === ERRO_COMISSAO
+  }
+
+  carregandoLimite(item : Item) : boolean {
+    return !!item?.PriceList && this.comissaoPorTabela[item.PriceList] === null
   }
 
   total() : number{
@@ -78,6 +103,23 @@ export class ItensComponent implements OnInit {
   //total) ficava parado no valor calculado quando o item foi adicionado
   quantidadeChange(){
     this.changeItens.emit(this.itens)
+  }
+
+  //o desconto tambem altera o item no lugar: sem o emit a previa da troca nao
+  //fica desatualizada e o confirmar seguia liberado com valores antigos
+  descontoChange(item, $event){
+    item.aplicaDesconto($event)
+    this.changeItens.emit(this.itens)
+  }
+
+  /** Tenta de novo ler o limite das tabelas que falharam. */
+  recarregarLimites(){
+    Object.keys(this.comissaoPorTabela)
+      .filter(tabela => this.comissaoPorTabela[tabela] === ERRO_COMISSAO)
+      .forEach(tabela => {
+        delete this.comissaoPorTabela[tabela]
+        this.carregarComissao(tabela)
+      })
   }
 
   remover(item){

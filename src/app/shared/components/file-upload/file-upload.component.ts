@@ -21,7 +21,13 @@ export class FileUploadComponent {
     @Output()
     filesOutput = new EventEmitter<Array<any>>();
 
+    /** Arquivo escolhido sem clicar em Confirmar: quem envia o formulario inclui, senao ele ficaria de fora sem aviso. */
+    incluirEscolhido(){
+        this.getNewFile();
+    }
+
     getNewFile(){
+        if(!this.currentFile) return;
         if(this.newName){
             var file = this.currentFile;
             var blob = file.slice(0, file.size,this.currentFile.type); 
@@ -35,11 +41,8 @@ export class FileUploadComponent {
     }
 
     selectFile(event) {
-        this.nameSelectedFile = event.target.files[0].name
-        this.currentFile = event.target.files[0];
-    }
-
-    removeFile(index){
-        this.files.splice(index,1);
+        // cancelar a escolha no navegador esvazia o campo
+        this.currentFile = event.target.files[0] ?? null;
+        this.nameSelectedFile = this.currentFile?.name ?? "Escolher arquivo"
     }
 }

@@ -96,10 +96,6 @@ export class PedidosVendaService implements DocumentService{
             );
     }
 
-    searchLocalidade(Code: number): Observable<any> {
-        return this.hppCliente.get(`${this.url}/searchLocality?Code=${Code}`);
-    }
-
     private mapPage(response: { content: any[]; nextLink?: string }): Page<DocumentList> {
         const page = new Page<DocumentList>();
         page.nextLink = response.nextLink ?? '';

@@ -1,5 +1,12 @@
 import { Subject, of, throwError } from 'rxjs';
 import { SimpleChange } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { CommonModule, registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
+import { VendaFutura } from '../../../model/venda/venda-futura';
+import { VendaFuturaService } from '../../../service/venda-futura.service';
+import { PdfService } from '../../../service/pdf.service';
+import { AlertService } from '../../../../shared/service/alert.service';
 import { GerarPdfComponent } from './gerar-pdf.component';
 
 /** Minuta do contrato: forma e parcelamento vem do pedido de origem via /contrato-venda-futura/{id}/negociacao. */
@@ -13,8 +20,6 @@ describe('GerarPdfComponent - dados da negociacao', () => {
   let paginaUnica: Array<boolean>;
   let confirmacoes: Array<string>;
   let confirma: boolean;
-  let clientes: Array<string>;
-  let respostaCliente: () => any;
 
   beforeEach(() => {
     pedidos = [];
@@ -29,10 +34,7 @@ describe('GerarPdfComponent - dados da negociacao', () => {
       error: (msg) => { erros.push(msg); return Promise.resolve(); },
       confirm: (msg) => { confirmacoes.push(msg); return Promise.resolve({ isConfirmed: confirma }); },
     } as any;
-    clientes = [];
-    respostaCliente = () => of(null);
-    const bpService = { get: (cardCode) => { clientes.push(cardCode); return respostaCliente(); } } as any;
-    component = new GerarPdfComponent({ negociacao: (docEntry) => { pedidos.push(docEntry); return resposta(docEntry); } } as any, pdfService, alert, bpService);
+    component = new GerarPdfComponent({ negociacao: (docEntry) => { pedidos.push(docEntry); return resposta(docEntry); } } as any, pdfService, alert);
   });
 
   function abre(docEntry: number) {
@@ -48,6 +50,14 @@ describe('GerarPdfComponent - dados da negociacao', () => {
     expect(pedidos).toEqual([7]);
     expect(component.formaPagamentoTexto).toBe('BOLETO');
     expect(component.parcelamentoTexto).toBe('3 parcelas (30/60/90)');
+  });
+
+  it('negociacao que nao veio pode ser pedida de novo; outra busca ou sair cancela a anterior', () => {
+    resposta = () => throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }));
+    abre(7); expect(component.erroNegociacao).toBeTrue();
+    const lenta = new Subject<any>(); resposta = () => lenta; component.carregaNegociacao(); expect(component.erroNegociacao).toBeFalse(); expect(component.carregandoNegociacao).toBeTrue();
+    const outra = new Subject<any>(); resposta = () => outra; abre(8); expect([lenta.observed, outra.observed]).toEqual([false, true]);
+    component.ngOnDestroy(); expect(outra.observed).toBeFalse();
   });
 
   it('a vista mostra 1 parcela', () => {
@@ -103,12 +113,12 @@ describe('GerarPdfComponent - dados da negociacao', () => {
 
     it('baixa com o numero do contrato e o nome do cliente', async () => {
       abre(1234);
-      component.vendaFutura.U_cardName = 'JOAO DA SILVA';
+      component.vendaFutura.U_cardName = 'CLIENTE DE TESTE';
       component.pdfContent = { nativeElement: document.createElement('div') } as any;
 
       await component.baixarPdf();
 
-      expect(baixados).toEqual(['Minuta de contrato 1234 - JOAO DA SILVA.pdf']);
+      expect(baixados).toEqual(['Minuta de contrato 1234 - CLIENTE DE TESTE.pdf']);
       expect(paginaUnica).toEqual([true]);
       expect(component.gerandoPdf).toBeFalse();
     });
@@ -136,7 +146,7 @@ describe('GerarPdfComponent - dados da negociacao', () => {
     it('erro ao gerar mostra alerta e libera o botao', async () => {
       component = new GerarPdfComponent({ negociacao: () => of(null) } as any,
         { baixarPdfPaginado: () => Promise.reject(new Error('canvas quebrou')) } as any,
-        { error: (msg) => { erros.push(msg); return Promise.resolve(); } } as any, { get: () => of(null) } as any);
+        { error: (msg) => { erros.push(msg); return Promise.resolve(); } } as any);
       component.vendaFutura = { DocEntry: 1, U_cardName: 'X' } as any;
       component.pdfContent = { nativeElement: document.createElement('div') } as any;
 
@@ -157,53 +167,49 @@ describe('GerarPdfComponent - dados da negociacao', () => {
   });
 
   describe('dados do cliente na minuta', () => {
+    // dados inventados: nunca copiar os de um cliente
+    const entrega = { logradouro: 'RUA EXEMPLO', numero: '100', bairro: 'BAIRRO EXEMPLO', cidade: 'CIDADE EXEMPLO', estado: 'RO' };
+    const cliente = { codigo: 'CLI0001', nome: 'CLIENTE DE TESTE', cpfCnpj: '123.456.789-09', enderecoEntrega: entrega };
 
-    function abreContrato(localidade: number = null) {
-      component.vendaFutura = { DocEntry: 1, U_cardCode: 'CLI0001', U_Localidade: localidade } as any;
-      component.ngOnChanges({ vendaFutura: new SimpleChange(null, component.vendaFutura, false) });
+    /** Texto das linhas do cliente na minuta montada: os quatro campos do endereco e o documento. */
+    function minuta(dados: any): string[] {
+      registerLocaleData(localePt, 'pt-BR');
+      TestBed.resetTestingModule().configureTestingModule({ declarations: [GerarPdfComponent], imports: [CommonModule],
+        providers: [{ provide: VendaFuturaService, useValue: { negociacao: () => of(dados) } }, { provide: PdfService, useValue: {} }, { provide: AlertService, useValue: {} }] });
+      const f = TestBed.createComponent(GerarPdfComponent);
+      f.componentRef.setInput('vendaFutura', Object.assign(new VendaFutura(), { DocEntry: 1, U_cardName: 'CLIENTE DE TESTE', AR_CF_LINHACollection: [] })); f.detectChanges();
+      component = f.componentInstance;
+      return [...f.nativeElement.querySelectorAll('.preenchido'), f.nativeElement.querySelector('.footer-left p')].map(e => e.textContent.trim());
     }
+    const branco = (textos: string[]) => textos.map(t => /^(CNPJ\/CPF: )?_+$/.test(t));
 
-    const entrega = (rua: string, localidade: number) => ({ AddressType: 'bo_ShipTo', TypeOfAddress: 'RUA', Street: rua,
-      StreetNo: '10', Block: 'CENTRO', City: 'PORTO VELHO', State: 'RO', U_Localidade: localidade });
-
-    it('busca o cliente do contrato e preenche endereco de entrega e documento', () => {
-      respostaCliente = () => of({ BPFiscalTaxIDCollection: [{ TaxId4: '039.989.282-60' }],
-        BPAddresses: [{ AddressType: 'bo_BillTo', Street: 'COBRANCA' }, entrega('FLORIANO PEIXOTO', 5)] });
-
-      abreContrato();
-
-      expect(clientes).toEqual(['CLI0001']);
-      expect(component.documentoCliente).toBe('039.989.282-60');
-      expect(component.logradouroEntrega).toBe('RUA FLORIANO PEIXOTO');
-      expect(component.enderecoEntrega.StreetNo).toBe('10');
-      expect(component.cidadeEntrega).toBe('PORTO VELHO/RO');
+    it('preenche endereco de entrega e documento com o que veio na negociacao', () => {
+      expect(minuta({ formaPagamento: 'BOLETO', cliente })).toEqual(['RUA EXEMPLO', '100', 'BAIRRO EXEMPLO', 'CIDADE EXEMPLO/RO', 'CNPJ/CPF: 123.456.789-09']);
+      expect(component.erroCliente).toBeFalse();
     });
 
-    it('com mais de uma entrega usa a da localidade do contrato', () => {
-      respostaCliente = () => of({ BPAddresses: [entrega('PRIMEIRA', 5), entrega('DA LOCALIDADE', 9)] });
-
-      abreContrato(9);
-
-      expect(component.logradouroEntrega).toBe('RUA DA LOCALIDADE');
+    it('cada dado que falta no cadastro vira linha em branco, sem aviso de erro', () => {
+      expect(branco(minuta({ cliente: { ...cliente, cpfCnpj: null, enderecoEntrega: null } }))).toEqual([true, true, true, true, true]);
+      expect(component.erroCliente).toBeFalse();
+      const semNumero = minuta({ cliente: { ...cliente, enderecoEntrega: { ...entrega, numero: null, bairro: null, estado: null } } });
+      expect(branco(semNumero)).toEqual([false, true, true, false, false]); expect(semNumero[3]).toBe('CIDADE EXEMPLO');
     });
 
-    it('CNPJ no topo do cadastro tambem vale', () => {
-      respostaCliente = () => of({ TaxId0: '12.345.678/0001-99', BPAddresses: [] });
-
-      abreContrato();
-
-      expect(component.documentoCliente).toBe('12.345.678/0001-99');
-      expect(component.enderecoEntrega).toBeNull();
-      expect(component.logradouroEntrega).toBe('');
+    it('cadastro que nao pode ser lido avisa e deixa em branco, mas o pagamento continua valendo', () => {
+      expect(branco(minuta({ formaPagamento: 'BOLETO', quantidadeParcelas: 1, cliente: null }))).toEqual([true, true, true, true, true]);
+      expect([component.erroCliente, component.erroNegociacao]).toEqual([true, false]);
+      expect(component.formaPagamentoTexto).toBe('BOLETO');
     });
 
-    it('falha ao buscar o cliente deixa os campos em branco, sem erro', () => {
-      respostaCliente = () => throwError(() => new Error('404'));
-
-      abreContrato();
-
-      expect(component.documentoCliente).toBe('');
-      expect(component.cidadeEntrega).toBe('');
+    it('sem acesso ao contrato mostra o motivo do servidor; outra falha pode ser tentada de novo', () => {
+      resposta = () => throwError(() => ({ status: 403, error: { mensagem: 'Contrato de outro vendedor.' } })); abre(7);
+      expect([component.motivoErro, component.semAcesso, component.erroCliente]).toEqual(['Contrato de outro vendedor.', true, false]);
+      resposta = () => throwError(() => ({ status: 403, error: null })); abre(7);
+      expect(component.motivoErro).toBe('Você não tem acesso aos dados deste contrato.');
+      resposta = () => throwError(() => ({ status: 500 })); abre(8);
+      expect([component.motivoErro, component.semAcesso]).toEqual(['Não foi possível carregar os dados do contrato.', false]);
+      resposta = () => of({ cliente }); component.carregaNegociacao();
+      expect([component.motivoErro, component.erroNegociacao]).toEqual(['', false]);
     });
   });
 
@@ -216,21 +222,21 @@ describe('GerarPdfComponent - dados da negociacao', () => {
     }
 
     it('trocar de contrato limpa o cliente anterior, mesmo se o novo nao chegar', () => {
-      respostaCliente = () => of({ TaxId4: '111.111.111-11', BPAddresses: [] });
+      resposta = () => of({ cliente: { cpfCnpj: '111.111.111-11' } });
       contrato(1, 'CLI1');
-      expect(component.documentoCliente).toBe('111.111.111-11');
+      expect(component.negociacao.cliente.cpfCnpj).toBe('111.111.111-11');
 
-      respostaCliente = () => throwError(() => new Error('404'));
+      resposta = () => throwError(() => new Error('404'));
       contrato(2, 'CLI2');
 
-      expect(component.documentoCliente).toBe('');
-      expect(component.carregandoCliente).toBeFalse();
+      expect(component.negociacao).toBeNull();
+      expect(component.carregandoNegociacao).toBeFalse();
     });
 
-    it('nao baixa enquanto carrega negociacao ou cliente', async () => {
+    it('nao baixa enquanto carrega os dados', async () => {
       resposta = () => new Subject<any>().asObservable();
       contrato(1, 'CLI1');
-      expect(component.carregandoDados).toBeTrue();
+      expect(component.carregandoNegociacao).toBeTrue();
 
       await component.baixarPdf();
 
@@ -244,7 +250,7 @@ describe('GerarPdfComponent - dados da negociacao', () => {
 
       confirma = false;
       await component.baixarPdf();
-      expect(confirmacoes).toEqual([GerarPdfComponent.AVISO_SEM_NEGOCIACAO]);
+      expect(confirmacoes).toEqual(['Não foi possível carregar os dados do contrato.\n' + GerarPdfComponent.AVISO_SEM_NEGOCIACAO]);
       expect(baixados).toEqual([]);
 
       confirma = true;

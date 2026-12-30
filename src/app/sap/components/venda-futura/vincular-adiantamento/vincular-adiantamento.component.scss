@@ -1,0 +1,60 @@
+// Altura minima para carregar, falhar e mostrar a previa sem o dialogo pular de tamanho.
+.vinculo { min-height: 20rem; }
+
+.carregando-previa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 19rem;
+}
+
+.table { font-variant-numeric: tabular-nums; }
+
+// Resumo e comparacao usam a mesma largura: os valores terminam na mesma coluna nos dois.
+.tabela-valores {
+  max-width: 28rem;
+
+  tr:first-child > * { border-top: 0; }
+  th { font-weight: normal; padding-left: 0; }
+  .destaque > * { border-top-width: 2px; }
+  .destaque > td { font-weight: bold; }
+}
+
+.tabela-adiantamentos {
+  th, td { vertical-align: top; }
+  thead th { white-space: nowrap; border-bottom-width: 1px; }
+  label { display: block; margin-bottom: 0; }
+  td > label:not(.valor) { font-weight: normal !important; } // o tema poe todo label em negrito
+  .motivos > td { border-top: 0; padding-top: 0; }
+  &:not(.bloqueados) .motivos > td { padding-left: 1.8rem; } // alinhado ao numero, depois da caixa de marcar
+  .active-candidato { background-color: rgba(0, 0, 0, .05); }
+  // ao navegar pelo teclado, a opcao focada nao fica atras da barra de acoes
+  .custom-control-input { scroll-margin-bottom: 8rem; }
+}
+
+// As duas listas usam as mesmas larguras: numero, data e situacao comecam na mesma coluna nas duas.
+@media (min-width: 992px) {
+  .col-numero { width: 11.5rem; }
+  .col-data { width: 7.5rem; }
+}
+
+// Com muitos adiantamentos o dialogo passa da tela: os botoes continuam a vista.
+.acoes-vinculo {
+  position: sticky;
+  bottom: 0;
+  z-index: 2; // acima do .custom-control (1)
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 0;
+  padding: .5rem 0;
+  background-color: #fff;
+}
+
+// Diferenca e motivo ao lado dos botoes; sem espaco, na linha de cima.
+.situacao-vinculo { flex: 1 1 16rem; }
+
+// O tema global pinta "success" de azul; aqui, como nos boletos do contrato, OK e verde.
+.badge-success { background-color: #28a745; color: #fff; }

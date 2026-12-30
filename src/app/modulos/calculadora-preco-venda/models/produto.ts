@@ -248,10 +248,6 @@ export class Produto {
     return new RouteLink(this.ItemCode, null, { id: this.ItemCode });
   }
 
-  getCusto(): number {
-    return this.useCustoSap ? this.CustoMateriaPrimaCurrency : this.getCustoReceitaCurrency();
-  }
-
   getSacoTon(): number {
     return this.ensureMetrics().sacoPorTon;
   }
@@ -339,10 +335,6 @@ export class Produto {
       throw new Error('Soma de comissão+impostos deve ser < 100%.');
     }
     return metrics.precoComRepasseCurrency;
-  }
-
-  basePisCofinsCurrency(): number {
-    return this.precoComRepasseCurrency();
   }
 
   custoComissao(): number {

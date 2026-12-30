@@ -1,4 +1,4 @@
-<label>{{label}}</label>
+<label [attr.id]="idCampo + '-rotulo'" [attr.for]="loading || multiple ? null : idCampo">{{label}}</label>
 <!-- [disable]="it?.value == 'disable'" -->
 @if (loading) {
   <div class="overlay">
@@ -6,12 +6,13 @@
   </div>
 }
 @if (!loading && !multiple) {
-  <select [(ngModel)]="selected" class="form-control"
+  <select [attr.id]="idCampo" [(ngModel)]="selected" class="form-control"
     (change)="onChange($event)">
     <option value="inicial" disabled [selected]="!initialSelect || initialSelect==''">Selecione</option>
     @for (it of options; track trackByOption($index, it)) {
       <option
         [selected]="initialSelect == it.value"
+        [disabled]="!!it.disabled"
         [ngValue]="it.value">
         {{it.description }}
       </option>
@@ -22,6 +23,7 @@
 @if (!loading && multiple) {
   <div class="app-select-multi">
     <button type="button" class="form-control text-left dropdown-toggle app-select-multi-toggle"
+      [attr.id]="idCampo" [attr.aria-labelledby]="idCampo + '-rotulo ' + idCampo" [attr.aria-expanded]="aberto"
       (click)="toggleAberto()">
       {{ resumoSelecao }}
     </button>

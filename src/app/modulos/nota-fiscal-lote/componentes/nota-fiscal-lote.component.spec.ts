@@ -969,9 +969,9 @@ describe('NotaFiscalLoteComponent', () => {
         it('regressao: edita so o nome e o PATCH omite o nomePdf (backend mantem)', () => {
           const { componente, service, modelo } = telaEditar();
           // Resposta no formato da API, sem injetar nomePdf no componente.
-          componente.cessionarias = [{ codigo: '12345678000195', nome: 'Joao', nomePdf: 'JOÃO DA CONCEIÇÃO' }];
+          componente.cessionarias = [{ codigo: '12345678000195', nome: 'Joao', nomePdf: 'FULANO DA CONCEIÇÃO' }];
           componente.editarCessionariaSelecionada();
-          expect(componente.novaCessionaria.nomePdf).toBe('JOÃO DA CONCEIÇÃO');
+          expect(componente.novaCessionaria.nomePdf).toBe('FULANO DA CONCEIÇÃO');
           componente.novaCessionaria.nome = 'Joao Novo';
           componente.salvarCessionaria();
           expect(service.editarCessionaria).toHaveBeenCalledWith('12345678000195', { nome: 'Joao Novo' });
@@ -979,7 +979,7 @@ describe('NotaFiscalLoteComponent', () => {
 
         it('limpar o nomePdf envia null', () => {
           const { componente, service, modelo } = telaEditar();
-          componente.cessionarias = [{ codigo: '12345678000195', nome: 'Joao', nomePdf: 'JOÃO DA CONCEIÇÃO' }];
+          componente.cessionarias = [{ codigo: '12345678000195', nome: 'Joao', nomePdf: 'FULANO DA CONCEIÇÃO' }];
           componente.editarCessionariaSelecionada();
           componente.novaCessionaria.nomePdf = '';
           componente.salvarCessionaria();

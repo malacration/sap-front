@@ -1,9 +1,11 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { AutorizacaoService } from '../../../modulos/sap-shared/_services/autorizacao.service';
 import { AlertService } from '../../../shared/service/alert.service';
 import { Autorizacao } from '../../model/autorizacao';
 import { Column } from '../../../shared/components/table/column.model';
 import { ActionReturn } from '../../../shared/components/action/action.model';
+import { mensagemErroVendaFutura } from '../venda-futura/mensagem-erro';
 
 @Component({
     selector: 'app-autorizacao',
@@ -11,10 +13,14 @@ import { ActionReturn } from '../../../shared/components/action/action.model';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class AutorizacaoComponent implements OnInit {
+export class AutorizacaoComponent implements OnInit, OnDestroy {
 
   loadingPendentes = false
   loadingHistorico = false
+  erroPendentes = ''
+  erroHistorico = ''
+  private leituraPendentes : Subscription
+  private leituraHistorico : Subscription
   pendentes : Array<Autorizacao> = []
   historico : Array<Autorizacao> = []
 
@@ -46,18 +52,36 @@ export class AutorizacaoComponent implements OnInit {
   }
 
   carregar(){
+    this.leituraPendentes?.unsubscribe()
     this.loadingPendentes = true
-    this.service.getPendentes().subscribe({
+    this.erroPendentes = ''
+    this.leituraPendentes = this.service.getPendentes().subscribe({
       next : (it) => { this.pendentes = it; this.loadingPendentes = false },
-      error : (e) => { this.loadingPendentes = false; this.alert.error(this.mensagemErro(e)) }
+      error : (e) => {
+        this.loadingPendentes = false
+        //a lista antiga ainda mostraria o que acabou de ser decidido
+        this.pendentes = []
+        this.erroPendentes = mensagemErroVendaFutura(e, 'Não foi possível carregar as autorizações pendentes.')
+      }
     })
   }
 
+  //sem isto a consulta seguiria repetindo depois de sair da tela
+  ngOnDestroy(): void {
+    this.leituraHistorico?.unsubscribe()
+    this.leituraPendentes?.unsubscribe()
+  }
+
   carregarHistorico(){
+    this.leituraHistorico?.unsubscribe()
     this.loadingHistorico = true
-    this.service.getTodas().subscribe({
+    this.erroHistorico = ''
+    this.leituraHistorico = this.service.getTodas().subscribe({
       next : (it) => { this.historico = it; this.loadingHistorico = false },
-      error : (e) => { this.loadingHistorico = false; this.alert.error(this.mensagemErro(e)) }
+      error : (e) => {
+        this.loadingHistorico = false
+        this.erroHistorico = mensagemErroVendaFutura(e, 'Não foi possível carregar o histórico de autorizações.')
+      }
     })
   }
 

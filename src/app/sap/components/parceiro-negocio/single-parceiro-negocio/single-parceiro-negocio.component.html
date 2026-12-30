@@ -3,7 +3,9 @@
   <div class="card card-primary">
     <div class="card-header">
       <h3 class="card-title"><b>Detalhes do Parceiro de Négocios</b></h3>
-      <div class="card-tools"></div>
+      <div class="card-tools">
+        <app-link-atualizacao-cadastral [cliente]="selected"></app-link-atualizacao-cadastral>
+      </div>
     </div>
     <div class="card-body">
       <dl class="row">
@@ -333,6 +335,7 @@
               }
             </app-tab>
 
+            @if (mostraContratos) {
             <app-tab tabTitle="Contrato Venda Futura" [active]="false">
               @if (abasCarregadas.contratosVendaFutura) {
                 <form class="container-fluid px-0 mb-3" (ngSubmit)="loadContratosVendaFutura()" autocomplete="off">
@@ -400,7 +403,7 @@
                           </td>
                         </tr>
                       }
-                      @if (!contratosVendaFuturaLoading && contratosVendaFutura.length == 0) {
+                      @if (!contratosVendaFuturaLoading && !erroContratos && contratosVendaFutura.length == 0) {
                         <tr>
                           <td colspan="8" class="text-center text-muted">Nenhum contrato encontrado.</td>
                         </tr>
@@ -408,6 +411,11 @@
                     </tbody>
                   </table>
                 </div>
+                @if (erroContratos) {
+                  <div class="alert alert-danger erro-contratos" role="alert">{{ erroContratos }}
+                    <button type="button" class="btn btn-sm btn-light" (click)="loadContratosVendaFutura()">Tentar novamente</button>
+                  </div>
+                }
                 @if (contratoDetalhe) {
                   <div class="card card-outline card-info mt-3">
                     <div class="card-header">
@@ -442,10 +450,11 @@
                     </div>
                   </div>
                 }
-                @if (!contratosVendaFuturaLoading && contratosVendaFuturaPage?.nextLink) {
+                @if (!contratosVendaFuturaLoading && !erroContratos && contratosVendaFuturaPage?.nextLink) {
                   <div class="text-center mt-2">
+                    @if (erroMaisContratos) { <div class="text-danger mb-2 erro-mais-contratos" role="alert">{{ erroMaisContratos }}</div> }
                     <button class="btn btn-primary" (click)="carregarMaisContratosVendaFutura()">
-                      Carregar Mais
+                      {{ erroMaisContratos ? 'Tentar novamente' : 'Carregar Mais' }}
                       <i class="far fa-plus-square"></i>
                     </button>
                   </div>
@@ -457,6 +466,7 @@
                 }
               }
             </app-tab>
+            }
 
             <app-tab tabTitle="Contas a Receber" [active]="false">
               @if (abasCarregadas.contasReceber) {
@@ -529,9 +539,11 @@
     <div class="text-center p-2">
       <p class="mb-2">Escaneie o QR Code abaixo:</p>
       <div class="mb-2">
-        <div class="font-weight-bold">
-          Total: {{ qrCodeData.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-        </div>
+        @if (qrCodeData.total != null) {
+          <div class="font-weight-bold">
+            Total: {{ qrCodeData.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+          </div>
+        }
         @if (qrCodeData.juros && qrCodeData.juros > 0) {
           <div>
             <small class="text-muted">
@@ -581,42 +593,7 @@
 
   <app-modal #modalPagamentoPix [title]="'Status do Pagamento PIX'" modalSize="lg">
     @if (pagamentoPixData) {
-      <div class="p-2">
-        <div class="mb-1"><strong>TxId:</strong> {{ pagamentoPixData.txId }}</div>
-        <div class="mb-1">
-          <strong>Status:</strong>
-          <span [ngClass]="pagamentoPixData.paid ? 'text-success' : 'text-warning'">
-            {{ pagamentoPixData.paid ? 'Pago' : 'Pendente' }}
-          </span>
-        </div>
-        <div class="mb-1">
-          <strong>Valor original:</strong>
-          @if (pagamentoPixData.originalAmount != null) {
-            <span>
-              {{ pagamentoPixData.originalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-            </span>
-          } @else {
-            -
-          }
-        </div>
-        @if (pagamentoPixData.receivedAmount != null) {
-          <div class="mb-1">
-            <strong>Valor recebido:</strong>
-            {{ pagamentoPixData.receivedAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-          </div>
-        }
-        <div class="mb-1">
-          <strong>Data do pagamento:</strong>
-          @if (pagamentoPixData.paymentDate) {
-            <span>
-              {{ pagamentoPixData.paymentDate | date:'dd/MM/yyyy HH:mm' }}
-            </span>
-          } @else {
-            -
-          }
-        </div>
-        <div class="mb-1"><strong>Tipo:</strong> {{ pagamentoPixData.paymentType }}</div>
-      </div>
+      <app-status-pagamento-pix [pagamento]="pagamentoPixData"></app-status-pagamento-pix>
     }
   </app-modal>
 

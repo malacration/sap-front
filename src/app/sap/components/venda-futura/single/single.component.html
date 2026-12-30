@@ -1,51 +1,71 @@
+<!-- O PDF do boleto e uma acao so: as abas Adiantamentos e Boletos usam este mesmo botao. -->
+<ng-template #botaoBoletoPdf let-adiantamento="adiantamento" let-boletoBanco="boletoBanco">
+  @let descricao = descricaoBoletoPdf(adiantamento, boletoBanco);
+  <button type="button" class="btn btn-xs btn-outline-secondary boleto-pdf" [disabled]="!!pdfEmDownload"
+    [title]="descricao" [attr.aria-label]="descricao" [attr.aria-busy]="pdfEmDownload === pixKey(adiantamento)"
+    (click)="downloadBoletoPdf(adiantamento)">
+    <i class="fas" [ngClass]="pdfEmDownload === pixKey(adiantamento) ? 'fa-sync-alt fa-spin' : 'fa-file-pdf'" aria-hidden="true"></i>
+    Boleto em PDF
+  </button>
+</ng-template>
+
 <br>
   <section class="content">
     <div class="card card-primary">
       <div class="card-header">
         <h3 class="card-title">
           <b>Detalhe do contrato da venda futura</b>
-          <span class="badge badge-pill ml-2" style="font-size: 0.8rem;"
-                    [ngClass]="{
-                        'badge-info': selected.U_status === 'aberto',
-                        'badge-warning': selected.U_status === 'entregue',
-                        'badge-success': selected.U_status === 'concluido',
-                        'badge-danger': selected.U_status === 'cancelado'
-                    }">
-            {{ selected.statusLabel }}
-          </span>
+          <span class="badge badge-pill ml-2 {{ selected.statusClasse }}">{{ selected.statusLabel }}</span>
+          @if (saldoDevolvido > 0) {
+            <span class="badge badge-pill badge-light ml-1 saldo-devolvido" style="font-size: 0.8rem;"
+              title="Há quantidade disponível neste contrato. O status é revisto pelo sistema.">
+              com saldo disponível: {{ saldoDevolvidoLabel }}
+            </span>
+          }
         </h3>
-        <div class="card-tools float-right d-flex align-items-center">
+        <div class="card-tools float-right d-flex flex-wrap align-items-center">
+          @if (pode('mapaRelacoes')) {
           <app-mapa-relacoes-modal-button
             [tipo]="'contrato'"
             [docEntry]="$safeNavigationMigration(selected?.DocEntry)"
-            [buttonClass]="'btn-outline-light'"
+            [buttonClass]="'btn-light'"
             [label]="'Mapa de Relações'">
           </app-mapa-relacoes-modal-button>
-          <!-- spinner sempre ocupa o espaco (visibility, nao *ngIf) pra nao empurrar os
-          botoes ao lado quando aparece/some -->
-          <i class="fas fa-sync-alt fa-spin text-white mr-2"
-          [style.visibility]="(loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes) ? 'visible' : 'hidden'"></i>
-
+          }
           <!-- Financeiro -->
+          @if (temMenuFinanceiro) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
-            <button type="button" class="btn btn-success dropdown-toggle"
-              [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('financeiro')">
+            <button type="button" class="btn btn-light dropdown-toggle"
+              [attr.aria-expanded]="menuAberto === 'financeiro'" (click)="toggleMenu('financeiro')">
               <i class="fa-solid fa-coins"></i> Financeiro
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'financeiro'">
-              <button class="dropdown-item" type="button" [disabled]="loadingCriaBoletos"
-                (click)="menuAberto = null; confirmEmitirBoletos()">
-                @if (!loadingCriaBoletos) {
-                  <i class="fa-solid fa-barcode"></i>
-                }
-                @if (loadingCriaBoletos) {
-                  <i class="fas fa-sync-alt fa-spin"></i>
-                }
-                {{ loadingCriaBoletos ? 'Emitindo...' : 'Emitir Boletos' }}
-              </button>
-              @if (podeGerarPix) {
-                <button class="dropdown-item" type="button" [disabled]="gerarPixLoading"
-                  (click)="menuAberto = null; gerarPixContrato(true)">
+              @if (podeEmitirAdiantamentos) {
+              <!-- span com o title: botao desabilitado nao dispara o tooltip em todo navegador -->
+              <span class="d-block" [title]="motivoBloqueioEncerrado">
+                <button class="dropdown-item gerar-adiantamentos" type="button"
+                  [disabled]="loadingCriaBoletos || (contratoEncerrado && !temEmissaoPendente)"
+                  (click)="fecharMenuDoItem($event); confirmEmitirBoletos()">
+                  @if (!loadingCriaBoletos) {
+                    <i class="fa-solid fa-barcode"></i>
+                  }
+                  @if (loadingCriaBoletos) {
+                    <i class="fas fa-sync-alt fa-spin"></i>
+                  }
+                  {{ loadingCriaBoletos ? (faseEmissao === 'GERANDO' ? 'Gerando...' : 'Conferindo...') : temEmissaoPendente ? 'Retomar emissão' : 'Gerar adiantamentos' }}
+                </button>
+              </span>
+              }
+              @if (podeVerPendentesBaixa) {
+                <button class="dropdown-item" type="button" [disabled]="equalizando || contratoEncerrado" [title]="motivoBloqueioEncerrado"
+                  (click)="fecharMenuDoItem($event); equalizarTitulos()">
+                  <i class="fas" [ngClass]="equalizando ? 'fa-sync-alt fa-spin' : 'fa-scale-balanced'"></i>
+                  {{ consultandoEqualizacao ? 'Consultando...' : equalizando ? 'Equalizando...' : 'Equalizar títulos financeiros' }}
+                </button>
+              }
+              @if (podeGerarPix && pode('gerarPix')) {
+                <button class="dropdown-item" type="button" [disabled]="gerarPixLoading || contratoEncerrado"
+                  (click)="fecharMenuDoItem($event); confirmarGerarPix(true)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.emitir"></i>
                   }
@@ -57,8 +77,8 @@
               }
               @if (podeGerarPix && autorizadoPixSemJuros) {
                 <button class="dropdown-item" type="button"
-                  [disabled]="gerarPixLoading"
-                  (click)="menuAberto = null; gerarPixContrato(false)">
+                  [disabled]="gerarPixLoading || contratoEncerrado"
+                  (click)="fecharMenuDoItem($event); confirmarGerarPix(false)">
                   @if (!gerarPixLoading) {
                     <i [ngClass]="icons.pix.semJuros"></i>
                   }
@@ -68,49 +88,110 @@
                   {{ gerarPixLoading ? 'Gerando PIX...' : 'Gerar PIX (Sem Juros)' }}
                 </button>
               }
+              @if (podeGerirAdiantamentos) {
+                <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado"
+                  (click)="fecharMenuDoItem($event); openModalVincularAdiantamento()">
+                  <i class="fa-solid fa-link"></i> Vincular / substituir adiantamento
+                </button>
+              }
             </div>
           </div>
+          }
 
           <!-- Produtos -->
+          @if (respondePeloContrato) {
           <div class="btn-group btn-group-sm acoes-dropdown mr-2">
-            <button type="button" class="btn btn-info dropdown-toggle"
-              [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('produtos')">
+            <button type="button" class="btn btn-light dropdown-toggle"
+              [disabled]="loadingSaldo || erroSaldo" [attr.aria-expanded]="menuAberto === 'produtos'" (click)="toggleMenu('produtos')">
               <i class="fa-solid fa-boxes-stacked"></i> Produtos
             </button>
             <div class="dropdown-menu" [class.show]="menuAberto === 'produtos'">
-              <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalRetirada()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="fecharMenuDoItem($event); openModalRetirada()">
                 <i class="fa-solid fa-box-open"></i> Retirar
               </button>
-              <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalTroca()">
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="fecharMenuDoItem($event); openModalTroca()">
                 <i class="fa-solid fa-right-left"></i> Troca
               </button>
             </div>
           </div>
+          }
 
           <!-- Minutar Contrato -->
-          <button (click)="abrirModalPreview()" type="button" class="btn btn-warning btn-sm mr-2"
-            [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes">
-            <i class="fa-solid fa-file-lines"></i> Minutar Contrato
+          <button (click)="abrirModalPreview()" type="button" class="btn btn-light btn-sm mr-2">
+            <i class="fa-solid fa-file-lines"></i> Minuta do contrato
           </button>
 
           <!-- Reversões -->
+          @if (pode('vincularDevolucao') || respondePeloContrato) {
           <div class="btn-group btn-group-sm acoes-dropdown">
             <button type="button" class="btn btn-danger dropdown-toggle"
-              [disabled]="loadingEntregas || loadingBoletos || loadingPedidos || loadingPendentes" (click)="toggleMenu('reversoes')">
+              [attr.aria-expanded]="menuAberto === 'reversoes'" (click)="toggleMenu('reversoes')">
               <i class="fa-solid fa-rotate-left"></i> Reversões
             </button>
             <div class="dropdown-menu dropdown-menu-right" [class.show]="menuAberto === 'reversoes'">
-              <button class="dropdown-item" type="button" (click)="menuAberto = null; openModalVincularDevolucao()">
+              @if (pode('vincularDevolucao')) {
+              <button class="dropdown-item" type="button" [disabled]="contratoEncerrado" [title]="motivoBloqueioEncerrado" (click)="fecharMenuDoItem($event); openModalVincularDevolucao()">
                 <i class="fa-solid fa-link"></i> Vincular Devolução
               </button>
-              <button class="dropdown-item text-danger" type="button" (click)="menuAberto = null; encerrarContrato()">
-                <i class="fa-solid fa-ban"></i> Cancelar Contrato
-              </button>
+              }
+              @if (respondePeloContrato) {
+              <span class="d-block" [title]="motivoBloqueioEncerrado">
+                <button class="dropdown-item cancelar-contrato" type="button"
+                  [class.text-danger]="!contratoEncerrado"
+                  [disabled]="contratoEncerrado || encerrando"
+                  (click)="fecharMenuDoItem($event); encerrarContrato()">
+                  <i class="fas" [ngClass]="encerrando ? 'fa-sync-alt fa-spin' : 'fa-ban'"></i>
+                  {{ consultandoEncerramento ? 'Consultando...' : encerrando ? 'Cancelando...' : 'Cancelar Contrato' }}
+                </button>
+              </span>
+              }
             </div>
           </div>
+          }
         </div>
       </div>
       <div class="card-body">
+        @for (aviso of vencidos; track aviso.nome) {
+          <div class="alert alert-warning envio-vencido" role="alert">
+            {{ aviso.texto }}
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="cienteDoVencido(aviso.nome)">Entendi</button>
+          </div>
+        }
+        @if (erroContrato) {
+          <div class="alert alert-danger erro-contrato" role="alert">
+            Não foi possível atualizar o contrato: o status e os itens na tela podem ser os de antes da operação.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="recarregar()">Tentar novamente</button>
+          </div>
+        }
+        @if (emissaoDemorou) {
+          <div class="alert alert-warning emissao-demorou" role="alert">
+            A consulta dos adiantamentos está demorando mais que o normal. Nenhuma emissão foi iniciada agora.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="confirmEmitirBoletos()">Tentar novamente</button>
+          </div>
+        }
+        @if (erroEqualizacao) {
+          <div class="alert alert-danger erro-equalizacao" role="alert">
+            {{ erroEqualizacao }}
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="equalizarTitulos()">Tentar novamente</button>
+          </div>
+        }
+        @if (consultandoEqualizacao) {
+          <div class="alert alert-info consulta-equalizacao" role="status">
+            <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando os títulos do contrato...
+          </div>
+        }
+        @if (consultandoEncerramento) {
+          <div class="alert alert-info consulta-encerramento" role="status">
+            <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando se o contrato pode ser cancelado...
+          </div>
+        }
+        @if (encerramentoDemorou) {
+          <div class="alert alert-warning encerramento-demorou" role="alert">
+            A consulta do cancelamento está demorando mais que o normal. Nada foi cancelado.
+            <button type="button" class="btn btn-sm btn-light ml-2" (click)="encerrarContrato()">Tentar novamente</button>
+          </div>
+        }
+        <app-resumo-contrato [contrato]="selected.DocEntry"></app-resumo-contrato>
         <dl class="row">
           <dt class="col-sm-3">Número do Contrato:</dt>
           <dd class="col-sm-3">
@@ -132,14 +213,19 @@
               [queryParams]="{ id: selected.U_orderDocEntry }">
             </app-sap-link-button>
           </dd>
-          <dt class="col-sm-3">Entry Pedido:</dt>
-          <dd class="col-sm-3">
-            <app-sap-link-button
-              [label]="selected.U_orderDocEntry"
-              [sapRouterLink]="'/venda/pedidos-venda'"
-              [queryParams]="{ id: selected.U_orderDocEntry }">
-            </app-sap-link-button>
-          </dd>
+          @if (podeVerDocEntryPedido) {
+            <dt class="col-sm-3">Nº interno do pedido (DocEntry):</dt>
+            <dd class="col-sm-3">
+              <app-sap-link-button
+                [label]="selected.U_orderDocEntry"
+                [sapRouterLink]="'/venda/pedidos-venda'"
+                [queryParams]="{ id: selected.U_orderDocEntry }">
+              </app-sap-link-button>
+            </dd>
+          } @else {
+            <dt class="col-sm-3"></dt>
+            <dd class="col-sm-3"></dd>
+          }
 
           <dt class="col-sm-3">Código do Cliente:</dt>
           <dd class="col-sm-3">
@@ -152,78 +238,95 @@
           <dd class="col-sm-3">
             <app-sap-link-button
               [label]="selected.U_cardName"
+              [quebrarTexto]="true"
               [sapRouterLink]="'/clientes/parceiro-negocio/' + selected.U_cardCode">
             </app-sap-link-button>
           </dd>
 
           <dt class="col-sm-3">Vendedor:</dt>
-          <dd class="col-sm-9">{{ selected.SalesEmployeeName }}</dd>
+          <dd class="col-sm-3">{{ selected.SalesEmployeeName }}</dd>
+          <dt class="col-sm-3">Data de Criação:</dt>
+          <dd class="col-sm-3">{{ selected.dataCriacao }}</dd>
 
           <dt class="col-sm-3">Condição de Pagamento:</dt>
           <dd class="col-sm-9">{{ selected.condicaoPagamentoLabel }}</dd>
 
-          <dt class="col-sm-3">Valor do Frete:</dt>
-          <dd class="col-sm-9">{{ selected.frete }}</dd>
-
-          <dt class="col-sm-3">Valor Total:</dt>
-          <dd class="col-sm-9">
-            @if (selected.itensLoading) {
-              <i class="fas fa-sync-alt fa-spin text-secondary mr-1"></i>
-            }
-            @if (!selected.itensLoading) {
-              <span>{{ selected.totalCurrency }}</span>
-            }
-          </dd>
-
-          <dt class="col-sm-3">Data de Criação:</dt>
-          <dd class="col-sm-9">{{ selected.dataCriacao }}</dd>
-
           <dd class="col-sm">
+            @let alertas = alertasBoletosBanco;
+            @if (alertas.length) {
+              <div class="alert alert-warning avisos-boletos-banco" role="alert">
+                <strong><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Boletos ativos com adiantamento devolvido ou cancelado</strong>
+                @if (loadingBoletosBanco || erroBoletosBanco) {
+                  <p class="mb-1">Identificados na última consulta:</p>
+                }
+                <ul class="pl-4 my-1">
+                  @for (boleto of alertas; track boleto.id) {
+                    <li>Boleto nº {{ boleto.nossoNumero || boleto.id }} · adiantamento nº {{ boleto.adiantamentoNum ?? boleto.adiantamento }}@if (boleto.parcela != null) { · parcela {{ boleto.parcela }} }@if (cancelamentoPedido(boleto)) { · cancelamento já pedido, aguardando a confirmação do banco }</li>
+                  }
+                </ul>
+                @if (pedidoDeCancelamento(alertas); as pedido) { <p class="mb-0">{{ pedido }}</p> }
+              </div>
+            }
             <app-tabs>
-              <app-tab tabTitle="Produtos" [active]="true">
-                @if (loadingEntregas) {
+              <app-tab tabTitle="Produtos" [carregando]="loadingSaldo" [active]="true">
+                @if (erroSaldo) { <div class="alert alert-danger">Não foi possível carregar o saldo. <button type="button" class="btn btn-sm btn-light" (click)="carregarSaldo()">Tentar novamente</button></div> }
+                @if (loadingSaldo) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando produtos...</p>
                   </div>
                 }
-                @if (!loadingEntregas) {
+                @if (!loadingSaldo && !erroSaldo) {
                   <app-table
-                    [content]="$safeNavigationMigration(selected?.AR_CF_LINHACollection)"
+                    [content]="$safeNavigationMigration(selected?.produtos)"
                     [definition]="definition"
                     (actionOutput)="action($event)">
                   </app-table>
                 }
               </app-tab>
 
-              <app-tab tabTitle="Pedidos">
+              <app-tab tabTitle="Pedidos" [carregando]="loadingPedidos">
+                @if (erroPedidos) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarPedidos()">Tentar novamente</button></div> }
                 @if (loadingPedidos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando pedidos...</p>
                   </div>
                 }
-                @if (!loadingPedidos) {
+                @if (!loadingPedidos && !erroPedidos) {
+                  @if (!pedidos.length) { <p class="text-muted">Nenhum pedido encontrado.</p> }
                   <app-table
                     [content]="pedidos"
-                    [definition]="documentDefinition">
+                    [definition]="pedidoDefinition">
                   </app-table>
                 }
               </app-tab>
 
-              <app-tab tabTitle="Boletos">
+              <app-tab tabTitle="Adiantamentos" [carregando]="loadingBoletos">
+                @if (erroBoletos) {
+                  <div class="alert alert-danger erro-adiantamentos" role="alert">
+                    Não foi possível carregar os adiantamentos.
+                    @if (boletos.length) { A lista abaixo é da última consulta. }
+                    <button type="button" class="btn btn-sm btn-light" (click)="carregarBoletos()">Tentar novamente</button>
+                  </div>
+                }
+                @if (atualizandoBoletos) {
+                  <p class="small text-muted mb-2 atualizando-adiantamentos" role="status">
+                    <i class="fas fa-sync-alt fa-spin mr-1" aria-hidden="true"></i> Atualizando...
+                  </p>
+                }
                 @if (loadingBoletos) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
-                    <p class="mt-2 text-muted small">Carregando boletos...</p>
+                    <p class="mt-2 text-muted small">Carregando adiantamentos...</p>
                   </div>
                 }
 
-                @if (!loadingBoletos) {
+                @if (!loadingBoletos && (!erroBoletos || boletos.length)) {
                   @if (boletos.length === 0) {
                     <div class="text-center text-muted py-4">
                       <i class="fas fa-file-invoice fa-2x mb-2"></i>
-                      <p>Nenhum boleto encontrado.</p>
+                      <p>Nenhum adiantamento encontrado.</p>
                     </div>
                   }
                   @for (boleto of boletos; track boleto; let i = $index) {
@@ -245,6 +348,12 @@
                                 Recebido: {{ boleto.PaidToDate | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                               </small>
                             }
+                            @if (mostraUso(boleto, i)) {
+                              <small class="d-block text-muted uso-adiantamento">
+                                Utilizado: {{ boleto.ValorUsado | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                                · Disponível: {{ boleto.ValorDisponivel | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                              </small>
+                            }
                           </div>
                           <div class="col text-right">
                             <div class="font-weight-bold">
@@ -261,10 +370,29 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
+                            <div class="acoes-adiantamento">
+                              @if (boletoComPdf(boleto); as boletoBanco) {
+                                <span class="d-flex mt-1">
+                                  <ng-container *ngTemplateOutlet="botaoBoletoPdf; context: { adiantamento: boleto, boletoBanco }"></ng-container>
+                                </span>
+                              }
+                              @if (!erroBoletos && podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
+                                <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
+                                  [disabled]="devolvendoAdiantamento === boleto.DocEntry"
+                                  (click)="devolverAdiantamento(boleto)">
+                                  @if (devolvendoAdiantamento === boleto.DocEntry) {
+                                    <i class="fas fa-sync-alt fa-spin"></i>
+                                  } @else {
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                  }
+                                  Devolver
+                                </button>
+                              }
+                            </div>
                           </div>
                         </div>
                       </div>
-                      @if (possuiPix(boleto)) {
+                      @if (!erroBoletos && possuiPix(boleto)) {
                         <div class="card-body">
                           <!-- Com PIX -->
                           <div>
@@ -273,6 +401,10 @@
                                 <app-qrcode [value]="boleto.U_QrCodePix || ''" [size]="160"></app-qrcode>
                               </div>
                               <div class="col">
+                                @if (boleto.ValorCobradoPix != null) {
+                                  <p class="mb-1">Valor cobrado pelo PIX:
+                                    <strong class="text-nowrap">{{ boleto.ValorCobradoPix | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></p>
+                                }
                                 <p class="text-muted small mb-1">Copia e Cola</p>
                                 <div class="input-group mb-2">
                                   <input type="text" class="form-control form-control-sm"
@@ -298,6 +430,7 @@
                                   </div>
                                 }
                                 <div class="d-flex gap-2">
+                                  @if (pode('consultarPix')) {
                                   <button type="button"
                                     class="btn btn-sm btn-outline-info mr-2"
                                     [disabled]="isConsultando(boleto)"
@@ -310,6 +443,7 @@
                                     }
                                     {{ isConsultando(boleto) ? 'Consultando...' : 'Consultar Pagamento' }}
                                   </button>
+                                  }
                                   @if (boleto.U_pix_link) {
                                     <button
                                       type="button"
@@ -330,14 +464,94 @@
                 }
               </app-tab>
 
-              <app-tab tabTitle="Entregas">
+              <app-tab tabTitle="Boletos" [carregando]="loadingBoletosBanco">
+                <div class="boletos-banco">
+                  <div class="boletos-banco-barra">
+                    <p class="text-muted mb-0">Aqui ficam os boletos do banco. Consulte os adiantamentos na aba <strong>Adiantamentos</strong>.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap atualizar-boletos-banco"
+                      [disabled]="loadingBoletosBanco" (click)="carregarBoletosBanco()">
+                      <i class="fas fa-sync-alt" [class.fa-spin]="loadingBoletosBanco" aria-hidden="true"></i> Atualizar
+                    </button>
+                  </div>
+                  @if (loadingBoletosBanco) {
+                    <div class="tab-loading" role="status">
+                      <i class="fas fa-2x fa-sync-alt fa-spin text-secondary" aria-hidden="true"></i>
+                      <p class="mt-2 text-muted small mb-0">Carregando boletos...</p>
+                    </div>
+                  } @else if (erroBoletosBanco) {
+                    <div class="alert alert-danger mb-0 erro-boletos-banco" role="alert">
+                      {{ erroBoletosBanco }}
+                      <button type="button" class="btn btn-sm btn-light ml-2" (click)="carregarBoletosBanco()">Tentar novamente</button>
+                    </div>
+                  } @else if (boletosBanco; as boletos) {
+                    @if (boletos.length === 0) {
+                      <div class="text-center text-muted py-4 sem-boletos-banco">
+                        <i class="fas fa-barcode fa-2x mb-2" aria-hidden="true"></i>
+                        <p class="font-weight-bold mb-1">Nenhum boleto emitido para este contrato.</p>
+                        <p class="mb-0">A cobrança emite o boleto depois que o adiantamento é gerado.</p>
+                      </div>
+                    } @else {
+                      <ul class="list-unstyled mb-0">
+                        @for (boleto of boletos; track boleto.id) {
+                          <li class="card boleto-banco-card" [class.boleto-banco-cancelado]="boletoCancelado(boleto)"
+                            [class.boleto-banco-alerta]="boletoEmRisco(boleto)">
+                            <div class="boleto-banco-cabecalho">
+                              <div class="boleto-banco-identificacao">
+                                <h6 class="mb-0 font-weight-bold">Boleto nº {{ boleto.nossoNumero || boleto.id }}</h6>
+                                <span class="boleto-banco-status">{{ boleto.status?.trim() || 'Status indisponível' }}</span>
+                              </div>
+                              <strong class="boleto-banco-valor text-right text-nowrap">
+                                {{ (boleto.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR') ?? '—' }}
+                              </strong>
+                            </div>
+                            <dl class="boleto-banco-dados">
+                              <div>
+                                <dt>Adiantamento</dt>
+                                <dd>Nº {{ boleto.adiantamentoNum ?? boleto.adiantamento }}@if (boleto.parcela != null) { · parcela {{ boleto.parcela }} }</dd>
+                              </div>
+                              <div>
+                                <dt>Vencimento</dt>
+                                <dd>{{ dataCurta(boleto.vencimento) }}</dd>
+                              </div>
+                              @if (boleto.situacao) {
+                                <div class="boleto-banco-secundario">
+                                  <dt>Situação</dt>
+                                  <dd>{{ boleto.situacao }}</dd>
+                                </div>
+                              }
+                              @if (boleto.ocorrencia) {
+                                <div class="boleto-banco-secundario">
+                                  <dt>Última ocorrência</dt>
+                                  <dd>{{ dataCurta(boleto.ocorrencia) }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (boleto.adiantamentoDesfeito) {
+                              <small class="boleto-banco-nota">Adiantamento devolvido ou cancelado</small>
+                            }
+                            @if (adiantamentoDoPdf(boleto); as adiantamento) {
+                              <div class="boleto-banco-acao">
+                                <ng-container *ngTemplateOutlet="botaoBoletoPdf; context: { adiantamento, boletoBanco: boleto }"></ng-container>
+                              </div>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  }
+                </div>
+              </app-tab>
+
+              <app-tab tabTitle="Entregas" [carregando]="loadingEntregas">
+                @if (erroEntregas) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarEntregas()">Tentar novamente</button></div> }
                 @if (loadingEntregas) {
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando entregas...</p>
                   </div>
                 }
-                @if (!loadingEntregas) {
+                @if (!loadingEntregas && !erroEntregas) {
+                  @if (!entregas.length) { <p class="text-muted">Nenhuma entrega encontrada.</p> }
                   <app-table
                     [content]="entregas"
                     [definition]="documentDefinition"
@@ -347,14 +561,15 @@
               </app-tab>
 
               @if (podeVerPendentesBaixa) {
-                <app-tab tabTitle="Pendentes de Baixa">
+                <app-tab tabTitle="Pendentes de Baixa" [carregando]="loadingPendentes">
+                @if (erroPendentes) { <div class="alert alert-danger">Não foi possível carregar. <button type="button" class="btn btn-sm btn-light" (click)="carregarPendentesBaixa()">Tentar novamente</button></div> }
                   @if (loadingPendentes) {
                     <div class="tab-loading">
                       <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                       <p class="mt-2 text-muted small">Carregando pendências...</p>
                     </div>
                   }
-                  @if (!loadingPendentes) {
+                  @if (!loadingPendentes && !erroPendentes) {
                     @if (pendentesBaixa.length === 0) {
                       <div class="text-center text-muted py-4">
                         <i class="fas fa-check-circle fa-2x mb-2"></i>
@@ -369,8 +584,16 @@
                       </app-table>
                     }
                   }
+                  <app-sobras-adiantamento [idContrato]="selected?.DocEntry"></app-sobras-adiantamento>
                 </app-tab>
               }
+
+              <!-- Consulta so ao abrir a aba: quem ve o contrato nem sempre pode ver o historico. -->
+              <app-tab tabTitle="Histórico" #abaHistorico>
+                @if (abaHistorico.active) {
+                  <app-historico-contrato [idContrato]="selected?.DocEntry"></app-historico-contrato>
+                }
+              </app-tab>
 
             </app-tabs>
           </dd>
@@ -379,49 +602,61 @@
       <div class="card-footer">
         <button type="button" class="btn btn-secondary" (click)="voltar()">Voltar</button>
       </div>
-      @if (loadingCriaBoletos) {
-        <div class="overlay d-flex align-items-center justify-content-center flex-column">
+      @if (loadingCriaBoletos && faseEmissao !== 'CONFIRMANDO') {
+        <div class="overlay overlay-emissao d-flex align-items-center justify-content-center flex-column">
           <i class="fas fa-3x fa-sync-alt fa-spin"></i>
-          <p class="mt-3">Emitindo boletos, aguarde...</p>
+          <p class="mt-3">{{ faseEmissao === 'GERANDO' ? 'Gerando adiantamentos, aguarde...' : 'Conferindo os adiantamentos do contrato...' }}</p>
         </div>
       }
       @if (gerarPixLoading) {
         <div class="overlay d-flex align-items-center justify-content-center flex-column">
           <i class="fa-3x fa-pulse" [ngClass]="icons.pix.emitir"></i>
           <i class="fas fa-sync-alt fa-spin mt-2"></i>
-          <p class="mt-3">Gerando PIX para os boletos, aguarde...</p>
+          <p class="mt-3">Gerando PIX para os adiantamentos, aguarde...</p>
         </div>
       }
     </div>
   </section>
 
-  <app-modal #retirada [title]="'Retirada de Produtos'">
-    <app-venda-futura-retirada
-      [vendaFutura]="selected"
-      (retirados)="closeModal($event)"
-      (eventoRetirou)="ngOnInit()">
-    </app-venda-futura-retirada>
+  <app-devolucao-entrega #devolucaoEntrega (concluida)="recarregar()"></app-devolucao-entrega>
+
+  <app-modal #retirada [perguntarAoFecharBloqueado]="true" (fechamentoSolicitado)="retiradaConteudo?.descartar()" [title]="'Retirada de Produtos'" [fechamentoBloqueado]="!!(retiradaConteudo?.temRascunho || retiradaConteudo?.loadingSalvar || retiradaConteudo?.confirmando)">
+    <!-- le os enderecos ao nascer: para quem nao retira, o servidor recusaria -->
+    @if (montarRetirada) {
+      <app-venda-futura-retirada #retiradaConteudo
+        (fecharSemSalvar)="closeModal($event)"
+        [vendaFutura]="selected"
+        [carregandoSaldo]="loadingSaldo"
+        [erroSaldo]="erroSaldo"
+        (recarregarSaldo)="carregarSaldo()"
+        (retirados)="closeModal($event)"
+        (eventoRetirou)="recarregar()">
+      </app-venda-futura-retirada>
+    }
   </app-modal>
 
-  <app-modal #troca [title]="'Troca de Produtos'">
-    <app-venda-futura-troca
+  <app-modal #troca [perguntarAoFecharBloqueado]="true" (fechamentoSolicitado)="trocaConteudo?.descartar()" [title]="'Troca de Produtos'" [fechamentoBloqueado]="!!(trocaConteudo?.temRascunho || trocaConteudo?.loadingSalvar)">
+    <app-venda-futura-troca #trocaConteudo
       [vendaFutura]="selected"
+      [carregandoSaldo]="loadingSaldo"
+      [erroSaldo]="erroSaldo"
+      (recarregarSaldo)="carregarSaldo()"
       (closeModal)="closeModal($event)"
-      (eventoTrocou)="ngOnInit()">
+      (eventoTrocou)="recarregar()">
     </app-venda-futura-troca>
   </app-modal>
 
   <app-modal #vincularDevolucao [title]="'Vincular Devolução ao Contrato'" modalSize="lg">
     <div class="p-2">
       <div class="form-group">
-        <label>Número da devolução (DocNum)</label>
-        <input type="number" class="form-control" [(ngModel)]="vincularDevolucaoDocNum"
+        <label for="vincularDevolucaoNumero">Número da devolução (DocNum)</label>
+        <input id="vincularDevolucaoNumero" type="number" class="form-control" [(ngModel)]="vincularDevolucaoDocNum"
           placeholder="Ex: 12345">
         <small class="text-muted d-block">Devolução avulsa ainda não vinculada ao contrato.</small>
       </div>
       <div class="form-group">
-        <label>Nota de saída</label>
-        <select class="form-control" [(ngModel)]="vincularNotaSaidaDocEntry">
+        <label for="vincularDevolucaoNota">Nota de saída</label>
+        <select id="vincularDevolucaoNota" class="form-control" [(ngModel)]="vincularNotaSaidaDocEntry">
           <option [ngValue]="null" disabled>Selecione a nota de saída...</option>
           @for (nota of notasSaida; track nota) {
             <option [ngValue]="nota.DocEntry">
@@ -451,6 +686,13 @@
     </div>
   </app-modal>
 
+  <app-modal #vincularAdiantamento [title]="'Vincular / substituir adiantamento'" modalSize="lg" (showChange)="vinculoConteudo.aoFechar()">
+    <app-vincular-adiantamento #vinculoConteudo
+      [contrato]="selected?.DocEntry"
+      (concluido)="adiantamentoVinculado()">
+    </app-vincular-adiantamento>
+  </app-modal>
+
   <app-modal #modalPagamentoPix [title]="'Status do Pagamento PIX'" modalSize="lg">
     @if (pagamentoPixLoading) {
       <div class="text-center p-4">
@@ -459,56 +701,34 @@
       </div>
     }
     @if (pagamentoPixData) {
-      <div class="p-2">
-        <div class="mb-1"><strong>TxId:</strong> {{ pagamentoPixData.txId }}</div>
-        <div class="mb-1">
-          <strong>Status:</strong>
-          <span [ngClass]="pagamentoPixData.paid ? 'text-success' : 'text-warning'">
-            {{ pagamentoPixData.paid ? 'Pago' : 'Pendente' }}
-          </span>
-        </div>
-        <div class="mb-1">
-          <strong>Valor original:</strong>
-          @if (pagamentoPixData.originalAmount != null) {
-            <span>
-              {{ pagamentoPixData.originalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-            </span>
-          } @else {
-            -
-          }
-        </div>
-        @if (pagamentoPixData.receivedAmount != null) {
-          <div class="mb-1">
-            <strong>Valor recebido:</strong>
-            {{ pagamentoPixData.receivedAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-          </div>
-        }
-        <div class="mb-1">
-          <strong>Data do pagamento:</strong>
-          @if (pagamentoPixData.paymentDate) {
-            <span>
-              {{ pagamentoPixData.paymentDate | date:'dd/MM/yyyy HH:mm' }}
-            </span>
-          } @else {
-            -
-          }
-        </div>
-        <div class="mb-1"><strong>Tipo:</strong> {{ pagamentoPixData.paymentType || '-' }}</div>
-      </div>
+      <app-status-pagamento-pix [pagamento]="pagamentoPixData"></app-status-pagamento-pix>
     }
   </app-modal>
 
   <app-modal
     #previewModal
-    [title]="'Preview do PDF'"
+    [title]="'Minuta do contrato'"
     style="width: 90%; max-width: 1400px;">
     <div class="pdf-preview-container" style="height: 80vh; padding: 10px;">
       <div class="pdf-toolbar">
         <button (click)="gerarPDF()" class="btn btn-success btn-sm"
-          [disabled]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoDados">
-          <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoDados ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
-          {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoDados ? 'Carregando dados...' : 'Baixar PDF') }}
+          [disabled]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoNegociacao">
+          <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoNegociacao ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
+          {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoNegociacao ? 'Carregando dados...' : 'Baixar PDF') }}
         </button>
+        @if (gerarPdfComponent?.erroNegociacao) {
+          <small class="d-block text-danger erro-negociacao-minuta" role="status">
+            {{ gerarPdfComponent.motivoErro }} Forma de pagamento, parcelamento, endereço e CPF/CNPJ saem em branco na minuta.
+            @if (!gerarPdfComponent.semAcesso) {
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="gerarPdfComponent.carregaNegociacao()">Tentar novamente</button>
+            }
+          </small>
+        }
+        @if (gerarPdfComponent?.erroCliente) {
+          <small class="d-block text-danger erro-cliente-minuta" role="status">
+            Não foi possível carregar o cadastro do cliente: endereço e CPF/CNPJ saem em branco na minuta.
+          </small>
+        }
       </div>
       <div class="pdf-preview" style="overflow-y: auto; height: calc(100% - 50px);">
         <div class="pdf-preview-content">

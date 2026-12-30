@@ -17,11 +17,6 @@ export const STATUS_SAP_NOTA: { valor: StatusSapNota; rotulo: string }[] = [
 // so tem boleto. OINV e ODPI tem DocEntry proprio, entao o documento e tipo + docEntry.
 export type TipoDocumentoLote = 'NF' | 'AD';
 
-export const TIPOS_DOCUMENTO_LOTE: { valor: TipoDocumentoLote; rotulo: string }[] = [
-  { valor: 'NF', rotulo: 'NF-e' },
-  { valor: 'AD', rotulo: 'Adiant. venda futura' },
-];
-
 // Separa, dentro das NF, a de venda futura do PADRAO ANTIGO: simples faturamento (CFOP
 // 5922/6922), fatura de reserva com as entregas feitas em cima dela. O SAP nao deixa trocar a
 // forma de pagamento nela.

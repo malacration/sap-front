@@ -1,0 +1,171 @@
+<app-modal #modal [title]="titulo" [fechamentoBloqueado]="executando" (showChange)="aoFechar()">
+  <div class="p-2">
+    <div class="sticky-top" [class.alert]="executando" [class.alert-info]="executando" [class.progresso-devolucao]="executando">
+      <div role="status" aria-live="polite">
+        @if (executando) {
+          <i class="fas fa-sync-alt fa-spin mr-1" aria-hidden="true"></i>
+          {{ rotuloProgresso }} a devolução no SAP. Isso pode levar alguns minutos. Não feche esta janela.
+        }
+      </div>
+      @if (executando) { <small class="d-block" role="timer" aria-live="off">Decorrido: {{ tempoDecorrido }}</small> }
+    </div>
+    @if (carregando) { <p>Consultando itens e devoluções anteriores...</p> }
+    @if (erroPrevia) {
+      <div class="alert alert-danger d-flex align-items-center justify-content-between erro-itens">
+        <span>{{ erroPrevia }}</span>
+        @if (erroItens) {
+          <button type="button" class="btn btn-sm btn-light ml-2 tentar-novamente" [disabled]="carregando" (click)="conferir()">Tentar novamente</button>
+        }
+      </div>
+    }
+    @if (aConcluir && !resultado) {
+      <p>Nota fiscal: <b>{{ notaFiscal ?? nota }}</b></p>
+      <div class="alert alert-warning devolucao-a-concluir" role="alert">
+        A devolução nº <b>{{ aConcluir.docNum ?? aConcluir.docEntry }}</b> desta nota já está gravada no SAP, mas ainda não terminou.
+        Conclua essa devolução; outra não será emitida.
+      </div>
+      <button class="btn btn-warning mr-2 concluir-devolucao" [disabled]="executando" (click)="concluir()">
+        @if (acaoEmCurso === 'Concluir') { <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Concluindo... } @else { Concluir devolução }
+      </button>
+    }
+    @if (pendente && !aConcluir && !carregando && (!executando || acaoEmCurso === 'Retomar')) {
+      @if (!executando) {
+        <div class="alert alert-warning confirmacao-pendente">
+          Há uma confirmação pendente para esta nota{{ pendenteEm ? ', enviada em ' + (pendenteEm | date:'dd/MM/yyyy HH:mm') : '' }}.
+          @if (nadaNoSap) {
+            O SAP não tem devolução desta nota por concluir: ou ela já terminou, ou não foi gravada.
+            Retome para conferir: se ela não foi gravada, será emitida agora. Ou descarte para começar de novo.
+          } @else {
+            Retome a mesma operação para verificar o resultado.
+          }
+        </div>
+      }
+      <button class="btn btn-warning retomar-confirmacao" [disabled]="executando" (click)="enviarPendente()">
+        @if (acaoEmCurso === 'Retomar') { <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Retomando... } @else { Retomar confirmação }
+      </button>
+      @if (podeDescartar) {
+        <button class="btn btn-outline-secondary ml-2 descartar-pendente" (click)="descartarConfirmacao()">Descartar e recomeçar</button>
+      }
+    }
+    @if (itens && !carregando) {
+      <p>Nota fiscal: <b>{{ notaFiscal ?? itens.notaNum }}</b></p>
+      @for (bloqueio of itens.bloqueios; track $index) {
+        <div class="alert alert-danger py-1">{{ bloqueio.mensagem }}
+          @if (naoVerificado(bloqueio)) {
+            <button type="button" class="btn btn-sm btn-light ml-2 conferir-de-novo" [disabled]="executando" (click)="carregar()">Tentar novamente</button>
+          }
+        </div>
+      }
+      @if (nadaADevolver && !resultado) { <div class="alert alert-info py-1 nada-a-devolver">Nota já devolvida: não há quantidade a devolver.</div> }
+      <!-- Em tela estreita, Entregue e Devolvido descem para baixo do item: o campo Devolver precisa caber. -->
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered">
+          <thead><tr><th>Item</th><th class="d-none d-sm-table-cell text-right">Entregue</th><th class="d-none d-sm-table-cell text-right">Devolvido</th><th class="text-right">Disponível</th><th>Devolver</th></tr></thead>
+          <tbody>
+            @for (linha of itens.linhas; track linha.linha) {
+              <tr>
+                <td>{{ linha.item }} {{ linha.descricao }}
+                  <small class="d-block d-sm-none text-muted">Entregue: {{ linha.entregue }} {{ linha.unidade }} · Devolvido: {{ linha.devolvido }}</small>
+                </td>
+                <td class="d-none d-sm-table-cell text-right text-nowrap">{{ linha.entregue }} {{ linha.unidade }}</td><td class="d-none d-sm-table-cell text-right">{{ linha.devolvido }}</td><td class="text-right">{{ linha.disponivel }}</td>
+                <td>
+                  @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
+                  @else {
+                    <input type="number" class="form-control form-control-sm" min="0" [max]="linha.disponivel"
+                      [attr.aria-label]="'Quantidade a devolver de ' + linha.item + ' ' + (linha.descricao ?? '')"
+                      [disabled]="!!pendente || executando || !!resultado || nadaADevolver || itens.bloqueios.length > 0"
+                      [class.is-invalid]="quantidadeInvalida(linha.linha)" [(ngModel)]="quantidades[linha.linha]" (ngModelChange)="alterar()">
+                  }
+                </td>
+              </tr>
+              @if (linha.gerenciadoPorLote && linha.disponivel > 0 && !pendente && !resultado && itens.bloqueios.length === 0) {
+                <tr><td colspan="5">
+                  <!-- width 0 + min-width 100%: a tabela de lotes rola dentro dela, sem alargar a dos itens -->
+                  <div style="width: 0; min-width: 100%;">
+                    <selecao-lote [itemCode]="linha.item" [quantidade]="linha.disponivel" [lotesDisponiveis]="lotesDisponiveis[linha.linha]" (input)="editarLotes(linha.linha)"
+                      [parcial]="true" (lotesSelecionados)="selecionarLotes(linha.linha, $event)"></selecao-lote>
+                  </div>
+                </td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (!nadaADevolver) {
+        <button class="btn btn-primary mr-2" [disabled]="!podeConsultar" (click)="consultarPrevia()">
+          @if (calculando) { <i class="fas fa-sync-alt fa-spin"></i> Calculando... } @else { Calcular prévia }
+        </button>
+      }
+      @if (previaDemorou) {
+        <div class="alert alert-warning mt-2 previa-demorou" role="alert">
+          O cálculo da prévia está demorando mais que o normal. Nada foi gravado.
+          <button type="button" class="btn btn-sm btn-light ml-2" (click)="consultarPrevia()">Tentar novamente</button>
+        </div>
+      }
+      @if (previa) {
+        @if (previa.selecao) {
+          <p class="mt-2">Valor estimado da devolução: <b>{{ moeda(previa.selecao.valorDevolucao) }}</b></p>
+        }
+        @for (bloqueio of previa.bloqueios; track $index) {
+          <div class="alert alert-danger mt-2">{{ bloqueio.mensagem }}
+            @if (naoVerificado(bloqueio)) {
+              <button type="button" class="btn btn-sm btn-light ml-2 conferir-de-novo" [disabled]="executando || calculando" (click)="consultarPrevia()">Tentar novamente</button>
+            }
+          </div>
+        }
+        @for (aviso of previa.avisos; track $index) { <div class="alert alert-warning mt-2">{{ aviso }}</div> }
+        @if (previa.apropriacao; as ap) {
+          <div class="card mt-2 apropriacao-desfazer">
+            <div class="card-header py-1"><b>Apropriação a desfazer</b></div>
+            <div class="card-body py-2">
+              @if (ap.situacao === 'APROPRIADA' && ap.documento) {
+                <p class="mb-1">A apropriação nº <b>{{ ap.documento.docNum ?? ap.documento.docEntry }}</b>
+                  ({{ data(ap.documento.data) }}, {{ moeda(ap.documento.valor) }}) será cancelada com data de
+                  <b>{{ data(ap.dataLancamentoCancelamento) }}</b>.</p>
+                @if (ap.adiantamentos.length) {
+                  <p class="mb-1">Adiantamentos liberados:
+                    @for (a of ap.adiantamentos; track a.docEntry; let ultimo = $last) {
+                      nº {{ a.docNum ?? a.docEntry }} ({{ moeda(a.valorSacado) }}){{ ultimo ? '' : ', ' }}
+                    }
+                  </p>
+                }
+                @for (extra of ap.extras; track extra.transId) {
+                  <p class="mb-1">{{ rotuloExtra(extra.tipo) }} no lançamento {{ extra.transId }} ({{ moeda(extra.valor) }}) será estornado com data de {{ data(ap.dataLancamentoCancelamento) }}.</p>
+                }
+              } @else {
+                <p class="mb-1">A entrega não tem apropriação de adiantamento: não há apropriação a cancelar.</p>
+              }
+              <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                  <tbody>
+                    <tr><td>Valor liberado da apropriação</td><td class="text-right text-nowrap">{{ moeda(ap.valorLiberado) }}</td></tr>
+                    <tr><td>Saldo da nota a reapropriar (estimado)</td><td class="text-right text-nowrap">{{ moeda(ap.valorReapropriado) }}</td></tr>
+                    <tr><td>Disponível para outras notas do contrato (estimado)</td><td class="text-right text-nowrap">{{ moeda(ap.valorDisponivelOutrasNotas) }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        }
+      }
+      @if (!nadaADevolver) {
+        <button class="btn btn-danger mr-2 emitir-devolucao" [disabled]="!podeConfirmar" (click)="confirmar()">
+          @if (acaoEmCurso === 'Emitir') { <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Emitindo... } @else { Emitir devolução }
+        </button>
+      }
+    }
+    @if (resultado) {
+      <div class="alert alert-success mt-3 mb-1">Devolução {{ aConcluir ? 'concluída' : 'emitida' }}.
+        @if (resultado.documentos.length) {
+          <ul class="mb-0">
+            @for (doc of resultado.documentos; track doc.tipo + doc.docEntry) {
+              <li>{{ rotuloDocumento(doc.tipo) }} nº {{ doc.docNum ?? doc.docEntry }}</li>
+            }
+          </ul>
+        }
+      </div>
+      @for (aviso of resultado.avisos ?? []; track $index) { <div class="alert alert-warning py-1">{{ aviso }}</div> }
+    }
+    <button class="btn btn-secondary" [disabled]="executando" (click)="fechar()">Fechar</button>
+  </div>
+</app-modal>

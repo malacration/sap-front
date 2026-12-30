@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DocumentInstallment, DocumentLines, DocumentList } from '../../../../model/markting/document-list';
 import { Column } from '../../../../../shared/components/table/column.model';
 import { DocumentService } from '../documento.service';
@@ -6,14 +6,18 @@ import { GerarPixComponent } from '../../../../../shared/components/gerar-pix/ge
 import { ModalComponent } from '../../../../../shared/components/modal/modal.component';
 import { ActionReturn } from '../../../../../shared/components/action/action.model';
 import { AlertService } from '../../../../../shared/service/alert.service';
+import { AuthService } from '../../../../../shared/service/auth.service';
 import { PixPagamentoStatus, PixService } from '../../../../service/pix.service';
 import { PixAdiantamento } from '../../../../model/markting/pix-adiantamento';
 import { Page } from '../../../../model/page.model';
 import { Icons } from '../../../../../shared/icons';
 import { SalesPersonService } from '../../../../service/sales-person.service';
 import { SalesPerson } from '../../../../model/sales-person/sales-person';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { formatCurrency } from '@angular/common';
+import { forkJoin, of, Subscription } from 'rxjs';
+import { catchError, finalize } from 'rxjs/operators';
+import { mensagemErroVendaFutura, semSessao } from '../../../venda-futura/mensagem-erro';
+import { PAPEIS_CONTRATO } from '../../../venda-futura/papeis-contrato';
 
 @Component({
     selector: 'app-document-list-single',
@@ -22,7 +26,7 @@ import { catchError } from 'rxjs/operators';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class DocumentListSingleComponent implements OnInit {
+export class DocumentListSingleComponent implements OnInit, OnDestroy {
 
   readonly icons = Icons;
 
@@ -57,10 +61,16 @@ export class DocumentListSingleComponent implements OnInit {
   constructor(
     private pixService: PixService,
     private alertService: AlertService,
-    private salesPersonService: SalesPersonService
+    private salesPersonService: SalesPersonService,
+    private authService: AuthService
   ) {}
 
   linhasLoading = false;
+
+  /** Os mesmos papeis do botao no contrato; o backend ainda confere vendedor e filial do documento. */
+  get mostraMapaRelacoes(): boolean {
+    return !!this.mapaRelacoesTipo && PAPEIS_CONTRATO.mapaRelacoes.some(papel => this.authService.hasRole(papel));
+  }
 
   ngOnInit(): void {
     this.selectedDocumentList.DocumentLines = (this.selectedDocumentList.DocumentLines ?? []).map(it =>
@@ -83,6 +93,11 @@ export class DocumentListSingleComponent implements OnInit {
       this.loadPixAdiantamentos();
   }
 
+  ngOnDestroy(): void {
+    this.consultaPix?.unsubscribe();
+    this.leituraSaldo?.unsubscribe();
+  }
+
   voltar(){
     this.close.emit();
   }
@@ -95,8 +110,26 @@ export class DocumentListSingleComponent implements OnInit {
     }
   }
 
+  saldoPixLoading = false;
+  private leituraSaldo: Subscription;
+
+  /** O valor do PIX vem do saldo lido agora. Sem ele o diálogo não abre: o total do pedido cobraria de novo o que já foi pago. */
   abrirPix() {
-    this.modalPix.openModal();
+    if (this.saldoPixLoading) return;
+    this.saldoPixLoading = true;
+    const falhou = 'Não foi possível consultar o valor disponível do pedido. Tente novamente.';
+    this.leituraSaldo = this.pixService.saldoPedido(this.selectedDocumentList.DocEntry)
+      .pipe(finalize(() => { this.saldoPixLoading = false; }))
+      .subscribe({
+        next: saldo => {
+          if (!Number.isFinite(saldo?.valorDisponivel)) this.alertService.atencao(falhou);
+          else if (saldo.valorDisponivel > 0) this.modalPix.openModal(saldo);
+          else this.alertService.atencao(saldo.motivo || 'Este pedido não tem valor disponível para um novo PIX: já foi pago, faturado ou está coberto por adiantamentos.\n' +
+            `Total do pedido: ${formatCurrency(saldo.valorTotal, 'pt', 'R$')}. Em aberto: ${formatCurrency(saldo.valorEmAberto, 'pt', 'R$')}. ` +
+            `Pago e ainda não usado em nota: ${formatCurrency(saldo.valorPago, 'pt', 'R$')}.`);
+        },
+        error: err => { if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, falhou)); },
+      });
   }
 
   onPixGerado() {
@@ -221,6 +254,8 @@ export class DocumentListSingleComponent implements OnInit {
     });
   }
 
+  private consultaPix: Subscription;
+
   private consultarStatusPagamento(action: ActionReturn) {
     const item = action.data as PixAdiantamento;
     const status = item.Status ?? item.status;
@@ -237,6 +272,8 @@ export class DocumentListSingleComponent implements OnInit {
       return;
     }
 
+    // o dialogo e um so: a resposta de outra parcela nao pode aparecer nele, nem fecha-lo
+    this.consultaPix?.unsubscribe();
     action.carregando = true;
     item.checkingStatus = true;
     this.pagamentoPixLoading = true;
@@ -247,20 +284,17 @@ export class DocumentListSingleComponent implements OnInit {
       ? this.pixService.checarPixAdiantamento(docEntry, installmentId)
       : this.pixService.consultarTransacao(item.U_pix_reference);
 
-    consulta$.subscribe({
+    this.consultaPix = consulta$.pipe(finalize(() => {
+      action.carregando = false;
+      item.checkingStatus = false;
+      this.pagamentoPixLoading = false;
+    })).subscribe({
       next: (response) => {
         this.pagamentoPixData = response;
       },
-      error: () => {
-        action.carregando = false;
-        item.checkingStatus = false;
-        this.pagamentoPixLoading = false;
-        this.alertService.error('Não foi possível consultar o status do pagamento PIX.');
-      },
-      complete: () => {
-        action.carregando = false;
-        item.checkingStatus = false;
-        this.pagamentoPixLoading = false;
+      error: err => {
+        this.modalPagamentoPix.closeModal();
+        if (!semSessao(err)) this.alertService.atencao(mensagemErroVendaFutura(err, 'Não foi possível consultar o status do pagamento PIX.'));
       }
     });
   }

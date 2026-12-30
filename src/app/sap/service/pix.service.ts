@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
+import { SCREEN_SHOWS_ERRORS } from '../../interceptors/error.interceptor';
 import { Page } from '../model/page.model';
 
 export interface PixGeradoItem {
@@ -19,6 +20,8 @@ export interface PixGeradoItem {
   JurosValor: number;
   ValorTitulo: number;
   ValorTotal: number;
+  /** Quanto o PIX emitido cobra de fato, com juros. Ausente = nao se sabe: nao mostrar outro valor no lugar. */
+  ValorCobradoPix?: number | null;
 }
 
 export interface PixPagamentoStatus {
@@ -28,6 +31,22 @@ export interface PixPagamentoStatus {
   originalAmount: number | null;
   paymentDate: string | null;
   paymentType: string;
+  /**
+   * O que aconteceu com a baixa no SAP. Ausente ou nulo = não se aplica, ou servidor anterior ao campo.
+   * NAO_CONFERIDA é daqui, da consulta que só pergunta ao banco.
+   */
+  situacaoBaixa?: 'BAIXADO' | 'CONCILIACAO_MANUAL' | 'PENDENTE' | 'NAO_CONFERIDA' | null;
+}
+
+export interface SaldoPixPedido {
+  valorTotal: number;
+  /** Só os adiantamentos pagos que ainda não foram usados em nota. */
+  valorPago: number;
+  valorEmAberto: number;
+  /** Teto de um novo PIX. */
+  valorDisponivel: number;
+  /** Por que não há valor disponível. O backend antigo não manda. */
+  motivo?: string | null;
 }
 
 export interface PixAdiantamentoResponse {
@@ -48,6 +67,7 @@ export interface PixAdiantamentoResponse {
   JurosValor?: number | null;
   ValorTitulo?: number | null;
   ValorTotal?: number | null;
+  ValorCobradoPix?: number | null;
   DocNum?: number | null;
   dueDate?: string | null;
   total?: number | null;
@@ -116,17 +136,28 @@ export class PixService {
     );
   }
 
+  /** Só pergunta ao banco: não confere nem faz a baixa no SAP. Quem chama mostra o erro, sem o alerta global. */
   consultarTransacao(reference: string): Observable<PixPagamentoStatus> {
-    return this.hppCliente.get<PixPagamentoStatus>(`${this.url}/transaction/${reference}`);
+    return this.hppCliente.get<PixPagamentoStatus>(`${this.url}/transaction/${reference}`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) })
+      .pipe(map(r => r && { ...r, situacaoBaixa: r.situacaoBaixa ?? 'NAO_CONFERIDA' }));
   }
 
+  /** Quem chama mostra o erro, sem o alerta global. */
   checarPixAdiantamento(
     docEntry: number | string,
     parcela: number | string
   ): Observable<PixPagamentoStatus> {
     return this.hppCliente.get<PixPagamentoStatus>(
-      `${this.url}/checar-chave/docType/oDownPayments/docEntry/${docEntry}/parcela/${parcela}`
+      `${this.url}/checar-chave/docType/oDownPayments/docEntry/${docEntry}/parcela/${parcela}`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) }
     );
+  }
+
+  /** Quem chama mostra o erro, sem o alerta global. */
+  saldoPedido(docEntry: number | string): Observable<SaldoPixPedido> {
+    return this.hppCliente.get<SaldoPixPedido>(`${this.url}/pedido/${docEntry}/saldo`,
+      { context: new HttpContext().set(SCREEN_SHOWS_ERRORS, true) });
   }
 
   gerarPixPedido(request: PixPedidoRequest): Observable<PixGeradoItem> {

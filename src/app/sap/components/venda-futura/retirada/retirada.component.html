@@ -20,7 +20,15 @@
                 <i class="fas fa-sync fa-spin"></i> Carregando endereços...
               </small>
             }
-            @if (!carregandoEnderecos && enderecosEntrega.length == 0) {
+            @if (erroEnderecos) {
+              <div class="alert alert-danger erro-enderecos" role="alert">
+                {{ erroEnderecos }}
+                @if (!semAcessoEnderecos) {
+                  <button type="button" class="btn btn-sm btn-light" (click)="carregaEnderecos()">Tentar novamente</button>
+                }
+              </div>
+            }
+            @if (!carregandoEnderecos && !erroEnderecos && enderecosEntrega.length == 0) {
               <small class="text-danger d-block">
                 O cliente não possui endereço de entrega cadastrado.
               </small>
@@ -32,14 +40,31 @@
               [label]="'Item'"
               (selectedOut)="selecionado($event)">
             </app-select>
+            @if (carregandoSaldo) { <small class="d-block text-muted" role="status">Conferindo o saldo do contrato...</small> }
+            @if (erroSaldo) {
+              <div class="alert alert-danger mt-2 erro-saldo" role="alert">Não foi possível carregar o saldo.
+                <button type="button" class="btn btn-sm btn-light" (click)="recarregarSaldo.emit()">Tentar novamente</button>
+              </div>
+            }
+            @if (vendaFutura?.autorizacoesDesconhecidas) {
+              <small class="d-block text-muted">{{ avisoAutorizacoes }}</small>
+            }
           </div>
 
           <div class="form-group">
             <label for="quantity">Quantidade</label>
             <input type="number" id="quantity" [(ngModel)]="quantity" name="quantity" class="form-control" required
-              [max]="$safeNavigationMigration(selectedItem?.qtdDisponivel)" />
+              [max]="disponivel(selectedItem)" />
           </div>
 
+          @if (selectedItem) {
+            <small class="d-block">{{ selectedItem.itemRepetido ? 'Máximo nesta linha' : 'Saldo disponível' }}: {{ disponivel(selectedItem) }}
+              @if (selectedItem.itemRepetido) { (o saldo do item vale para todas as linhas dele juntas) }
+              @if (selectedItem.saldo?.reservado > 0) { · Já em outra retirada: {{ selectedItem.saldo.reservado }} }
+              @if (selectedItem.saldo?.aguardandoAutorizacao > 0) { · Aguardando autorização: {{ selectedItem.saldo.aguardandoAutorizacao }} }
+            </small>
+          }
+          @if (erroQuantidade) { <small class="text-danger d-block" role="alert">{{ erroQuantidade }}</small> }
           <button type="button" class="btn btn-success" (click)="validateEhAdiciona()">
             Adicionar
           </button>
@@ -52,7 +77,7 @@
           @for (item of itensRetirados; track item; let i = $index) {
             <li class="list-group-item d-flex justify-content-between align-items-center"
               >
-              {{ item.descricao }} - Quantidade: {{ item.quantidade }}
+              {{ vendaFutura.descricaoDoItem(item) }} - Quantidade: {{ item.quantidade }}
               <button class="btn btn-danger btn-sm" (click)="removerItem(i)">Remover</button>
             </li>
           }
@@ -61,14 +86,31 @@
     </div>
 
     <hr>
+      @if (resultadoIncerto) {
+        <div class="alert alert-warning resultado-incerto" role="status">
+          @if (mostrada) {
+            Não foi possível confirmar se esta retirada foi criada. Confira as cotações do contrato: se ela já estiver lá,
+            feche e descarte estes dados. Para conferir antes, use “Fechar” e escolha “Fechar e manter”.
+          }
+          @if (avisoOutras) { <div class="outras-incertas">{{ avisoOutras }} Confira também as cotações.</div> }
+          @if (diferenteDoEnviado) {
+            <div class="mt-2 diferente-do-enviado">
+              Os itens ou o endereço acima não são os que foram enviados: criar agora faz <b>outra</b> retirada.
+              <button type="button" class="btn btn-sm btn-light" [disabled]="loadingSalvar || confirmando" (click)="voltarAoEnviado()">Voltar ao que foi enviado</button>
+            </div>
+          }
+        </div>
+      }
       @if (itensRetirados?.length > 0) {
         <div class="row">
           <div class="col">
-            <button (click)="salvarPedido()" class="btn btn-primary">Criar Pedido de Retirada</button>
+            <button (click)="salvarPedido()" class="btn btn-primary" [disabled]="loadingSalvar || confirmando || carregandoEnderecos">Criar Pedido de Retirada</button>
+            @if (carregandoEnderecos) { <small class="d-block text-muted aguarda-enderecos">Aguarde carregar os endereços de entrega.</small> }
           </div>
         </div>
       }
     </div>
+    <button type="button" class="btn btn-outline-secondary mt-3" [disabled]="loadingSalvar" (click)="descartar()">Fechar</button>
     @if (loadingSalvar) {
       <div class="overlay">
         <i class="fas fa-2x fa-sync-alt fa-spin"></i>

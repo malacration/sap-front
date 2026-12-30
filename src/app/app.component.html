@@ -8,10 +8,12 @@
     <app-offline-status></app-offline-status>
   }
   @if (homologacao && !isPublicRoute) {
-    <div class="row content hmg">
-      <div class="rb-mp ribbon-wrapper ribbon-xl">
+    <div class="row mx-0 content hmg">
+      <!-- Selo no canto inferior esquerdo: o ribbon grande no canto superior direito cobria os
+      botoes do cabecalho dos cards (ex.: "Manual" da Venda Futura). -->
+      <div class="rb-mp" role="note" aria-label="Ambiente de homologação">
         <div class="ribbon bg-danger">
-          Homologacao
+          Homologação
         </div>
       </div>
     </div>
@@ -27,4 +29,5 @@
   <!-- <app-control-sidebar></app-control-sidebar> -->
   @if (!isPublicRoute) {
     <div id="sidebar-overlay" (click)="onToggleMenuSidebar()"></div>
+    <app-nova-versao></app-nova-versao>
   }

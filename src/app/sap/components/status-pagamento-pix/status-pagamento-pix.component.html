@@ -1,0 +1,36 @@
+<div class="p-2">
+  <div class="mb-1"><strong>TxId:</strong> {{ pagamento.txId }}</div>
+  <div class="mb-1">
+    <strong>Status:</strong>
+    <span [ngClass]="situacao.classe">
+      {{ situacao.texto }}
+    </span>
+  </div>
+  <div class="mb-1">
+    <strong>Valor original:</strong>
+    @if (pagamento.originalAmount != null) {
+      <span>
+        {{ pagamento.originalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+      </span>
+    } @else {
+      -
+    }
+  </div>
+  @if (pagamento.receivedAmount != null) {
+    <div class="mb-1">
+      <strong>Valor recebido:</strong>
+      {{ pagamento.receivedAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+    </div>
+  }
+  <div class="mb-1">
+    <strong>Data do pagamento:</strong>
+    @if (pagamento.paymentDate) {
+      <span>
+        {{ pagamento.paymentDate | date:'dd/MM/yyyy HH:mm' }}
+      </span>
+    } @else {
+      -
+    }
+  </div>
+  <div class="mb-1"><strong>Tipo:</strong> {{ pagamento.paymentType || '-' }}</div>
+</div>

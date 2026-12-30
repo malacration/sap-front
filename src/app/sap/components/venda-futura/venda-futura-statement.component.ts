@@ -1,16 +1,36 @@
-import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { BranchSelectComponent } from '../../../modulos/sap-shared/componentes/branch/branch-select.component';
+import { BusinesPartnerSearchComponent } from '../../../modulos/sap-shared/componentes/busines-partner-search/busines-partner-search.component';
 import { AuthService } from '../../../shared/service/auth.service';
 import { Page } from '../../model/page.model';
 import { Column } from '../../../shared/components/table/column.model';
 import { ActionReturn } from '../../../shared/components/action/action.model';
 import { VendaFuturaService } from '../../service/venda-futura.service';
-import { VendaFutura } from '../../model/venda/venda-futura';
+import { STATUS_CONTRATO, VendaFutura } from '../../model/venda/venda-futura';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 import { ParameterService } from '../../../shared/service/parameter.service';
 import { AlertService } from '../../../shared/service/alert.service';
+import { mensagemErroVendaFutura } from './mensagem-erro';
 import { FutureDeliverySalesService } from '../../service/FutureDeliverySales.service';
 import { DocumentLines } from '../../model/markting/future-delivery-sales';
+import { VendaFuturaSingleComponent } from './single/single.component';
+import { Option } from '../../model/form/option';
+import {
+  alternar, combinacaoImpossivel, FILTROS_CONTRATO, FiltrosContratos, filtrosDaUrl, filtrosParaUrl, mesmosFiltros, semFiltros, SituacaoFiltro,
+  statusEmTexto, StatusFiltro, todosOsStatus, valeTodos,
+} from './filtros-contratos';
+import { Alternador } from './grupo-alternadores.component';
+import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
+
+/** Handlebars escapa os textos. Os problemas que nao ficam a vista abrem num toque. */
+const SITUACAO_HTML = `<div class="situacao-contrato"><span class="badge badge-pill {{value.statusClasse}}">{{value.status}}</span>
+{{#if value.avisos.length}}<div class="avisos">{{#each value.avisos}}<span class="aviso{{#if urgente}} aviso--urgente{{/if}}"><i class="fas {{icone}}" aria-hidden="true"></i>{{texto}}</span>{{/each}}</div>{{/if}}
+{{#if value.tituloProblemas}}<div class="aviso"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i>{{value.tituloProblemas}}</div>
+<ul class="problemas">{{#each value.problemas}}<li>{{this}}</li>{{/each}}
+{{#if value.outros.length}}<li><details><summary>e mais {{value.outros.length}}</summary><ul class="problemas">{{#each value.outros}}<li>{{this}}</li>{{/each}}</ul></details></li>{{/if}}</ul>{{/if}}
+{{#if value.naoConferido}}<div class="aviso aviso--neutro"><i class="fas fa-question-circle" aria-hidden="true"></i>Problemas não conferidos agora</div>{{/if}}</div>`;
 
 @Component({
     selector: 'app-venda-futura-statement',
@@ -20,32 +40,50 @@ import { DocumentLines } from '../../model/markting/future-delivery-sales';
     standalone: false
 })
 export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
+  @ViewChild(BranchSelectComponent) filialSelect: BranchSelectComponent;
+  @ViewChild(BusinesPartnerSearchComponent) parceiroSearch: BusinesPartnerSearchComponent;
+  @ViewChild(VendaFuturaSingleComponent) contratoAberto: VendaFuturaSingleComponent;
   nomeUsuario: string;
   loading = false;
+  /** Ja houve uma busca concluida: so entao a tabela vazia vira a mensagem de "nenhum contrato". */
+  carregado = false;
+  /** A ultima busca falhou: nao mostra "nenhum contrato" de uma busca que nao terminou. */
+  erroBusca = false;
+  mensagemBusca = '';
+  /** A pagina seguinte falhou: as linhas ja carregadas continuam valendo. */
+  erroMais = '';
+  private listagem: Subscription;
   pageContent: Page<VendaFutura> = new Page();
   selected: VendaFutura = null;
   all = false;
 
-  filialSelecioanda = '-1';
-  idContrato = '';
-  cardCode = '-1';
-
-  status: 'aberto' | 'entregue' | 'concluido' | 'cancelado' = 'aberto';
+  /** Filiais oferecidas no filtro: null = todas; undefined enquanto o /me nao respondeu. */
+  filiaisDoFiltro: number[] | null | undefined = null;
+  /** O /me falhou ou veio sem filial (o backend responde vazio quando a leitura do SAP falha). */
+  semFiliaisDoUsuario = false;
+  avisoFilial = '';
+  /** O que esta escolhido na tela; so vale depois de "Filtrar". */
+  filtros = semFiltros();
+  /** O que a lista na tela usou. */
+  aplicados = semFiltros();
+  /** Vazio para quem so ve a propria carteira: o filtro nem aparece. */
+  vendedores: Option[] = [];
+  erroVendedores = false;
 
   routeSubscriptions: Array<Subscription> = new Array();
 
+  /** O que decide vem primeiro: no celular, vendedor, filial e pedido ficam depois da rolagem. */
   definition = [
-    new Column('ID', 'routerLinkContrato'),
-    new Column('Pedido Origem', 'routerLinkPedidoOrigem'),
+    new Column('ID', 'routerLinkContrato').withNoWrap(),
     new Column('Nome', 'U_cardName').withWrap(),
+    new Column('Situação', 'situacao', SITUACAO_HTML),
+    new Column('Valor do contrato', 'U_valorProdutosCurrency').withNoWrap().withAlignRight(),
+    new Column('Entregue', 'entregueCurrency').withNoWrap().withAlignRight(),
+    new Column('A entregar', 'aEntregarCurrency').withNoWrap().withAlignRight(),
     new Column('Vendedor', 'SalesEmployeeName'),
     new Column('Filial', 'filialFormatada'),
-    new Column('Produtos', 'U_valorProdutosCurrency'),
-    // new Column('Frete', 'frete'),
-    // new Column('Valor Total', 'totalCurrency'),
-    new Column('Valor Entregue', 'valorEntregue'),
+    new Column('Pedido Origem', 'routerLinkPedidoOrigem'),
     new Column('Criado em', 'dataCriacao'),
-    new Column('Status', 'statusLabel'),
   ];
 
   constructor(
@@ -54,51 +92,131 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private alertService: AlertService,
     private parameterService: ParameterService,
-    private service: VendaFuturaService
+    private service: VendaFuturaService,
+    private usuarioAtual: UsuarioAtualService
   ) {
     this.nomeUsuario = auth.getUser();
   }
 
   ngOnInit(): void {
+    this.filtros = filtrosDaUrl(this.route.snapshot.queryParamMap);
+    const cliente = this.filtros.cliente;
+    if (cliente) this.clienteInicial = { CardCode: cliente, toString: () => cliente };
     this.loadInicial();
 
     this.routeSubscriptions = this.parameterService.subscribeToParam(
       this.route,
       'id',
-      (id) => {
-        if (id) {
-          let contrato = this.pageContent.content.find(
-            (it) => it.DocEntry.toString() == id
-          );
-          if (contrato) {
-            this.selected = contrato;
-            contrato.itensLoading = true;
-            this.service.getAllItens(contrato.DocEntry).subscribe({
-              next: (it) => {
-                contrato.AR_CF_LINHACollection = it;
-              },
-              complete: () => {
-                contrato.itensLoading = false;
-              }
-            });
-          } else {
-            this.service.get(id).subscribe((it) => {
-              this.selected = it;
-            });
-          }
-        }
-      }
+      (id) => this.abrirContrato(id)
     );
+    this.carregarVendedores();
+    this.carregarFiliaisDoFiltro();
+  }
+
+  /** Quem so tem a propria carteira nao escolhe vendedor. O servidor decide de novo: a lista dele so traz quem o login pode ver. */
+  carregarVendedores(): void {
+    if (!['admin', 'vendedor_admin', 'vf_adiantamento', 'vf_devolucao_entrega', 'vendedor_viewer'].some((it) => this.auth.hasRole(it))) return;
+    this.erroVendedores = false;
+    this.routeSubscriptions.push(this.service.getVendedores().subscribe({
+      next: (it) => (this.vendedores = it?.length ? [new Option('', 'Todos'), ...it.map((v) => new Option(String(v.codigo), v.nome))] : []),
+      error: () => (this.erroVendedores = true),
+    }));
+  }
+
+  /**
+   * O backend so lista ao vendedor_admin os contratos das filiais dele e os proprios, mas o /branch devolve todas.
+   * Sem saber quais sao, a tela avisa e o filtro oferece todas: quem limita o resultado e o backend.
+   */
+  private carregarFiliaisDoFiltro(): void {
+    if (this.auth.hasRole('admin') || !this.auth.hasRole('vendedor_admin')) return;
+    this.filiaisDoFiltro = undefined;
+    this.routeSubscriptions.push(this.usuarioAtual.get(true).subscribe({
+      next: (it) => this.definirFiliaisDoFiltro(it.bussinesPlace, it.avisoFilial),
+      error: () => this.definirFiliaisDoFiltro([]),
+    }));
+  }
+
+  private definirFiliaisDoFiltro(filiais: number[], aviso?: string | null): void {
+    this.semFiliaisDoUsuario = !filiais?.length;
+    this.avisoFilial = aviso || 'Não foi possível carregar suas filiais.';
+    this.filiaisDoFiltro = this.semFiliaisDoUsuario ? null : filiais;
+  }
+
+  /** Contrato que nao abriu, ou abriu sem os itens: a tela diz o que faltou e oferece tentar de novo. */
+  erroAbertura: { id: string; mensagem: string; semRepetir?: true } | null = null;
+  abrindo = false;
+  private abertura: Subscription;
+
+  /** canDeactivate: o contrato aberto pergunta antes de perder um rascunho de retirada ou troca. */
+  podeSair(destino?: string): boolean | Promise<boolean> {
+    return this.contratoAberto?.podeSair(/^\/login(?![^?#])/.test(destino ?? '')) ?? true;
+  }
+
+  abrirContrato(id: string | null): void {
+    if (!id && this.contratoAberto?.impedeVoltar) {
+      // o dialogo ja pergunta se descarta: ate la o contrato fica, com o id de volta na URL
+      const aberto = String(this.selected.DocEntry);
+      setTimeout(() => this.parameterService.setParam(this.route, 'id', aberto));
+      return;
+    }
+    // ja aberto: reler trocaria as linhas que um rascunho de retirada ou troca esta usando
+    if (id && !this.erroAbertura && String(this.selected?.DocEntry) === id) return;
+    // a resposta atrasada de outro contrato nao pode abrir por cima deste
+    this.abertura?.unsubscribe();
+    this.erroAbertura = null;
+    if (!id) { this.selected = null; return; }
+    const contrato = this.pageContent.content.find((it) => it.DocEntry.toString() == id);
+    if (contrato) {
+      this.selected = contrato;
+      contrato.itensLoading = true;
+      this.abertura = this.service.getAllItens(contrato.DocEntry)
+        .pipe(finalize(() => (contrato.itensLoading = false)))
+        .subscribe({
+          next: (it) => contrato.definirItens(it),
+          error: (err) => this.falhaAoAbrir(id, err, 'Não foi possível carregar os itens do contrato.'),
+        });
+      return;
+    }
+    // enquanto o outro nao abre, o anterior nao pode ficar na tela com o id novo na URL
+    if (String(this.selected?.DocEntry) !== id) this.selected = null;
+    this.abrindo = true;
+    this.abertura = this.service.get(id).pipe(finalize(() => (this.abrindo = false))).subscribe({
+      next: (it) => (this.selected = it),
+      error: (err) => this.falhaAoAbrir(id, err, `Não foi possível abrir o contrato ${id}.`),
+    });
+  }
+
+  /** 400: o id da URL nao e de contrato; 403: nao pode ver este; 404: nao existe. Repetir daria no mesmo. */
+  private falhaAoAbrir(id: string, err: any, padrao: string): void {
+    this.erroAbertura = { id, mensagem: mensagemErroVendaFutura(err, padrao), ...([400, 403, 404].includes(err?.status) && { semRepetir: true as const }) };
+  }
+
+  /** "Filtrar": os filtros vao para a URL, para voltar de um contrato ou recarregar a pagina com a mesma lista. */
+  filtrar(): void {
+    this.loadInicial();
+    this.parameterService.updateParams(this.route, filtrosParaUrl(this.aplicados));
   }
 
   loadInicial() {
+    this.listagem?.unsubscribe();
     this.loading = true;
-    const idContrato = this.idContrato == '' ? '-1' : this.idContrato;
-    this.service
-      .getAll(this.filialSelecioanda, idContrato, this.status, this.cardCode)
+    this.erroMais = '';
+    const f = (this.aplicados = this.escolhidos);
+    this.listagem = this.service
+      .getAll(f.filial || '-1', f.contrato || '-1', statusEmTexto(f.status), f.cliente || '-1', { vendedor: f.vendedor, situacoes: f.situacoes })
       .subscribe({
         next: (it: Page<any>) => {
           this.pageContent = it;
+          this.nomearCliente();
+          this.carregado = true;
+          this.erroBusca = false;
+        },
+        error: (err) => {
+          this.erroBusca = true;
+          // as linhas e a pagina seguinte sao dos filtros anteriores: abrir uma delas seria abrir o contrato errado
+          this.pageContent = new Page();
+          this.mensagemBusca = mensagemErroVendaFutura(err, 'Não foi possível buscar contratos com estes filtros. Tente novamente.');
+          this.loading = false;
         },
         complete: () => {
           this.loading = false;
@@ -107,11 +225,19 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   }
 
   changePageFunction(nextLink) {
+    this.listagem?.unsubscribe();
     this.loading = true;
-    this.service.getNextLink(nextLink).subscribe((it) => {
-      it.content = [...this.pageContent.content, ...it.content];
-      this.pageContent = it;
-      this.loading = false;
+    this.erroMais = '';
+    this.listagem = this.service.getNextLink(nextLink).subscribe({
+      next: (it) => {
+        it.content = [...this.pageContent.content, ...it.content];
+        this.pageContent = it;
+        this.loading = false;
+      },
+      error: (err) => {
+        this.erroMais = mensagemErroVendaFutura(err, 'Não foi possível carregar mais contratos.');
+        this.loading = false;
+      },
     });
   }
 
@@ -119,17 +245,6 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     if (event.type == 'selected') {
       this.parameterService.setParam(this.route, 'id', event.data.DocEntry);
     }
-    if (event.type == 'carregaEntregas') {
-      this.carregaEntregas(event.data);
-    }
-  }
-
-  carregaEntregas(vendaFutura: VendaFutura) {
-    vendaFutura.entregaLoading = true;
-    this.service.getEntregas(vendaFutura.DocEntry).subscribe((notas) => {
-      vendaFutura.entregas = notas;
-      vendaFutura.entregaLoading = false;
-    });
   }
 
   close(): void {
@@ -139,22 +254,103 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSubscriptions.forEach((it) => it.unsubscribe());
+    this.abertura?.unsubscribe();
+    this.listagem?.unsubscribe();
   }
 
+  /** Com ID informado a busca ignora o status (o back tambem). O campo numerico vazio vale null. */
+  get buscaPorId(): boolean {
+    return this.filtros.contrato != null && String(this.filtros.contrato).trim() !== '';
+  }
+
+  get semResultado(): boolean {
+    return this.carregado && !this.erroBusca && !this.loading && !(this.pageContent?.content?.length > 0);
+  }
+
+  get avisoCombinacao(): string | null {
+    return combinacaoImpossivel(this.escolhidos);
+  }
+
+  /** O que a tela pediria agora, sem dividir listas com o formulario. */
+  private get escolhidos(): FiltrosContratos {
+    const f = this.filtros;
+    return { ...f, contrato: this.buscaPorId ? String(f.contrato).trim() : '', status: [...f.status], situacoes: [...f.situacoes] };
+  }
+
+  /** O formulario mudou e a lista ainda e a de antes. */
+  get naoAplicados(): boolean {
+    return !mesmosFiltros(this.escolhidos, this.aplicados);
+  }
+
+  get opcoesStatus(): Alternador[] {
+    const ligados = this.filtros.status;
+    return [...STATUS_CONTRATO.map((it) => ({ ...it, ligado: ligados.includes(it.valor) })), { valor: 'todos', rotulo: 'Todos', ligado: valeTodos(ligados) }];
+  }
+
+  get opcoesSituacao(): Alternador[] {
+    return FILTROS_CONTRATO.map((it) => ({ ...it, ligado: this.filtros.situacoes.includes(it.valor) }));
+  }
+
+  get ajudas(): typeof FILTROS_CONTRATO {
+    return FILTROS_CONTRATO.filter((it) => this.filtros.situacoes.includes(it.valor));
+  }
+
+  alternarStatus(valor: string): void {
+    this.filtros.status = valor === 'todos' ? todosOsStatus() : alternar(todosOsStatus(), this.filtros.status, valor as StatusFiltro);
+  }
+
+  alternarSituacao(valor: string): void {
+    this.filtros.situacoes = alternar(FILTROS_CONTRATO.map((it) => it.valor), this.filtros.situacoes, valor as SituacaoFiltro);
+  }
+
+  /** O vendedor que veio pela URL aparece no campo mesmo sem estar entre as opcoes: filtro ligado nunca fica escondido. */
+  get opcoesVendedor(): Option[] {
+    const codigo = this.filtros.vendedor;
+    const opcoes = this.vendedores.length ? this.vendedores : [new Option('', 'Todos')];
+    if (!codigo || opcoes.some((it) => it.value === codigo)) return opcoes;
+    const linha = this.pageContent?.content?.find((it) => String(it.U_vendedor) === codigo);
+    return [...opcoes, new Option(codigo, linha?.SalesEmployeeName ?? `Vendedor ${codigo}`)];
+  }
+
+  get mostraVendedor(): boolean {
+    return !!(this.vendedores.length || this.filtros.vendedor || this.aplicados.vendedor);
+  }
+
+  /** Nulo = "Todas". */
   selectBranch($event) {
-    this.filialSelecioanda = $event.Bplid;
+    this.filtros.filial = $event ? String($event.Bplid) : '';
+  }
+
+  private limparFilial(): void {
+    this.filialSelect?.limpar();
+  }
+
+  private limparCliente(): void {
+    this.parceiroSearch?.limpar();
+    this.selectParceiro(null);
   }
 
   limpar() {
-    this.filialSelecioanda = '-1';
-    this.idContrato = '';
-    this.cardCode = '-1';
-    this.status = 'aberto';
-    this.ngOnInit();
+    this.filtros = semFiltros();
+    this.limparFilial();
+    this.limparCliente();
+    this.filtrar();
   }
 
   selectParceiro($event) {
-    this.cardCode = $event?.CardCode ?? '-1';
+    this.filtros.cliente = $event?.CardCode ?? '';
+    this.clienteInicial = $event ?? null;
+  }
+
+  /** Quem voltou de um contrato ou abriu pela URL ve no campo o cliente que esta filtrando. */
+  clienteInicial: { CardCode: string; CardName?: string; toString(): string } | null = null;
+
+  /** A URL so tem o codigo do cliente: o nome vem da primeira linha da lista dele. */
+  private nomearCliente(): void {
+    const nome = this.pageContent?.content?.[0]?.U_cardName;
+    const cliente = this.aplicados.cliente;
+    if (nome && cliente && this.clienteInicial?.CardCode === cliente && !this.clienteInicial.CardName)
+      this.clienteInicial = { CardCode: cliente, CardName: nome, toString: () => nome };
   }
 
   abrirManual(): void {

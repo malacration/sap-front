@@ -22,6 +22,8 @@ import { RegiaoComponent } from './sap/components/regiao/regiao.component';
 import { NormalizacaoCadastroComponent } from './sap/components/normalizacao-cadastro/normalizacao-cadastro.component';
 import { LancamentoRetornoComponent } from './sap/components/lancamento-retorno/lancamento-retorno.component';
 import { SanitizacaoContratoComponent } from './sap/components/sanitizacao-contrato/sanitizacao-contrato.component';
+import { SanitizacaoStatusContratoComponent } from './sap/components/sanitizacao-status-contrato/sanitizacao-status-contrato.component';
+import { CorrecaoPendenciaComponent } from './sap/components/correcao-pendencia/correcao-pendencia.component';
 import { LocalidadeComponent } from './sap/components/localidade/localidade.component';
 import { MapaRelacoesComponent } from './sap/components/mapa-relacoes/mapa-relacoes.component';
 import { RastreioLoteComponent } from './modulos/producao/componentes/rastreio-lote/rastreio-lote.component';
@@ -181,7 +183,7 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
   {
     title: 'Venda',
     canActivate: [authGuard],
-    data: ["icon:fas fa-shopping-bag", "role:vendedor", "role:vendedor_admin", "role:cobranca"],
+    data: ["icon:fas fa-shopping-bag", "role:vendedor", "role:vendedor_admin", "role:vf_adiantamento", "role:vf_devolucao_entrega", "role:vendedor_viewer"],
     path: 'venda',
     children: [
       {
@@ -221,11 +223,12 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
       {
         path: 'venda-futura',
         title: 'Contratos',
-        data: ["icon:fas fa-file-contract", "role:vendedor", "role:vendedor_admin", "role:cobranca", "api:get:/contrato-venda-futura",
+        data: ["icon:fas fa-file-contract", "role:vendedor", "role:vendedor_admin", "role:vf_adiantamento", "role:vf_devolucao_entrega", "role:vendedor_viewer", "api:get:/contrato-venda-futura",
               "usa:get:/branch", "usa:post:/business-partners/search", "usa:post:/contrato-venda-futura/nextlink", "usa:get:/contrato-venda-futura/*",
-              "usa:get:/contrato-venda-futura/*/produtos", "usa:get:/contrato-venda-futura/entregas/*", "usa:get:/future-sales/pedidos/*", "usa:get:/down-payment/contrato-venda-futura/*",
-              "usa:get:/contrato-venda-futura/*/negociacao", "usa:get:/business-partners/*", "usa:get:/pix/transaction/*"],
+              "usa:get:/contrato-venda-futura/*/produtos", "usa:get:/contrato-venda-futura/*/saldo", "usa:get:/contrato-venda-futura/entregas/*", "usa:get:/future-sales/pedidos/*", "usa:get:/down-payment/contrato-venda-futura/*",
+              "usa:get:/contrato-venda-futura/*/negociacao", "usa:get:/contrato-venda-futura/*/adiantamentos/*/parcelas/*/boleto", "usa:get:/business-partners/*", "usa:get:/pix/transaction/*"],
         canActivate: [authGuard, roleGuard],
+        canDeactivate: [podeSairGuard],
         component: VendaFuturaStatementComponent
       },
       {
@@ -264,7 +267,8 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
   {
     title: 'Aprovações',
     canActivate: [authGuard],
-    data: ["icon:fas fa-clipboard-check", "role:admin", "role:liberacao_trava"],
+    data: ["icon:fas fa-clipboard-check", "role:admin", "role:liberacao_trava",
+           "role:otp_frete_digitacao", "role:libera_inadimplencia_contrato", "role:libera_desconto_contrato"],
     path: 'aprovacoes',
     children: [
       { path: '', redirectTo: 'vendas', pathMatch: 'full' },
@@ -281,8 +285,9 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
       {
         path: 'liberacao-trava',
         title: 'Liberação de Trava',
-        data: ["icon:fas fa-unlock-alt", "role:liberacao_trava", "api:get:/trava/otp",
-              "usa:get:/trava/regras"],
+        data: ["icon:fas fa-unlock-alt", "role:liberacao_trava", "role:otp_frete_digitacao",
+              "role:libera_inadimplencia_contrato", "role:libera_desconto_contrato", "api:get:/trava/otp",
+              "usa:get:/trava/regras/permitidas"],
         canActivate: [authGuard, roleGuard],
         component: LiberacaoTravaComponent
       },
@@ -651,6 +656,20 @@ import { NotaFiscalLoteComponent } from './modulos/nota-fiscal-lote/componentes/
             data: ["icon:fas fa-file-circle-check", "role:admin"],
             canActivate: [adminGuard],
             component: SanitizacaoContratoComponent
+          },
+          {
+            path: 'status-contratos',
+            title: 'Status de contratos (devolução)',
+            data: ["icon:fas fa-rotate-left", "role:admin"],
+            canActivate: [adminGuard],
+            component: SanitizacaoStatusContratoComponent
+          },
+          {
+            path: 'pendencias',
+            title: 'Correção de pendências',
+            data: ["icon:fas fa-list-check", "role:admin"],
+            canActivate: [adminGuard],
+            component: CorrecaoPendenciaComponent
           },
         ]
       },

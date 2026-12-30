@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
-import { PixGeradoItem, PixPedidoRequest, PixService } from '../../../sap/service/pix.service';
+import { PixGeradoItem, PixPedidoRequest, PixService, SaldoPixPedido } from '../../../sap/service/pix.service';
 import { ModalComponent } from '../modal/modal.component';
 import { DocumentList } from '../../../sap/model/markting/document-list';
 import { Branch } from '../../../sap/model/branch';
@@ -7,6 +7,7 @@ import { Icons } from '../../icons';
 
 type Etapa = 'selecao' | 'loading' | 'resultado' | 'erro';
 type TipoPagamento = 'total' | 'parcial';
+import { composicaoPix } from '../../../sap/model/markting/composicao-pix';
 
 @Component({
     selector: 'app-gerar-pix',
@@ -24,6 +25,8 @@ export class GerarPixComponent {
   @ViewChild('modal') modal: ModalComponent;
 
   etapa: Etapa = 'selecao';
+  /** Lido a cada abertura: é o valor total e o teto do PIX de um pedido. */
+  saldo: SaldoPixPedido | null = null;
   tipoPagamento: TipoPagamento = 'total';
   valorParcial: number | null = null;
   valorStandalone: number | null = null;
@@ -39,7 +42,9 @@ export class GerarPixComponent {
     return !!this.pedido;
   }
 
-  openModal() {
+  openModal(saldo: SaldoPixPedido | null = null) {
+    this.saldo = saldo;
+    this.selecionarTipo('total');
     this.etapa = 'selecao';
     this.pixData = null;
     this.copiado = false;
@@ -48,7 +53,7 @@ export class GerarPixComponent {
 
   selecionarTipo(tipo: TipoPagamento) {
     this.tipoPagamento = tipo;
-    this.valorParcial = tipo === 'parcial' ? this.pedido.DocTotal : null;
+    this.valorParcial = tipo === 'parcial' ? this.saldo?.valorDisponivel : null;
   }
 
   onFilialChange(branch: Branch) {
@@ -81,13 +86,17 @@ export class GerarPixComponent {
         this.etapa = 'resultado';
         this.pixGerado.emit();
       },
-      error: () => { this.etapa = 'erro'; },
+      error: err => {
+        // recusa do pedido, com o motivo já no alerta global: fecha, para o próximo clique ler o saldo de novo
+        if (this.modoPedido && err?.status >= 400 && err.status < 500 && err.error) this.modal.closeModal();
+        else this.etapa = 'erro';
+      },
     });
   }
 
   private resolverValor(): number {
     if (this.modoPedido) {
-      return this.tipoPagamento === 'total' ? this.pedido.DocTotal : this.valorParcial;
+      return this.tipoPagamento === 'total' ? this.saldo.valorDisponivel : this.valorParcial;
     }
     return this.valorStandalone;
   }
@@ -103,26 +112,30 @@ export class GerarPixComponent {
     if (!this.pixData) return;
     const payload = {
       qrCode: this.pixData.U_QrCodePix,
-      valor: this.pixData.ValorTotal ?? this.pixData.Total,
+      valor: this.pixData.ValorCobradoPix ?? undefined,
       vencimento: this.pixData.U_pix_due_date ?? this.pixData.DueDate,
-      nome: this.pedido?.CardName ?? null,
     };
     const encoded = btoa(JSON.stringify(payload));
     window.open(`${window.location.origin}/pix-link?d=${encoded}`, '_blank');
   }
 
   voltar() {
+    // no pedido, voltar à seleção usaria o saldo de antes do erro
+    if (this.modoPedido) { this.modal.closeModal(); return; }
     this.etapa = 'selecao';
     this.pixData = null;
   }
 
   get gerarDesabilitado(): boolean {
     if (this.modoPedido) {
+      if (!(this.saldo?.valorDisponivel > 0)) return true;
       return this.tipoPagamento === 'parcial' &&
-        (this.valorParcial == null || this.valorParcial <= 0 || this.valorParcial > this.pedido.DocTotal);
+        !(this.valorParcial > 0 && this.valorParcial <= this.saldo.valorDisponivel);
     }
     return !this.parceiroCodigo ||
       this.valorStandalone == null || this.valorStandalone <= 0 ||
       this.filialSelecionada == null;
   }
+
+  readonly composicaoPix = composicaoPix;
 }

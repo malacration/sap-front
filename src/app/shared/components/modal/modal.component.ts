@@ -20,6 +20,8 @@ export class ModalComponent implements OnChanges, OnDestroy {
   // Opt-in: quando ligado ao template (true/false), true impede o usuario de fechar (X, Escape, fundo); closeModal() do pai continua valendo.
   // Sem binding (undefined) o modal se comporta como sempre.
   @Input() fechamentoBloqueado: boolean | undefined = undefined
+  @Input() perguntarAoFecharBloqueado = false
+  @Output() fechamentoSolicitado = new EventEmitter<void>()
 
   
   @Input()
@@ -31,8 +33,11 @@ export class ModalComponent implements OnChanges, OnDestroy {
   @Input()
   showHeader = true
 
-  // Opcional: id do titulo, usado como nome acessivel do dialog.
+  // Id do titulo, usado como nome acessivel do dialog. Sem ele, um gerado: todo dialog com cabecalho tem nome.
   @Input() ariaLabelledBy: string = undefined
+  private static total = 0
+  private readonly idGerado = `app-modal-titulo-${++ModalComponent.total}`
+  get idTitulo(): string { return this.ariaLabelledBy || this.idGerado }
 
   @Input() modalSize: 'sm' | 'lg' | 'xl' = 'xl';
   
@@ -78,11 +83,12 @@ export class ModalComponent implements OnChanges, OnDestroy {
 
     this.modalRef = this.modalService.show(this.template, {
       class: this.classeModal || `modal-dialog modal-${this.modalSize}`,
-      ariaLabelledBy: this.ariaLabelledBy,
+      ariaLabelledBy: this.showHeader ? this.idTitulo : this.ariaLabelledBy,
       // Cobre Escape, fundo e voltar do navegador; lido a cada tentativa, entao acompanha o Input.
       closeInterceptor: this.fechamentoBloqueado === undefined ? undefined
         : () => {
           if (this.fechamentoBloqueado && !this.fechandoPeloPai) {
+            if (this.perguntarAoFecharBloqueado) this.fechamentoSolicitado.emit()
             return Promise.reject()
           }
           this.fechando = true
@@ -109,6 +115,10 @@ export class ModalComponent implements OnChanges, OnDestroy {
 
   // Botao X do cabecalho.
   fecharPeloX() {
+    if (this.fechamentoBloqueado) {
+      if (this.perguntarAoFecharBloqueado) this.fechamentoSolicitado.emit()
+      return
+    }
     if (this.fechando) {
       return
     }

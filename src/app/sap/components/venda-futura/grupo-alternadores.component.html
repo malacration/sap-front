@@ -1,0 +1,14 @@
+<fieldset [disabled]="desabilitado">
+  <legend>{{ titulo }}
+    @if (nota) {
+      <small class="text-muted">({{ nota }})</small>
+    }
+  </legend>
+  <div class="alternadores">
+    @for (it of opcoes; track it.valor) {
+      <button type="button" class="btn alternador" [id]="prefixo + '-' + it.valor" [attr.aria-pressed]="it.ligado" (click)="alternado.emit(it.valor)">
+        <i [class]="it.ligado ? 'fas fa-check-circle' : 'far fa-circle'" aria-hidden="true"></i> {{ it.rotulo }}
+      </button>
+    }
+  </div>
+</fieldset>
