@@ -223,27 +223,35 @@
               <tbody>
                 <tr><td><strong>Filial</strong></td><td>Mostra contratos de uma filial específica.</td></tr>
                 <tr><td><strong>Cliente</strong></td><td>Mostra contratos de um cliente específico.</td></tr>
+                <tr><td><strong>Vendedor</strong></td><td>Mostra contratos de um vendedor. Só aparece para quem vê mais que a própria carteira.</td></tr>
                 <tr><td><strong>ID Contrato</strong></td><td>Busca um contrato pelo número (ex.: 12345).</td></tr>
-                <tr><td><strong>Status</strong></td><td>Filtra por <em>Aberto</em>, <em>Entregue</em>, <em>Concluído</em> ou <em>Cancelado</em> (padrão: Aberto).</td></tr>
+                <tr><td><strong>Status</strong></td><td>Filtra por <em>Aberto</em>, <em>Entregue</em>, <em>Concluído</em> ou <em>Cancelado</em> (padrão: Aberto). <em>Todos</em> mostra qualquer status.</td></tr>
+                <tr><td><strong>Mostrar só</strong></td><td><em>Desbalanceados</em>: o total do contrato e os adiantamentos diferem em mais de R$ 0,10.
+                  <em>Com entrega pendente</em>: ainda há produto a entregar. <em>Títulos vencidos</em>: há adiantamento em aberto vencido.
+                  <em>Com problemas</em>: entrega ou devolução com lançamento sem acertar. Marcando mais de um, o contrato precisa atender a todos.</td></tr>
               </tbody>
             </table>
             <p>
               Clique em <span class="btnex btnex--success">Filtrar</span> para aplicar,
               ou <span class="btnex btnex--ghost">Limpar</span> para voltar ao padrão.
+              Os filtros em uso aparecem acima da tabela; clique em um deles para retirá-lo.
+              Ao abrir um contrato e voltar, eles continuam valendo.
             </p>
             <figure class="shot">
               <img class="shot__img" src="img/listagem.png" alt="Tela de listagem de contratos de Venda Futura com filtros e tabela">
-              <figcaption class="shot__cap">Tela de listagem: filtros (Filial, Cliente, ID, Status) e a tabela de contratos.</figcaption>
+              <figcaption class="shot__cap">Tela de listagem: filtros e a tabela de contratos.</figcaption>
             </figure>
             <p>A tabela mostra, para cada contrato: <strong>ID</strong>,
-              <strong>Nome do cliente</strong>, <strong>Vendedor</strong>,
-              <strong>Filial</strong>, <strong>Valor do contrato</strong>,
-              <strong>Valor Entregue</strong>, <strong>data de criação</strong> e
-              <strong>Status</strong>.</p>
+              <strong>Nome do cliente</strong>, <strong>Situação</strong>,
+              <strong>Valor do contrato</strong>, <strong>Entregue</strong>,
+              <strong>A entregar</strong>, <strong>Vendedor</strong>, <strong>Filial</strong>,
+              <strong>Pedido Origem</strong> e <strong>data de criação</strong>.</p>
             <ul>
-              <li>A coluna <strong>Valor Entregue</strong> começa vazia
-                (<code>-</code>). Clique na ação <strong>“Ver valor entregue”</strong>
-                da linha para calcular e exibir esse valor.</li>
+              <li><strong>Valor do contrato</strong> e <strong>A entregar</strong> são só dos
+                produtos. <strong>Entregue</strong> é o total das notas de entrega menos as
+                devoluções, com o frete; por isso os três podem não fechar entre si.</li>
+              <li>A <strong>Situação</strong> traz o status e os avisos do contrato:
+                título vencido, desbalanceado e cada problema encontrado, com o número da nota.</li>
               <li>Para abrir o contrato, clique em <strong>“Abrir”</strong> na linha
                 desejada.</li>
               <li>Se houver muitos contratos, use <strong>“Carregar Mais”</strong> no
@@ -251,7 +259,7 @@
             </ul>
             <div class="callout callout--note">
               <div class="callout__title">Observação</div>
-              <p>O filtro de status oferece <strong>Aberto, Entregue, Concluído e Cancelado</strong>. Ao buscar por ID, o status é ignorado.</p>
+              <p>O filtro de status oferece <strong>Aberto, Entregue, Concluído, Cancelado e Todos</strong>. Ao buscar por ID, o status é ignorado.</p>
             </div>
           </div>
         </article>

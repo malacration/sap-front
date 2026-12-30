@@ -4,3 +4,24 @@ app-table {
   display: block;
   isolation: isolate;
 }
+
+.rotulo-grupo {
+  float: none;
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.filtros-ativos .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+// O conteudo da celula entra por innerHTML, sem o atributo de escopo do componente.
+:host ::ng-deep .situacao-contrato {
+  min-width: 12rem;
+
+  small { line-height: 1.35; }
+  summary { cursor: pointer; }
+}

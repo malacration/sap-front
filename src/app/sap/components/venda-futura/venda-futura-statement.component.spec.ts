@@ -5,7 +5,7 @@ import { VendaFutura } from '../../model/venda/venda-futura';
 import { Page } from '../../model/page.model';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { VendaFuturaSingleComponent } from './single/single.component';
 import { ActionComponent } from '../../../shared/components/action/action.component';
@@ -19,6 +19,8 @@ import { AlertService } from '../../../shared/service/alert.service';
 import { AuthService } from '../../../shared/service/auth.service';
 import { ParameterService } from '../../../shared/service/parameter.service';
 import { BranchSelectComponent } from '../../../modulos/sap-shared/componentes/branch/branch-select.component';
+import { FormsModule } from '@angular/forms';
+import { semFiltros } from './filtros-contratos';
 import { podeSairGuard } from '../../../shared/components/relatorio-colunas/pode-sair.guard';
 import { UsuarioAtualService } from '../../../modulos/sap-shared/_services/usuario-atual.service';
 
@@ -28,7 +30,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     c.pageContent = new Page();
     c.loading = false;
     c.carregado = false;
-    c.idContrato = '';
+    c.filtros = semFiltros();
     return c;
   };
 
@@ -52,11 +54,11 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
   it('busca por ID ignora o status', () => {
     const c = novo();
     expect(c.buscaPorId).toBe(false);
-    c.idContrato = '627';
+    c.filtros.contrato = '627';
     expect(c.buscaPorId).toBe(true);
-    (c as any).idContrato = 627;
+    (c.filtros as any).contrato = 627;
     expect(c.buscaPorId).toBe(true);
-    (c as any).idContrato = null;
+    (c.filtros as any).contrato = null;
     expect(c.buscaPorId).toBe(false);
   });
 
@@ -64,7 +66,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     const c = novo(); const getAll = jasmine.createSpy('getAll').and.returnValue(of(new Page()));
     (c as any).service = { getAll };
     for (const [digitado, enviado] of [[null, '-1'], ['', '-1'], [627, '627'], ['627', '627']]) {
-      (c as any).idContrato = digitado; c.loadInicial();
+      (c.filtros as any).contrato = digitado; c.loadInicial();
       expect(getAll.calls.mostRecent().args[1]).withContext(String(digitado)).toBe(enviado);
     }
   });
@@ -76,13 +78,19 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     expect(c.definition.some(col => col.label === 'Valor dos produtos')).toBe(false);
   });
 
+  it('valores alinhados à direita, com "Entregue" e "A entregar" já na abertura', () => {
+    const c = new VendaFuturaStatementComponent(null as any, { getUser: () => '' } as any,
+      null as any, null as any, null as any, null as any, null as any);
+    expect(c.definition.filter(col => col.alignRight).map(col => col.label)).toEqual(['Valor do contrato', 'Entregue', 'A entregar']);
+  });
+
   it('limpa os componentes visuais e recarrega sem recriar inscrição de rota', () => {
     const c: any = novo();
     c.filialSelect = { limpar: jasmine.createSpy('filial') }; c.parceiroSearch = { limpar: jasmine.createSpy('cliente') };
-    c.loadInicial = jasmine.createSpy('carregar'); c.ngOnInit = jasmine.createSpy('inicializar');
+    c.nomes = {}; c.filtrar = jasmine.createSpy('carregar'); c.ngOnInit = jasmine.createSpy('inicializar');
     c.limpar();
     expect(c.filialSelect.limpar).toHaveBeenCalled(); expect(c.parceiroSearch.limpar).toHaveBeenCalled();
-    expect(c.loadInicial).toHaveBeenCalled(); expect(c.ngOnInit).not.toHaveBeenCalled();
+    expect(c.filtrar).toHaveBeenCalled(); expect(c.filtros).toEqual(semFiltros()); expect(c.ngOnInit).not.toHaveBeenCalled();
   });
 
   it('busca que falhou nao vira "nenhum contrato"', () => {
@@ -95,15 +103,16 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
   describe('tela', () => {
     /** Tela real com o seletor real; o /branch devolve as filiais 1, 2 e 3. */
-    const montar = (papeis: string[], me: any, tabela: any[] = []) => {
+    const montar = (papeis: string[], me: any, tabela: any[] = [], url: Record<string, string> = {}, service: any = {}) => {
       const get = jasmine.createSpy('me').and.returnValue(me);
       TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent, ...tabela], schemas: [NO_ERRORS_SCHEMA], providers: [
         { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
         { provide: UsuarioAtualService, useValue: { get } },
         { provide: BranchService, useValue: { get: () => of([1, 2, 3].map(id => Object.assign(new Branch(), { Bplid: String(id), Bplname: `Filial ${id}` }))) } },
-        { provide: VendaFuturaService, useValue: { getAll: () => of(new Page()) } },
-        { provide: ParameterService, useValue: { subscribeToParam: () => [] } },
-        ...[FutureDeliverySalesService, ActivatedRoute, AlertService].map(provide => ({ provide, useValue: {} }))] });
+        { provide: VendaFuturaService, useValue: { getAll: () => of(new Page()), getVendedores: () => of([]), ...service } },
+        { provide: ParameterService, useValue: { subscribeToParam: (): any[] => [], updateParams: jasmine.createSpy('url') } },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(url) } } },
+        ...[FutureDeliverySalesService, AlertService].map(provide => ({ provide, useValue: {} }))] });
       const f = TestBed.createComponent(VendaFuturaStatementComponent); f.detectChanges();
       return { f, get, filiais: () => { f.detectChanges(); return f.componentInstance.filialSelect.branches.map(it => it.Bplid); } };
     };
@@ -149,14 +158,14 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       c.pageContent = Object.assign(new Page<any>(), { content: [contrato(1)], nextLink: 'n' }); ver();
       expect(tela.querySelector('app-table')).not.toBeNull(); expect(tela.querySelector('.card-footer button')).not.toBeNull();
       spyOn(service, 'getAll').and.returnValues(throwError(() => ({ status: 503, error: null })), of(Object.assign(new Page<any>(), { content: [contrato(2)] })));
-      c.idContrato = '2'; c.loadInicial(); ver();
+      c.filtros.contrato = '2'; c.loadInicial(); ver();
       expect(c.pageContent.content.length).toBe(0); expect(tela.querySelector('app-table')).toBeNull(); expect(tela.querySelector('.card-footer button')).toBeNull();
       const erro = tela.querySelector<HTMLElement>('.erro-busca'); expect(erro.getAttribute('role')).toBe('alert'); expect(erro.previousElementSibling.tagName).toBe('HR');
       erro.querySelector('button').click(); ver();
       expect(service.getAll.calls.mostRecent().args[1]).toBe('2'); expect(c.pageContent.content.map(it => it.DocEntry)).toEqual([2]);
       expect(tela.querySelector('.erro-busca')).toBeNull(); expect(tela.querySelector('app-table')).not.toBeNull();
     });
-    it('próxima página e valor entregue que não carregam: avisam na tela, mantêm a lista e tentam de novo', () => {
+    it('próxima página que não carrega: avisa na tela, mantém a lista e tenta de novo', () => {
       const { f } = montar(['admin'], of({})); const tela: HTMLElement = f.nativeElement; const c = f.componentInstance; const service: any = TestBed.inject(VendaFuturaService);
       const ver = () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); }; const contrato = (DocEntry: number) => Object.assign(new VendaFutura(), { DocEntry });
       const falha = throwError(() => ({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }));
@@ -164,11 +173,8 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       service.getNextLink = jasmine.createSpy().and.returnValues(falha, of(Object.assign(new Page<any>(), { content: [contrato(2)] })));
       c.changePageFunction('n'); ver(); expect(tela.querySelector('.erro-mais').textContent).toContain('mais contratos'); expect(c.pageContent.content.length).toBe(1);
       tela.querySelector<HTMLButtonElement>('.card-footer button').click(); ver(); expect(c.pageContent.content.length).toBe(2); expect(tela.querySelector('.erro-mais')).toBeNull();
-      service.getEntregas = jasmine.createSpy().and.returnValues(falha, of([]));
-      c.carregaEntregas(c.pageContent.content[1]); ver(); expect(tela.querySelector('.erro-entregas').textContent).toContain('contrato 2'); expect(c.pageContent.content[1].entregaLoading).toBeFalse();
-      tela.querySelector<HTMLButtonElement>('.erro-entregas button').click(); ver(); expect(tela.querySelector('.erro-entregas')).toBeNull(); expect(c.pageContent.content[1].entregas).toEqual([]);
     });
-    it('mantém os indicadores da lista e da linha enquanto as consultas repetem em silêncio', fakeAsync(() => {
+    it('mantém o indicador da lista enquanto a consulta repete em silêncio', fakeAsync(() => {
       const { f } = montar(['admin'], of({}), [TableComponent, SafeHtmlDirective, ActionComponent]);
       const c = f.componentInstance;
       const tela: HTMLElement = f.nativeElement;
@@ -194,17 +200,6 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       tick(500); ver();
       expect(lista.consulta).toHaveBeenCalledTimes(2);
       expect(tela.querySelector('.overlay')).toBeNull();
-
-      const entregas = leitura([]);
-      service.getEntregas = () => entregas.resposta;
-      c.carregaEntregas(contrato); ver();
-      expect(tela.querySelector('tbody app-action .fa-spin')?.parentElement?.textContent).toContain('Carregando...');
-      entregas.emAndamento(); ver();
-      expect(tela.querySelector('tbody app-action .fa-spin')?.parentElement?.textContent).toContain('Carregando...');
-      expect(tela.querySelector('.erro-entregas')).toBeNull();
-      tick(500); ver();
-      expect(entregas.consulta).toHaveBeenCalledTimes(2);
-      expect(tela.querySelector('tbody app-action .fa-spin')).toBeNull();
     }));
     it('o carregamento cobre o cabeçalho fixo da tabela, sem passar por cima do menu', () => {
       const { f } = montar(['admin'], of({}), [TableComponent, SafeHtmlDirective]); const c = f.componentInstance; const tela: HTMLElement = f.nativeElement;
@@ -221,14 +216,105 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const abrir = (status: number) => { service.get = () => throwError(() => ({ status, error: { mensagem: 'Motivo do servidor' } })); f.componentInstance.abrirContrato('abc'); f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.querySelector('.erro-abertura'); };
       expect(abrir(400).textContent).toContain('Motivo do servidor'); expect(abrir(400).querySelector('button')).toBeNull(); expect(abrir(409).querySelector('button')).not.toBeNull();
     });
-    it('sair da tela cancela a lista e o valor entregue', () => {
-      const { f } = montar(['admin'], of({})); const service: any = TestBed.inject(VendaFuturaService); const lista = new Subject<any>(); const entregas = new Subject<any>();
-      service.getAll = () => lista; service.getEntregas = () => entregas; f.componentInstance.loadInicial(); f.componentInstance.carregaEntregas(new VendaFutura());
-      expect([lista.observed, entregas.observed]).toEqual([true, true]); f.destroy(); expect([lista.observed, entregas.observed]).toEqual([false, false]);
+    it('sair da tela cancela a lista', () => {
+      const { f } = montar(['admin'], of({})); const service: any = TestBed.inject(VendaFuturaService); const lista = new Subject<any>();
+      service.getAll = () => lista; f.componentInstance.loadInicial();
+      expect(lista.observed).toBeTrue(); f.destroy(); expect(lista.observed).toBeFalse();
     });
     it('sair da tela cancela a consulta', () => {
       const me = new Subject<any>(); const { f } = montar(['vendedor_admin'], me);
       expect(me.observed).toBeTrue(); f.destroy(); expect(me.observed).toBeFalse();
+    });
+  });
+
+  describe('filtros', () => {
+    const linha = (p: Partial<VendaFutura> = {}) => Object.assign(new VendaFutura(), { DocEntry: 1, U_cardName: 'Cliente Um', Bplname: 'Filial 2', SalesEmployeeName: 'Vendedor 5', Problemas: [] }, p);
+    const montar = (url: Record<string, string> = {}, papeis = ['admin'], linhas = [linha()], service: any = {}) => {
+      const getAll = jasmine.createSpy('getAll').and.callFake(() => of(Object.assign(new Page<any>(), { content: linhas, total: 45 })));
+      const getVendedores = jasmine.createSpy('getVendedores').and.returnValue(of([{ codigo: -1, nome: 'Sem vendedor' }, { codigo: 5, nome: 'Vendedor 5' }]));
+      const updateParams = jasmine.createSpy('url');
+      TestBed.configureTestingModule({ imports: [FormsModule], declarations: [VendaFuturaStatementComponent, TableComponent, SafeHtmlDirective], schemas: [NO_ERRORS_SCHEMA], providers: [
+        { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
+        { provide: UsuarioAtualService, useValue: { get: () => of({ bussinesPlace: [2] }) } },
+        { provide: VendaFuturaService, useValue: { getAll, getVendedores, ...service } },
+        { provide: ParameterService, useValue: { subscribeToParam: (): any[] => [], updateParams } },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(url) } } },
+        ...[FutureDeliverySalesService, AlertService].map(provide => ({ provide, useValue: {} }))] });
+      const f = TestBed.createComponent(VendaFuturaStatementComponent); f.detectChanges();
+      const tela: HTMLElement = f.nativeElement; const c = f.componentInstance;
+      const ver = async () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); await f.whenStable(); f.detectChanges(); };
+      const textos = (css: string) => [...tela.querySelectorAll(css)].map(it => it.textContent.replace(/\s+/g, ' ').trim());
+      return { f, c, tela, ver, textos, getAll, getVendedores, updateParams, ultima: () => getAll.calls.mostRecent().args, naUrl: () => updateParams.calls.mostRecent().args[1] };
+    };
+    const SEM_URL: Record<string, null> = { status: null, contrato: null, filial: null, cliente: null, vendedor: null, filtros: null };
+
+    it('marcar e filtrar: manda ao servidor, grava na URL e mostra o que está valendo', async () => {
+      const t = montar(); await t.ver();
+      expect(t.ultima()).toEqual(['-1', '-1', 'aberto', '-1', { vendedor: '', situacoes: [] }]); expect(t.textos('.filtros-ativos button')).toEqual([]);
+      t.tela.querySelector<HTMLInputElement>('#situacao-tituloVencido').click(); t.tela.querySelector<HTMLInputElement>('#situacao-desbalanceado').click();
+      t.tela.querySelector<HTMLInputElement>('#status-todos').click(); await t.ver();
+      expect(t.getAll).toHaveBeenCalledTimes(1); expect(t.textos('.filtros-ativos button')).toEqual([]);
+      t.tela.querySelector<HTMLButtonElement>('button[type=submit]').click(); await t.ver();
+      expect(t.ultima()).toEqual(['-1', '-1', 'todos', '-1', { vendedor: '', situacoes: ['tituloVencido', 'desbalanceado'] }]);
+      expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos', filtros: 'tituloVencido,desbalanceado' });
+      expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos', 'Desbalanceados', 'Títulos vencidos']);
+      expect(t.textos('.contagem')).toEqual(['Mostrando 1 de 45 contratos']);
+    });
+
+    it('a URL traz os filtros de volta, com os nomes que a lista souber', async () => {
+      const t = montar({ id: '9', status: 'entregue', filial: '2', cliente: 'C1', vendedor: '5', filtros: 'problema,inventado' }); await t.ver();
+      expect(t.getAll).toHaveBeenCalledOnceWith('2', '-1', 'entregue', 'C1', { vendedor: '5', situacoes: ['problema'] });
+      expect(t.textos('.filtros-ativos button')).toEqual(['Status: Entregue', 'Filial: Filial 2', 'Cliente: Cliente Um', 'Vendedor: Vendedor 5', 'Com problemas']);
+      expect(String(t.c.clienteInicial)).toBe('C1'); expect(t.updateParams).not.toHaveBeenCalled();
+      expect(t.tela.querySelector<HTMLSelectElement>('#filtroVendedor').value).toBe('5');
+    });
+
+    it('valor inválido na URL é ignorado', () => {
+      const t = montar({ status: 'x', filial: 'abc', vendedor: '1 or 1', contrato: '-', filtros: 'x' });
+      expect(t.ultima()).toEqual(['-1', '-1', 'aberto', '-1', { vendedor: '', situacoes: [] }]);
+    });
+
+    it('cada filtro ativo sai sozinho, e "Limpar" tira todos', async () => {
+      const t = montar({ status: 'todos', cliente: 'C1', filtros: 'desbalanceado,problema' }); await t.ver();
+      const tirar = async (texto: string) => { [...t.tela.querySelectorAll<HTMLButtonElement>('.filtros-ativos button')].find(it => it.textContent.includes(texto)).click(); await t.ver(); };
+      await tirar('Desbalanceados'); expect(t.ultima()).toEqual(['-1', '-1', 'todos', 'C1', { vendedor: '', situacoes: ['problema'] }]);
+      await tirar('Cliente'); expect(t.ultima()[3]).toBe('-1'); expect(t.c.clienteInicial).toBeNull();
+      await tirar('Status'); expect(t.ultima()[2]).toBe('aberto'); expect(t.naUrl()).toEqual({ ...SEM_URL, filtros: 'problema' });
+      t.c.limpar(); await t.ver(); expect(t.naUrl()).toEqual(SEM_URL); expect(t.textos('.filtros-ativos button')).toEqual([]);
+    });
+
+    it('explica a combinação que nunca traz contrato', async () => {
+      const t = montar({ status: 'cancelado', filtros: 'desbalanceado' }); await t.ver();
+      expect(t.textos('.aviso-combinacao')[0]).toContain('Contrato cancelado nunca aparece em "Desbalanceados"');
+      // com o numero do contrato o status nao vale
+      t.c.filtros.contrato = '7'; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
+      t.c.filtros = { ...semFiltros(), status: 'todos', situacoes: ['desbalanceado'] }; await t.ver(); expect(t.textos('.aviso-combinacao')).toEqual([]);
+    });
+
+    it('vendedor só aparece para quem vê mais que a própria carteira', () => {
+      const t = montar({}, ['vendedor']); expect(t.getVendedores).not.toHaveBeenCalled(); expect(t.tela.querySelector('.filtro-vendedor')).toBeNull();
+    });
+    ['admin', 'vendedor_admin', 'vf_adiantamento', 'vf_devolucao_entrega', 'vendedor_viewer'].forEach(papel => it(`${papel} escolhe o vendedor`, async () => {
+      const t = montar({}, [papel]); await t.ver(); expect(t.textos('#filtroVendedor option')).toEqual(['Todos', 'Sem vendedor', 'Vendedor 5']);
+    }));
+    it('vendedores que não carregam: avisa e tenta de novo, sem esconder a lista', async () => {
+      const getVendedores = jasmine.createSpy().and.returnValues(throwError(() => ({ status: 503 })), of([{ codigo: 5, nome: 'Vendedor 5' }]));
+      const t = montar({}, ['admin'], [linha()], { getVendedores }); await t.ver();
+      expect(t.textos('.filtro-vendedor')[0]).toContain('Não foi possível carregar os vendedores'); expect(t.tela.querySelector('app-table')).not.toBeNull();
+      t.tela.querySelector<HTMLButtonElement>('.filtro-vendedor button').click(); await t.ver(); expect(t.textos('#filtroVendedor option')).toEqual(['Todos', 'Vendedor 5']);
+    });
+
+    it('a linha mostra valores, avisos e diz qual é cada problema, sem interpretar HTML', async () => {
+      const t = montar({}, ['admin'], [
+        linha({ U_status: 'aberto', U_valorProdutos: 100, Entregue: 0, AEntregar: 60.5, TituloVencido: true, Desbalanceado: true, Problemas: ['NF 1 <b>x</b>', 'NF 2', 'NF 3', 'NF 4'] }),
+        linha({ U_status: 'entregue', Problemas: null }), linha({ U_status: 'concluido' })]); await t.ver();
+      const [a, b, c] = [...t.tela.querySelectorAll('tbody tr')]; const texto = (e: Element) => e.textContent.replace(/\s+/g, ' ').trim();
+      expect([...a.querySelectorAll('td.text-right')].map(texto)).toEqual(['R$ 100,00', 'R$ 0,00', 'R$ 60,50']);
+      expect([...a.querySelectorAll('.badge')].map(texto)).toEqual(['Título vencido', 'Desbalanceado', '4 problemas']);
+      expect(a.querySelector('.situacao-contrato b')).toBeNull(); expect(texto(a)).toContain('NF 1 <b>x</b>');
+      expect(a.querySelector('details').open).toBeFalse(); expect(texto(a.querySelector('summary'))).toBe('e mais 2'); expect(texto(a.querySelector('details'))).toContain('NF 4');
+      expect(texto(b)).toContain('Problemas não conferidos agora'); expect(b.querySelector('.badge')).toBeNull();
+      expect(texto(c.querySelector('.situacao-contrato'))).toBe('Concluído');
     });
   });
 
@@ -276,7 +362,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     class OutraTelaComponent {}
     const abrir = async () => {
       const contrato = Object.assign(new VendaFutura(), { DocEntry: 681 });
-      const service = { getAll: () => of(new Page()), get: jasmine.createSpy('get').and.callFake(() => of(contrato)) };
+      const service = { getAll: () => of(new Page()), getVendedores: () => of([]), get: jasmine.createSpy('get').and.callFake(() => of(contrato)) };
       TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, ContratoFalsoComponent], schemas: [NO_ERRORS_SCHEMA], providers: [
         provideRouter([{ path: 'c', component: VendaFuturaStatementComponent, canDeactivate: [podeSairGuard] }, { path: 'home', component: OutraTelaComponent }, { path: 'login', component: OutraTelaComponent }]), { provide: VendaFuturaService, useValue: service },
         { provide: AuthService, useValue: { getUser: () => '', hasRole: () => false } },

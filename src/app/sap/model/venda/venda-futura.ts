@@ -11,7 +11,6 @@ import {
   DocumentLines,
   FutureDeliverySales,
 } from '../markting/future-delivery-sales';
-import Big from 'big.js';
 import { ReplaceFilial } from '../../../utils/replaceFilial';
 
 /** GET /contrato-venda-futura/{id}/saldo: uma entrada por codigo de item, com as linhas dele somadas. */
@@ -27,6 +26,17 @@ export interface SaldoItemContrato {
   /** contratado - entregue; negativo quando foi entregue a mais. */
   aEntregar: number;
 }
+
+export interface SituacaoContrato {
+  status: string;
+  avisos: Array<{ texto: string; classe: string }>;
+  problemas: string[];
+  outros: string[];
+  naoConferido: boolean;
+}
+
+const emReais = (valor: number | string | null | undefined): string =>
+  valor == null || valor === '' ? '-' : formatCurrency(Number(valor), 'pt', 'R$');
 
 /** Tira o ruido da subtracao em ponto flutuante; a quantidade do SAP tem 6 casas. */
 const quantidadePositiva = (valor: number): number => Math.max(0, Number(valor.toFixed(6)));
@@ -69,9 +79,7 @@ export class VendaFutura {
 
   /** Valor dos produtos negociados no contrato (a coluna "Valor do contrato" da listagem). */
   get U_valorProdutosCurrency() {
-    return this.U_valorProdutos == null || this.U_valorProdutos === ''
-      ? '-'
-      : formatCurrency(Number(this.U_valorProdutos), 'pt', 'R$');
+    return emReais(this.U_valorProdutos);
   }
 
   SalesEmployeeName: string;
@@ -79,8 +87,14 @@ export class VendaFutura {
   Bplname: string;
   TotalProdutosCalculado: number;
 
+  /** So na linha da lista. */
+  Entregue?: number;
+  AEntregar?: number;
+  Desbalanceado?: boolean;
+  TituloVencido?: boolean;
+  Problemas?: string[] | null;
+
   entregas: Array<FutureDeliverySales> = null;
-  entregaLoading = false;
   itensLoading = false;
 
   /** Nulo enquanto nao foi lido ou se a leitura falhou: nunca tratar como saldo zero. */
@@ -134,48 +148,30 @@ export class VendaFutura {
     );
   }
 
-  /**
-   * O valor entregue custa duas consultas ao Service Layer por contrato, entao so carrega sob
-   * demanda. Depois de carregado o botao some: o valor ja esta na coluna "Valor Entregue".
-   */
   getActions(): Action[] {
-    const acoes: Action[] = [
-      new Action(
-        'Abrir',
-        new ActionReturn('selected', this),
-        'fas fa-external-link-alt'
-      ),
-    ];
-    if (this.entregaLoading)
-      acoes.push(new Action(
-        'Carregando...',
-        new ActionReturn('none', this),
-        'fa-solid fa-spinner fa-spin'
-      ));
-    else if (this.entregas == null)
-      acoes.push(new Action(
-        'Ver valor entregue',
-        new ActionReturn('carregaEntregas', this),
-        'fas fa-truck'
-      ));
-    return acoes;
+    return [new Action('Abrir', new ActionReturn('selected', this), 'fas fa-external-link-alt')];
   }
 
-  get valorEntregue() {
-    // .filter(it => it.DocObjectCode == 'oInvoices')
-    if (this.entregas)
-      return formatCurrency(
-        this.entregas.reduce(
-          (acc, value) =>
-            value.DocObjectCode == 'oInvoices'
-              ? acc.plus(new Big(value.DocTotal))
-              : acc.minus(new Big(value.DocTotal)),
-          new Big(0)
-        ),
-        'pt',
-        'R$'
-      );
-    else return '-';
+  /** Notas de entrega menos devolucoes, com o frete delas. */
+  get entregueCurrency(): string { return emReais(this.Entregue); }
+  /** O que falta entregar pelo preco negociado, sem frete. */
+  get aEntregarCurrency(): string { return emReais(this.AEntregar); }
+
+  /** Coluna "Situação": o status, os avisos e, por extenso, cada problema. */
+  get situacao(): SituacaoContrato {
+    const problemas = this.Problemas ?? [];
+    return {
+      status: this.statusLabel,
+      avisos: [
+        ...(this.TituloVencido ? [{ texto: 'Título vencido', classe: 'badge-danger' }] : []),
+        ...(this.Desbalanceado ? [{ texto: 'Desbalanceado', classe: 'badge-warning' }] : []),
+        ...(problemas.length ? [{ texto: problemas.length === 1 ? '1 problema' : `${problemas.length} problemas`, classe: 'badge-dark' }] : []),
+      ],
+      problemas: problemas.slice(0, 2),
+      outros: problemas.slice(2),
+      // nulo = o servidor nao conseguiu conferir; undefined = contrato que nao veio da lista
+      naoConferido: this.Problemas === null,
+    };
   }
 
   get statusLabel(): string {

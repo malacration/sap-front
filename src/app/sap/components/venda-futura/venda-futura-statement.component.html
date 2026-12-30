@@ -21,102 +21,81 @@
         </div>
       </div>
       <div class="card-body">
-        <div class="container-fluid">
-          <div class="form-row align-items-end mb-2">
-            <!-- FILIAL -->
-            <div class="col-auto">
-              <app-branch-select [somente]="filiaisDoFiltro" (selectedOut)="selectBranch($event)"></app-branch-select>
-              @if (semFiliaisDoUsuario) {
-                <small class="text-danger sem-filiais" role="status">{{ avisoFilial }}</small>
-              }
-            </div>
-            <!-- PARCEIRO -->
-            <div class="col-auto">
-              <app-busines-partner-search (selected)="selectParceiro($event)"></app-busines-partner-search>
-            </div>
+        <!-- Fora do formulario: o Enter da busca de cliente abre a busca, e nao pode filtrar a lista junto. -->
+        <div class="form-row">
+          <!-- FILIAL -->
+          <div class="col-12 col-sm-6 col-lg-4 form-group">
+            <app-branch-select [somente]="filiaisDoFiltro" [selected]="filtros.filial" (selectedOut)="selectBranch($event)"></app-branch-select>
+            @if (semFiliaisDoUsuario) {
+              <small class="text-danger sem-filiais" role="status">{{ avisoFilial }}</small>
+            }
+          </div>
+          <!-- PARCEIRO -->
+          <div class="col-12 col-sm-6 col-lg-4 form-group">
+            <app-busines-partner-search [initial]="clienteInicial" (selected)="selectParceiro($event)"></app-busines-partner-search>
           </div>
         </div>
-        <form class="container-fluid" (ngSubmit)="loadInicial()" autocomplete="off">
-          <div class="form-row align-items-end">
+        <form (ngSubmit)="filtrar()" autocomplete="off">
+          <div class="form-row">
+            <!-- VENDEDOR -->
+            @if (vendedores.length || erroVendedores) {
+              <div class="col-12 col-sm-6 col-lg-4 form-group filtro-vendedor">
+                @if (erroVendedores) {
+                  <div class="text-danger" role="alert">Não foi possível carregar os vendedores.
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="carregarVendedores()">Tentar novamente</button>
+                  </div>
+                } @else {
+                  <label for="filtroVendedor">Vendedor</label>
+                  <select id="filtroVendedor" name="vendedor" class="form-control" [(ngModel)]="filtros.vendedor">
+                    @for (it of vendedores; track it.value) {
+                      <option [value]="it.value">{{ it.description }}</option>
+                    }
+                  </select>
+                }
+              </div>
+            }
             <!-- ID CONTRATO -->
-            <div class="col-auto">
-              <label for="idContrato" class="col-form-label">ID Contrato</label>
-              <input
-                id="idContrato"
-                name="idContrato"
-                class="form-control"
-                type="number"
-                [(ngModel)]="idContrato"
-                min="0"
-                placeholder="Ex.: 12345"
-                />
+            <div class="col-12 col-sm-6 col-lg-2 form-group">
+              <label for="idContrato">ID Contrato</label>
+              <input id="idContrato" name="idContrato" class="form-control" type="number" [(ngModel)]="filtros.contrato" min="0" placeholder="Ex.: 12345" />
             </div>
-            <!-- STATUS (RADIO) -->
-            <fieldset class="col-auto" [disabled]="buscaPorId"
+          </div>
+          <div class="form-row">
+            <fieldset class="col-12 col-lg-auto form-group mr-lg-4" [disabled]="buscaPorId"
               [title]="buscaPorId ? 'Com o ID do contrato informado, a busca ignora o status.' : ''">
-              <label class="col-form-label d-block">
-                Status
+              <legend class="rotulo-grupo">Status
                 @if (buscaPorId) {
                   <small class="text-muted">(ignorado na busca por ID)</small>
                 }
-              </label>
-              <div class="form-check form-check-inline">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="status"
-                  id="statusAberto"
-                  [(ngModel)]="status"
-                  [value]="'aberto'"
-                  />
-                <label class="form-check-label" for="statusAberto">Aberto</label>
-              </div>
-              <div class="form-check form-check-inline">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="status"
-                  id="statusEntregue"
-                  [(ngModel)]="status"
-                  [value]="'entregue'"
-                  />
-                <label class="form-check-label" for="statusEntregue">Entregue</label>
-              </div>
-              <div class="form-check form-check-inline">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="status"
-                  id="statusConcluido"
-                  [(ngModel)]="status"
-                  [value]="'concluido'"
-                  />
-                <label class="form-check-label" for="statusConcluido">Concluído</label>
-              </div>
-              <div class="form-check form-check-inline">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="status"
-                  id="statusCancelado"
-                  [(ngModel)]="status"
-                  [value]="'cancelado'"
-                  />
-                <label class="form-check-label" for="statusCancelado">Cancelado</label>
-              </div>
+              </legend>
+              @for (it of opcoesStatus; track it.valor) {
+                <div class="form-check form-check-inline">
+                  <input class="form-check-input" type="radio" name="status" [id]="'status-' + it.valor" [(ngModel)]="filtros.status" [value]="it.valor" />
+                  <label class="form-check-label" [for]="'status-' + it.valor">{{ it.rotulo }}</label>
+                </div>
+              }
             </fieldset>
-            <!-- AÇÕES -->
-            <div class="col-auto">
-              <div class="btn-group">
-                <button type="submit" [disabled]="loading" class="btn btn-success">
-                  {{ loading ? 'Filtrando...' : 'Filtrar' }}
-                </button>
-                <button type="button" (click)="limpar()" [disabled]="loading" class="btn btn-outline-secondary">
-                  Limpar
-                </button>
-              </div>
-            </div>
+            <fieldset class="col-12 col-lg-auto form-group">
+              <legend class="rotulo-grupo">Mostrar só</legend>
+              @for (it of opcoesSituacao; track it.valor) {
+                <div class="form-check form-check-inline">
+                  <input class="form-check-input" type="checkbox" [id]="'situacao-' + it.valor" [checked]="filtros.situacoes.includes(it.valor)"
+                    (change)="alternarSituacao(it.valor)" />
+                  <label class="form-check-label" [for]="'situacao-' + it.valor">{{ it.rotulo }}</label>
+                </div>
+              }
+              @for (it of opcoesSituacao; track it.valor) {
+                @if (filtros.situacoes.includes(it.valor)) {
+                  <small class="d-block text-muted ajuda-situacao"><b>{{ it.rotulo }}:</b> {{ it.ajuda }}</small>
+                }
+              }
+            </fieldset>
           </div>
+          @if (avisoCombinacao) {
+            <div class="alert alert-warning py-2 aviso-combinacao" role="status">{{ avisoCombinacao }}</div>
+          }
+          <button type="submit" [disabled]="loading" class="btn btn-success mr-2">{{ loading ? 'Filtrando...' : 'Filtrar' }}</button>
+          <button type="button" (click)="limpar()" [disabled]="loading" class="btn btn-outline-secondary">Limpar</button>
         </form>
         <hr>
           @if (erroBusca && !loading) {
@@ -124,17 +103,23 @@
               <button type="button" class="btn btn-sm btn-light" (click)="loadInicial()">Tentar novamente</button>
             </div>
           }
+          @if (ativos.length) {
+            <div class="filtros-ativos mb-2" role="group" aria-label="Filtros da lista">
+              @for (ativo of ativos; track ativo.texto) {
+                <button type="button" class="btn btn-sm btn-outline-primary mr-1 mb-1" [disabled]="loading" (click)="remover(ativo)"
+                  [attr.aria-label]="'Remover filtro ' + ativo.texto">{{ ativo.texto }} <i class="fas fa-times ml-1" aria-hidden="true"></i></button>
+              }
+            </div>
+          }
+          @if (!erroBusca && pageContent?.content?.length && pageContent.total) {
+            <p class="text-muted mb-2 contagem">Mostrando {{ pageContent.content.length }} de {{ pageContent.total }} {{ pageContent.total === 1 ? 'contrato' : 'contratos' }}</p>
+          }
           @if (!erroBusca) {
             <app-table
               [content]="$safeNavigationMigration(pageContent?.content)"
               [definition]="definition"
               (actionOutput)="action($event)">
             </app-table>
-          }
-          @if (erroEntregas) {
-            <div class="alert alert-danger erro-entregas" role="alert">Não foi possível carregar o valor entregue do contrato {{ erroEntregas.DocEntry }}.
-              <button type="button" class="btn btn-sm btn-light" (click)="carregaEntregas(erroEntregas)">Tentar novamente</button>
-            </div>
           }
           @if (semResultado) {
             <div class="text-center text-muted py-4 sem-resultado">

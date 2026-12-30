@@ -20,6 +20,8 @@ describe('leituras do contrato com 409 EM_ANDAMENTO', () => {
   const vf = () => TestBed.inject(VendaFuturaService);
   const leituras: [string, () => Observable<any>, string, any][] = [
     ['lista', () => vf().getAll('1', '-1', 'aberto', 'C1'), `${VF}?filial=1&idContrato=-1&status=aberto&cliente=C1`, { content: [] }],
+    ['lista com vendedor e situações', () => vf().getAll('-1', '-1', 'todos', '-1', { vendedor: '-1', situacoes: ['problema', 'tituloVencido'] }), `${VF}?filial=-1&idContrato=-1&status=todos&cliente=-1&vendedor=-1&filtros=problema,tituloVencido`, { content: [] }],
+    ['vendedores do filtro', () => vf().getVendedores(), `${VF}/vendedores`, []],
     ['próxima página', () => vf().getNextLink('link'), `${VF}/nextlink`, { content: [] }],
     ['contrato', () => vf().get('7'), `${VF}/7`, { DocEntry: 7 }],
     ['produtos', () => vf().getAllItens(7), `${VF}/7/produtos`, []],

@@ -1,5 +1,4 @@
 import { LinhaItem, TotalItemContrato, VendaFutura } from './venda-futura';
-import { FutureDeliverySales } from '../markting/future-delivery-sales';
 
 describe('VendaFutura - listagem', () => {
   const contrato = (p: Partial<VendaFutura> = {}) => Object.assign(new VendaFutura(), p);
@@ -10,21 +9,11 @@ describe('VendaFutura - listagem', () => {
     expect(contrato().U_valorProdutosCurrency).toBe('-');
   });
 
-  it('oferece "Ver valor entregue" antes de carregar', () => {
-    expect(labels(contrato())).toEqual(['Abrir', 'Ver valor entregue']);
-  });
-
-  it('mostra o spinner enquanto carrega', () => {
-    const c = contrato({ entregaLoading: true });
-    expect(labels(c)).toEqual(['Abrir', 'Carregando...']);
-    expect(c.getActions()[1].icon).toContain('fa-spin');
-  });
-
-  it('depois de carregar o botao some e o valor aparece', () => {
-    const nota = Object.assign(new FutureDeliverySales(), { DocObjectCode: 'oInvoices', DocTotal: 100 });
-    const c = contrato({ entregas: [nota] });
+  it('os valores já vêm na linha; zero é R$ 0,00 e valor que não veio é traço', () => {
+    const c = contrato({ Entregue: 0, AEntregar: 10.5 });
+    expect([c.entregueCurrency, c.aEntregarCurrency].map(it => it.replace(/\s/g, ' '))).toEqual(['R$ 0,00', 'R$ 10,50']);
+    expect(contrato().entregueCurrency).toBe('-');
     expect(labels(c)).toEqual(['Abrir']);
-    expect(c.valorEntregue).not.toBe('-');
   });
 });
 
