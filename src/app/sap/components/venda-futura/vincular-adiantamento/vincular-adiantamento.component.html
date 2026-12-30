@@ -1,117 +1,207 @@
-<div class="p-2">
+<div class="p-2 vinculo" [attr.aria-busy]="carregando">
   @if (carregando && !previa) {
-    <div class="text-center p-4">
-      <i class="fas fa-sync-alt fa-spin fa-2x text-secondary"></i>
-      <p class="mt-2 text-muted small">Consultando adiantamentos do contrato e do cliente...</p>
+    <div class="carregando-previa" role="status">
+      <i class="fas fa-sync-alt fa-spin fa-2x text-secondary" aria-hidden="true"></i>
+      <p class="mt-2 mb-0 text-muted small">Consultando adiantamentos do contrato e do cliente...</p>
     </div>
   }
 
   @if (erroPrevia && !carregando) {
-    <div class="alert alert-danger d-flex align-items-center justify-content-between erro-carregar-previa">
+    <div class="alert alert-danger d-flex align-items-center justify-content-between erro-carregar-previa" role="alert">
       <span>{{ motivoErro }}</span>
-      <button type="button" class="btn btn-sm btn-light ml-2 tentar-previa" (click)="carregar()">Tentar novamente</button>
+      <button type="button" class="btn btn-sm btn-light ml-2 flex-shrink-0 tentar-previa" (click)="carregar()">Tentar novamente</button>
     </div>
   }
   @if (previa) {
-    <h6 class="font-weight-bold">Resumo do contrato</h6>
-    <div class="row mb-2">
-      <div class="col-sm-4">Total: <b>{{ moeda(previa.total) }}</b></div>
-      <div class="col-sm-4">Saldo a cobrir: <b>{{ moeda(previa.saldoAtual) }}</b></div>
-      <div class="col-sm-4">Necessário para o vínculo: <b class="saldo-necessario">{{ moeda(previa.saldoNecessario) }}</b></div>
-    </div>
+    <h6 class="font-weight-bold" id="vinculo-resumo">Resumo do contrato
+      <span role="status">
+        @if (carregando) {
+          <i class="fas fa-sync-alt fa-spin text-secondary ml-1" aria-hidden="true"></i><span class="sr-only">Atualizando prévia</span>
+        }
+      </span>
+    </h6>
+    <table class="table table-sm mb-2 tabela-valores resumo-contrato" aria-labelledby="vinculo-resumo">
+      <tbody>
+        <tr><th scope="row">Total</th><td class="text-right text-nowrap">{{ moeda(previa.total) }}</td></tr>
+        <tr><th scope="row">Saldo a cobrir</th><td class="text-right text-nowrap">{{ moeda(previa.saldoAtual) }}</td></tr>
+        <tr class="destaque"><th scope="row">Necessário para o vínculo</th><td class="text-right text-nowrap saldo-necessario">{{ moeda(previa.saldoNecessario) }}</td></tr>
+      </tbody>
+    </table>
 
     @for (erro of previa.erros; track erro) {
-      <div class="alert alert-danger py-1 px-2 mb-1 small erro-previa">{{ erro }}</div>
+      <div class="alert alert-danger py-1 px-2 mb-1 small erro-previa" role="alert">{{ erro }}</div>
     }
 
-    <h6 class="font-weight-bold mt-3">Adiantamentos do contrato</h6>
+    <h6 class="font-weight-bold mt-3" id="vinculo-atuais">Adiantamentos do contrato</h6>
     <p class="small text-muted mb-1">Marque os adiantamentos abertos que o novo vai substituir (serão devolvidos e desvinculados).</p>
     @if (previa.adiantamentos.length === 0) {
       <p class="small text-muted">Nenhum adiantamento vinculado.</p>
+    } @else {
+      <!-- O dialogo só tem largura para todas as colunas a partir de lg; antes disso elas descem para baixo do número. -->
+      <div class="table-responsive mb-3">
+        <table class="table table-sm mb-0 tabela-adiantamentos adiantamentos-contrato" aria-labelledby="vinculo-atuais">
+          <thead>
+            <tr>
+              <th scope="col" class="col-numero">Adiantamento</th>
+              <th scope="col" class="d-none d-lg-table-cell col-data">Vencimento</th>
+              <th scope="col" class="d-none d-lg-table-cell">Situação</th>
+              <th scope="col" class="text-right">Valor</th>
+              <th scope="col" class="text-right d-none d-lg-table-cell">Valor que conta</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of previa.adiantamentos; track a.docEntry) {
+              <tr class="adiantamento-contrato" [class.text-muted]="!a.substituivel">
+                <td>
+                  <div class="custom-control custom-checkbox">
+                    <input type="checkbox" class="custom-control-input" [id]="'subst-' + a.docEntry"
+                      [attr.aria-describedby]="'subst-situacao-' + a.docEntry"
+                      [disabled]="!a.substituivel || carregando || executando"
+                      [checked]="substituir.has(a.docEntry)" (change)="alternarSubstituicao(a)">
+                    <label class="custom-control-label" [for]="'subst-' + a.docEntry">
+                      <span class="text-nowrap">Nº {{ a.docNum }}</span>
+                      <small class="d-block text-muted">DocEntry {{ a.docEntry }}</small>
+                    </label>
+                    <small class="d-block d-lg-none text-muted">
+                      <span class="badge badge-pill mr-1 badge-secondary">{{ classeAdiantamento(a.classe) }}</span>
+                      <span class="text-nowrap">venc. {{ a.vencimento | date:'dd/MM/yyyy':'':'pt-BR' }}</span>
+                      <span class="d-block text-nowrap">conta {{ moeda(a.valorConsiderado) }}</span>
+                    </small>
+                  </div>
+                </td>
+                <td class="d-none d-lg-table-cell text-nowrap">{{ a.vencimento | date:'dd/MM/yyyy':'':'pt-BR' }}</td>
+                <td class="d-none d-lg-table-cell" [id]="'subst-situacao-' + a.docEntry">
+                  <span class="badge badge-pill badge-secondary">{{ classeAdiantamento(a.classe) }}</span>
+                </td>
+                <!-- segundo rótulo do mesmo campo: clicar no valor também marca, e o leitor de tela o lê junto -->
+                <td class="text-right text-nowrap"><label [for]="'subst-' + a.docEntry">{{ moeda(a.valor) }}</label></td>
+                <td class="text-right text-nowrap d-none d-lg-table-cell">{{ moeda(a.valorConsiderado) }}</td>
+              </tr>
+              @if (a.aviso || a.motivos.length) {
+                <tr class="motivos">
+                  <td colspan="5">
+                    @if (a.aviso) {
+                      <small class="d-block aviso"><i class="fas fa-exclamation-triangle text-warning" aria-hidden="true"></i> {{ a.aviso }}</small>
+                    }
+                    @for (m of a.motivos; track m) {
+                      <small class="d-block text-muted motivo">⚠️ {{ m }}</small>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
     }
-    <ul class="list-group mb-3">
-      @for (a of previa.adiantamentos; track a.docEntry) {
-        <li class="list-group-item py-1 adiantamento-contrato" [class.text-muted]="!a.substituivel">
-          <div class="custom-control custom-checkbox">
-            <input type="checkbox" class="custom-control-input" [id]="'subst-' + a.docEntry"
-              [disabled]="!a.substituivel || carregando || executando"
-              [checked]="substituir.has(a.docEntry)" (change)="alternarSubstituicao(a)">
-            <label class="custom-control-label" [for]="'subst-' + a.docEntry">
-              Nº {{ a.docNum }} · DocEntry {{ a.docEntry }} — {{ moeda(a.valor) }}
-              <span class="badge badge-pill badge-secondary ml-1">{{ classeAdiantamento(a.classe) }}</span>
-              <small class="text-muted ml-1">venc. {{ a.vencimento | date:'dd/MM/yyyy':'':'pt-BR' }}; conta {{ moeda(a.valorConsiderado) }}</small>
-            </label>
-          </div>
-          @if (a.aviso) {
-            <small class="d-block text-warning">{{ a.aviso }}</small>
-          }
-          @for (m of a.motivos; track m) {
-            <small class="d-block text-muted motivo">⚠️ {{ m }}</small>
-          }
-        </li>
-      }
-    </ul>
 
-    <h6 class="font-weight-bold">Adiantamento novo</h6>
+    <h6 class="font-weight-bold" id="vinculo-novo">Adiantamento novo</h6>
     @if (previa.candidatos.length === 0) {
       <p class="small text-muted">Nenhum adiantamento do cliente nesta filial fora do contrato.</p>
     }
-    <ul class="list-group mb-3">
-      @for (c of candidatosElegiveis; track c.docEntry) {
-        <li class="list-group-item py-1 candidato" [class.text-muted]="!c.elegivel" [class.active-candidato]="novo === c.docEntry">
-          <div class="custom-control custom-radio">
-            <input type="radio" name="novoAdiantamento" class="custom-control-input" [id]="'novo-' + c.docEntry"
-              [disabled]="!c.elegivel || executando" [checked]="novo === c.docEntry" (change)="escolher(c)">
-            <label class="custom-control-label" [for]="'novo-' + c.docEntry">
-              Nº {{ c.docNum }} · DocEntry {{ c.docEntry }} — {{ c.data | date:'dd/MM/yyyy':'':'pt-BR' }} — {{ moeda(c.valor) }}
-              <span class="badge badge-pill ml-1" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
-            </label>
-          </div>
-          @if (c.aviso) {
-            <small class="d-block text-warning">{{ c.aviso }}</small>
-          }
-          @for (m of c.motivos; track m) {
-            <small class="d-block text-muted motivo">{{ m }}</small>
-          }
-        </li>
-      }
-    </ul>
+    @if (candidatosElegiveis.length) {
+      <div class="table-responsive mb-3">
+        <table class="table table-sm mb-0 tabela-adiantamentos candidatos" aria-labelledby="vinculo-novo">
+          <thead>
+            <tr>
+              <th scope="col" class="col-numero">Adiantamento</th>
+              <th scope="col" class="d-none d-lg-table-cell col-data">Data</th>
+              <th scope="col" class="d-none d-lg-table-cell">Situação</th>
+              <th scope="col" class="text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of candidatosElegiveis; track c.docEntry) {
+              <tr class="candidato" [class.active-candidato]="novo === c.docEntry">
+                <td>
+                  <div class="custom-control custom-radio">
+                    <input type="radio" name="novoAdiantamento" class="custom-control-input" [id]="'novo-' + c.docEntry"
+                      [attr.aria-describedby]="'novo-situacao-' + c.docEntry"
+                      [disabled]="!c.elegivel || executando" [checked]="novo === c.docEntry" (change)="escolher(c)">
+                    <label class="custom-control-label" [for]="'novo-' + c.docEntry">
+                      <span class="text-nowrap">Nº {{ c.docNum }}</span>
+                      <small class="d-block text-muted">DocEntry {{ c.docEntry }}</small>
+                    </label>
+                    <small class="d-block d-lg-none text-muted">
+                      <span class="badge badge-pill mr-1" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
+                      <span class="text-nowrap">{{ c.data | date:'dd/MM/yyyy':'':'pt-BR' }}</span>
+                    </small>
+                  </div>
+                </td>
+                <td class="d-none d-lg-table-cell text-nowrap">{{ c.data | date:'dd/MM/yyyy':'':'pt-BR' }}</td>
+                <td class="d-none d-lg-table-cell" [id]="'novo-situacao-' + c.docEntry">
+                  <span class="badge badge-pill" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
+                </td>
+                <td class="text-right text-nowrap"><label [for]="'novo-' + c.docEntry">{{ moeda(c.valor) }}</label></td>
+              </tr>
+              @if (c.aviso || c.motivos.length) {
+                <tr class="motivos" [class.active-candidato]="novo === c.docEntry">
+                  <td colspan="4">
+                    @if (c.aviso) {
+                      <small class="d-block aviso"><i class="fas fa-exclamation-triangle text-warning" aria-hidden="true"></i> {{ c.aviso }}</small>
+                    }
+                    @for (m of c.motivos; track m) {
+                      <small class="d-block text-muted motivo">{{ m }}</small>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
 
     @if (candidatosBloqueados.length) {
       <details class="mb-3">
         <summary>Bloqueados ({{ candidatosBloqueados.length }})</summary>
-        <ul class="list-group mt-2">
-          @for (c of candidatosBloqueados; track c.docEntry) {
-            <li class="list-group-item text-muted">
-              Nº {{ c.docNum }} — {{ moeda(c.valor) }}
-              @if (c.aviso) { <small class="d-block">{{ c.aviso }}</small> }
-              @for (m of c.motivos; track m) { <small class="d-block">{{ m }}</small> }
-            </li>
-          }
-        </ul>
+        <div class="table-responsive mt-2">
+          <table class="table table-sm mb-0 text-muted tabela-adiantamentos bloqueados" aria-label="Bloqueados">
+            <thead><tr><th scope="col">Adiantamento</th><th scope="col" class="text-right">Valor</th></tr></thead>
+            <tbody>
+              @for (c of candidatosBloqueados; track c.docEntry) {
+                <tr><td class="text-nowrap">Nº {{ c.docNum }}</td><td class="text-right text-nowrap">{{ moeda(c.valor) }}</td></tr>
+                @if (c.aviso || c.motivos.length) {
+                  <tr class="motivos">
+                    <td colspan="2">
+                      @if (c.aviso) { <small class="d-block">{{ c.aviso }}</small> }
+                      @for (m of c.motivos; track m) { <small class="d-block">{{ m }}</small> }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
       </details>
     }
 
     @if (candidatoEscolhido; as c) {
-      <div class="alert alert-light border py-2 comparacao">
-        Valor novo {{ moeda(c.valor) }} × necessário {{ moeda(previa.saldoNecessario) }} → diferença <span class="text-nowrap">{{ moeda(c.diferenca) }}</span>
-        <span class="badge badge-pill ml-1" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span>
-      </div>
+      <table class="table table-sm mb-2 tabela-valores comparacao" aria-label="Comparação do valor novo com o necessário">
+        <tbody>
+          <tr><th scope="row">Valor novo</th><td class="text-right text-nowrap">{{ moeda(c.valor) }}</td></tr>
+          <tr><th scope="row">Necessário</th><td class="text-right text-nowrap">{{ moeda(previa.saldoNecessario) }}</td></tr>
+          <tr class="destaque">
+            <th scope="row"><span class="mr-2">Diferença</span><span class="badge badge-pill" [ngClass]="badgeComparacao(c).classe">{{ badgeComparacao(c).texto }}</span></th>
+            <td class="text-right text-nowrap">{{ moeda(c.diferenca) }}</td>
+          </tr>
+        </tbody>
+      </table>
     }
 
     @if (resultado?.situacao === 'CONCLUIDO') {
-      <div class="alert alert-success py-2">Vínculo concluído. {{ documentosTexto(resultado) }}</div>
+      <div class="alert alert-success py-2" role="status">Vínculo concluído. {{ documentosTexto(resultado) }}</div>
     }
 
-    <div class="text-right">
+    <div class="text-right acoes-vinculo">
       <button type="button" class="btn btn-outline-secondary btn-sm mr-2" [disabled]="carregando || executando" (click)="carregar()">
-        <i class="fas fa-sync-alt" [class.fa-spin]="carregando"></i> Atualizar prévia
+        <i class="fas fa-sync-alt" [class.fa-spin]="carregando" aria-hidden="true"></i> Atualizar prévia
       </button>
       <button type="button" class="btn btn-primary btn-sm confirmar" [disabled]="!podeConfirmar" (click)="confirmar()">
         @if (executando) {
-          <i class="fas fa-sync-alt fa-spin"></i> Processando...
+          <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Processando...
         } @else {
-          <i class="fa-solid fa-link"></i> Vincular
+          <i class="fa-solid fa-link" aria-hidden="true"></i> Vincular
         }
       </button>
     </div>

@@ -16,6 +16,7 @@ import { resultadoDesconhecido } from '../../../service/aguardar-operacao';
 @Component({
   selector: 'app-vincular-adiantamento',
   templateUrl: './vincular-adiantamento.component.html',
+  styleUrls: ['./vincular-adiantamento.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })

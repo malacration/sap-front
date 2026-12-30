@@ -60,14 +60,14 @@
       <!-- Em tela estreita, Entregue e Devolvido descem para baixo do item: o campo Devolver precisa caber. -->
       <div class="table-responsive">
         <table class="table table-sm table-bordered">
-          <thead><tr><th>Item</th><th class="d-none d-sm-table-cell">Entregue</th><th class="d-none d-sm-table-cell">Devolvido</th><th>Disponível</th><th>Devolver</th></tr></thead>
+          <thead><tr><th>Item</th><th class="d-none d-sm-table-cell text-right">Entregue</th><th class="d-none d-sm-table-cell text-right">Devolvido</th><th class="text-right">Disponível</th><th>Devolver</th></tr></thead>
           <tbody>
             @for (linha of itens.linhas; track linha.linha) {
               <tr>
                 <td>{{ linha.item }} {{ linha.descricao }}
                   <small class="d-block d-sm-none text-muted">Entregue: {{ linha.entregue }} {{ linha.unidade }} · Devolvido: {{ linha.devolvido }}</small>
                 </td>
-                <td class="d-none d-sm-table-cell">{{ linha.entregue }} {{ linha.unidade }}</td><td class="d-none d-sm-table-cell">{{ linha.devolvido }}</td><td>{{ linha.disponivel }}</td>
+                <td class="d-none d-sm-table-cell text-right text-nowrap">{{ linha.entregue }} {{ linha.unidade }}</td><td class="d-none d-sm-table-cell text-right">{{ linha.devolvido }}</td><td class="text-right">{{ linha.disponivel }}</td>
                 <td>
                   @if (linha.gerenciadoPorLote) { {{ quantidades[linha.linha] || 0 }} }
                   @else {

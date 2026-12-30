@@ -1,6 +1,9 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { AlertService } from '../../../../shared/service/alert.service';
 import { VincularAdiantamentoComponent } from './vincular-adiantamento.component';
-import { CandidatoVinculo, OperacaoContrato, PreviaVinculo } from '../../../service/adiantamento-contrato.service';
+import { AdiantamentoContratoService, CandidatoVinculo, OperacaoContrato, PreviaVinculo } from '../../../service/adiantamento-contrato.service';
 
 describe('VincularAdiantamentoComponent', () => {
   const candidato = (c: Partial<CandidatoVinculo>): CandidatoVinculo => ({
@@ -188,5 +191,61 @@ describe('VincularAdiantamentoComponent', () => {
     component.carregar();
     expect(component.erroPrevia).toBeFalse();
     expect(component.previa).not.toBeNull();
+  });
+
+  describe('tela', () => {
+    const texto = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const abrir = (p: Partial<PreviaVinculo> = {}) => {
+      service.previaVinculo.and.callFake((_: number, substituir: number[]) => of(previa({ substituir, ...p })));
+      TestBed.configureTestingModule({
+        declarations: [VincularAdiantamentoComponent], schemas: [NO_ERRORS_SCHEMA],
+        providers: [{ provide: AdiantamentoContratoService, useValue: service }, { provide: AlertService, useValue: alert }],
+      });
+      const f = TestBed.createComponent(VincularAdiantamentoComponent);
+      f.componentInstance.contrato = 1; f.componentInstance.reiniciar(); f.detectChanges();
+      return { f, el: f.nativeElement as HTMLElement };
+    };
+
+    it('resumo e comparacao poem rotulo e valor em colunas, com o valor a direita e sem quebra', () => {
+      const { f, el } = abrir({ total: 12345678.9, saldoAtual: -1234567.89, saldoNecessario: 0 });
+      f.componentInstance.escolher(f.componentInstance.previa!.candidatos[0]); f.detectChanges();
+      const linhas = (tabela: string) => Array.from(el.querySelectorAll(tabela + ' tr')).map(tr => Array.from(tr.children).map(texto));
+      expect(linhas('.resumo-contrato')).toEqual([['Total', 'R$ 12.345.678,90'], ['Saldo a cobrir', '-R$ 1.234.567,89'], ['Necessário para o vínculo', 'R$ 0,00']]);
+      expect(linhas('.comparacao')).toEqual([['Valor novo', 'R$ 1.000,00'], ['Necessário', 'R$ 0,00'], ['DiferençaOK', 'R$ 0,00']]);
+      el.querySelectorAll('.tabela-valores td').forEach(td => expect(td).toHaveClass('text-right'));
+      el.querySelectorAll('.tabela-valores td').forEach(td => expect(td).toHaveClass('text-nowrap'));
+    });
+
+    it('cada celula das listas segue o alinhamento e a visibilidade do seu cabecalho', () => {
+      const { el } = abrir();
+      for (const [tabela, linha] of [['.adiantamentos-contrato', '.adiantamento-contrato'], ['.candidatos', '.candidato']]) {
+        const formato = (c: Element) => ['text-right', 'd-none', 'd-lg-table-cell'].map(k => c.classList.contains(k));
+        const cabecalho = Array.from(el.querySelectorAll(`${tabela} thead th`)).map(formato);
+        expect(cabecalho.length).toBeGreaterThan(3);
+        expect(Array.from(el.querySelector(`${tabela} ${linha}`)!.children).map(formato)).toEqual(cabecalho);
+      }
+    });
+
+    it('clicar no valor marca o adiantamento e escolhe o candidato, e o campo tem numero e valor no nome', () => {
+      const { f, el } = abrir();
+      const marca = el.querySelector<HTMLInputElement>('#subst-3')!;
+      expect(Array.from(marca.labels!).map(texto).join(' ')).toBe('Nº 30DocEntry 3 R$ 1.000,00');
+      expect(texto(el.querySelector('#' + marca.getAttribute('aria-describedby')))).toBe('Aberto');
+      marca.labels![1].click(); f.detectChanges();
+      expect(f.componentInstance.substituir.has(3)).toBeTrue();
+      el.querySelector<HTMLInputElement>('#novo-7')!.labels![1].click(); f.detectChanges();
+      expect(f.componentInstance.novo).toBe(7);
+      expect(el.querySelector<HTMLButtonElement>('.confirmar')!.disabled).toBeFalse();
+    });
+
+    it('avisos e motivos aparecem na linha do adiantamento, e sem candidato elegivel nao ha tabela vazia', () => {
+      const { el } = abrir({
+        adiantamentos: [{ ...previa().adiantamentos[0], substituivel: false, motivos: ['Pago'], aviso: 'PIX valido' }],
+        candidatos: [candidato({ elegivel: false, motivos: ['Nao pago'] })],
+      });
+      expect(texto(el.querySelector('.adiantamento-contrato + .motivos'))).toBe('PIX valido⚠️ Pago');
+      expect(el.querySelector('.candidatos')).toBeNull();
+      expect(texto(el.querySelector('.bloqueados tbody'))).toContain('Nao pago');
+    });
   });
 });
