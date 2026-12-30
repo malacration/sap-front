@@ -1,6 +1,7 @@
+import { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
-import { EMPTY, Observable, Subscription } from 'rxjs';
-import { switchMap, tap } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, Subscription } from 'rxjs';
+import { share, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { AlertService } from '../../../../shared/service/alert.service';
 import { AuthService } from '../../../../shared/service/auth.service';
@@ -8,6 +9,7 @@ import { BatchStock } from '../../../../modulos/sap-shared/_models/BatchStock.mo
 import { OperacaoContrato } from '../../../service/adiantamento-contrato.service';
 import { BloqueioDevolucao, DevolucaoAConcluir, DevolucaoEntregaService, ItensDevolucao, PedidoDevolucaoV2, PreviaDevolucaoV2 } from '../../../service/devolucao-entrega.service';
 import { chaveGuardada, usuarioDoToken } from '../../../../core/guardados-por-usuario';
+import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { AcaoDevolucao, DocumentLines } from '../../../model/markting/future-delivery-sales';
@@ -58,6 +60,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
 
   private perguntaAberta = false;
   private saiu = false;
+  private readonly fechou = new Subject<void>();
 
   /** Sair da tela fecha a pergunta aberta, e a resposta que ainda chegar vale como nao. */
   ngOnDestroy(): void {
@@ -95,7 +98,8 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
 
   aoFechar(): void {
-    this.pararCronometro();
+    this.fechou.next();
+    this.terminarExecucao();
     this.cancelarLeituras();
   }
 
@@ -285,7 +289,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     this.leituraItens?.unsubscribe();
     this.erroPendente = false; this.nadaNoSap = false;
     this.iniciarExecucao(novo ? 'Emitir' : 'Retomar');
-    this.service.devolverV2(this.contrato, this.nota, this.pendente).subscribe({
+    this.observarEnvio(contexto => this.service.devolverV2(this.contrato, this.nota, this.pendente, contexto)).subscribe({
       next: op => this.acompanhar(op),
       error: err => {
         this.terminarExecucao();
@@ -301,7 +305,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   concluir(): void {
     if (!this.aConcluir || this.executando) return;
     this.iniciarExecucao('Concluir');
-    this.service.concluir(this.contrato, this.nota).subscribe({
+    this.observarEnvio(contexto => this.service.concluir(this.contrato, this.nota, contexto)).subscribe({
       next: op => this.acompanhar(op),
       error: err => {
         this.terminarExecucao();
@@ -312,6 +316,16 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
       },
     });
   }
+
+  private observarEnvio(enviar: (contexto: HttpContext) => Observable<OperacaoContrato>): Observable<OperacaoContrato> {
+    const contexto = new HttpContext();
+    // O POST pode gravar no SAP. Ao sair, ele termina em segundo plano sem acionar a tela ou o interceptor.
+    return enviar(contexto).pipe(
+      share({ resetOnRefCountZero: false }),
+      takeUntil(this.fechou.pipe(tap(() => contexto.set(SILENT_ERRORS, true)))),
+    );
+  }
+
   private acompanhar(op: OperacaoContrato): void {
     const terminar = (final: OperacaoContrato) => {
       this.terminarExecucao();
@@ -335,7 +349,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
       this.ref.markForCheck();
     };
     if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return terminar(op);
-    this.service.aguardar(this.contrato, op).subscribe({ next: terminar, error: err => {
+    this.service.aguardar(this.contrato, op).pipe(takeUntil(this.fechou)).subscribe({ next: terminar, error: err => {
       this.terminarExecucao();
       if (!semSessao(err)) {
         this.alertService.error('A operação ainda não foi confirmada. Use “Concluir devolução” ou “Retomar confirmação”, a que aparecer na tela.');
@@ -355,7 +369,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     this.pendente = null; this.previa = null; this.erroPendente = false;
     this.chave = DevolucaoEntregaComponent.novaChave(); this.carregar();
   }
-  fechar(): void { this.modal.closeModal(); }
+  fechar(): void { if (!this.executando) this.modal.closeModal(); }
   data(valor: string | null | undefined): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor ?? '');
     return m ? `${m[3]}/${m[2]}/${m[1]}` : (valor ?? '');

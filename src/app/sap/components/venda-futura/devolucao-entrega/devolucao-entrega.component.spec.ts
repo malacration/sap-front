@@ -1,10 +1,14 @@
+import { HttpContext } from '@angular/common/http';
 import { chaveGuardada } from '../../../../core/guardados-por-usuario';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { BsModalService } from 'ngx-bootstrap/modal';
 import { of, Subject, throwError } from 'rxjs';
+import { SILENT_ERRORS } from '../../../../interceptors/error.interceptor';
 import { BatchStockService } from '../../../../modulos/sap-shared/_services/BatchStockService';
 import { SelecaoLoteComponent } from '../../../../modulos/sap-shared/componentes/selecao-lote/selecao-lote.component';
+import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { TableComponent } from '../../../../shared/components/table/table.component';
 import { SafeHtmlDirective } from '../../../../shared/directives/safe-html/safe-html.directive';
 import { AlertService } from '../../../../shared/service/alert.service';
@@ -98,7 +102,7 @@ describe('DevolucaoEntregaComponent', () => {
       const itensLidos = jasmine.createSpy('itens'); const concluir = jasmine.createSpy('concluir').and.returnValue(of(concluida));
       const c = criar({ pendente: () => of(parada), itens: itensLidos, concluir }); const fim = jasmine.createSpy('fim'); c.concluida.subscribe(fim);
       c.abrir(658, 270040); expect(c.aConcluir).toEqual(parada); expect(c.itens).toBeNull(); expect(c.carregando).toBeFalse(); expect(itensLidos).not.toHaveBeenCalled();
-      c.concluir(); expect(concluir).toHaveBeenCalledOnceWith(658, 270040); expect(enviado).toBeNull();
+      c.concluir(); expect(concluir).toHaveBeenCalledOnceWith(658, 270040, jasmine.any(HttpContext)); expect(enviado).toBeNull();
       expect(c.resultado?.situacao).toBe('CONCLUIDO'); expect(fim).toHaveBeenCalledTimes(1); expect(localStorage.getItem(storageKey)).toBeNull();
     });
     it('acompanha a operação até o fim e, se ela falhar, continua oferecendo concluir', () => {
@@ -323,14 +327,20 @@ describe('DevolucaoEntregaComponent', () => {
 
   describe('tela', () => {
     const naoVerificado = { codigo: 'DEVOLVIDO_NAO_VERIFICADO', mensagem: 'Não foi possível conferir quanto desta nota já foi devolvido.' };
-    function tela(service: any) {
-      TestBed.configureTestingModule({ declarations: [DevolucaoEntregaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
+    function tela(service: any, modalReal = false) {
+      TestBed.configureTestingModule({ declarations: [DevolucaoEntregaComponent, ...(modalReal ? [ModalComponent] : [])],
+        imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA], providers: [BsModalService,
         { provide: DevolucaoEntregaService, useValue: { pendente: () => of(null), ...service } },
         { provide: AlertService, useValue: { confirm: () => Promise.resolve({ isConfirmed: true }), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') } },
         { provide: AuthService, useValue: { hasRole: () => true } }] });
       const f = TestBed.createComponent(DevolucaoEntregaComponent); const c = f.componentInstance;
-      c.modal = { openModal: () => {}, closeModal: () => {} } as any; f.detectChanges();
-      c.abrir(658, 270040); f.detectChanges();
+      if (modalReal) {
+        f.autoDetectChanges();
+        f.ngZone.run(() => c.abrir(658, 270040));
+      } else {
+        c.modal = { openModal: () => {}, closeModal: () => {} } as any; f.detectChanges();
+        c.abrir(658, 270040); f.detectChanges();
+      }
       return { c, f, el: f.nativeElement as HTMLElement };
     }
 
@@ -345,35 +355,46 @@ describe('DevolucaoEntregaComponent', () => {
         expect(botao.querySelector('.fa-spin')).not.toBeNull();
       };
 
-      it('appears only after confirming, tracks elapsed time through polling, and clears on success', fakeAsync(() => {
+      it('renders elapsed time in the mounted modal through polling, and clears on success', fakeAsync(() => {
         const envio = new Subject<any>();
         const consulta = new Subject<any>();
-        const { c, f, el } = tela({ itens: () => of(itens), previaSelecao: () => of(previa),
-          devolverV2: () => envio, aguardar: () => consulta });
-        c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
-        const botao = el.querySelector<HTMLButtonElement>('.emitir-devolucao');
-        botao.click();
-        expect(progresso(el)).toBeNull();
-        flushMicrotasks(); f.detectChanges();
-        expectBotaoEmCurso(botao, 'Emitindo...');
-        const status = progresso(el).querySelector('[role="status"][aria-live="polite"]');
-        const relogio = progresso(el).querySelector('[role="timer"][aria-live="off"]');
-        expect(status.textContent).toContain('Emitindo a devolução no SAP.');
-        expect(status.querySelector('.fa-spin')).not.toBeNull();
-        expect(status.contains(relogio)).toBeFalse();
-        expect(relogio.textContent).toContain('Decorrido: 0:00');
-        expect(el.querySelector('.confirmacao-pendente')).toBeNull();
-        tick(35000); envio.next(aceita);
-        f.detectChanges();
-        expect(relogio.textContent).toContain('Decorrido: 0:35');
-        tick(30000); f.detectChanges();
-        expect(relogio.textContent).toContain('Decorrido: 1:05');
-        consulta.next(concluida); f.detectChanges();
-        expect(progresso(el)).toBeNull();
-        expect(el.querySelector('.confirmacao-pendente')).toBeNull();
-        expect(el.querySelector('.alert-success').textContent).toContain('Devolução emitida.');
-        tick(1000);
-        expect(c.tempoDecorrido).toBe('1:05');
+        const { c, f } = tela({ itens: () => of(itens), previaSelecao: () => of(previa),
+          devolverV2: () => envio, aguardar: () => consulta }, true);
+        try {
+          f.ngZone.run(() => { c.quantidades[0] = 25; c.consultarPrevia(); });
+          tick(400);
+          const modal = document.querySelector<HTMLElement>('modal-container');
+          const botao = modal.querySelector<HTMLButtonElement>('.emitir-devolucao');
+          expect(progresso(modal)).toBeNull();
+          botao.click(); flushMicrotasks();
+          expectBotaoEmCurso(botao, 'Emitindo...');
+          const status = progresso(modal).querySelector('[role="status"][aria-live="polite"]');
+          const relogio = progresso(modal).querySelector('[role="timer"][aria-live="off"]');
+          expect(status.textContent).toContain('Emitindo a devolução no SAP.');
+          expect(status.querySelector('.fa-spin')).not.toBeNull();
+          expect(status.contains(relogio)).toBeFalse();
+          expect(relogio.textContent).toContain('Decorrido: 0:00');
+          expect(modal.querySelector('.confirmacao-pendente')).toBeNull();
+          expect(modal.querySelector<HTMLButtonElement>('button.close').disabled).toBeTrue();
+          c.modal.fecharPeloX();
+          c.fechar();
+          tick(35000);
+          expect(modal.isConnected).toBeTrue();
+          expect(relogio.textContent).toContain('Decorrido: 0:35');
+          f.ngZone.run(() => { envio.next(aceita); envio.complete(); });
+          tick(30000);
+          expect(relogio.textContent).toContain('Decorrido: 1:05');
+          f.ngZone.run(() => { consulta.next(concluida); consulta.complete(); });
+          tick(0);
+          expect(progresso(modal)).toBeNull();
+          expect(modal.querySelector('.confirmacao-pendente')).toBeNull();
+          expect(modal.querySelector('.alert-success').textContent).toContain('Devolução emitida.');
+          tick(1000);
+          expect(c.tempoDecorrido).toBe('1:05');
+        } finally {
+          f.ngZone.run(() => c.modal.closeModal());
+          tick(1000);
+        }
       }));
 
       it('shows progress on resume and brings the pending alert back after an uncertain result', fakeAsync(() => {
@@ -414,7 +435,8 @@ describe('DevolucaoEntregaComponent', () => {
 
       it('keeps progress in view at the bottom of a long item table on a small screen', fakeAsync(() => {
         const linhas = Array.from({ length: 40 }, (_, linha) => ({ ...itens.linhas[0], linha }));
-        const { c, f, el } = tela({ itens: () => of({ ...itens, linhas }), previaSelecao: () => of(previa), devolverV2: () => new Subject() });
+        const envio = new Subject<any>();
+        const { c, f, el } = tela({ itens: () => of({ ...itens, linhas }), previaSelecao: () => of(previa), devolverV2: () => envio });
         c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
         el.querySelector<HTMLButtonElement>('.emitir-devolucao').click();
         flushMicrotasks(); f.detectChanges();
@@ -439,23 +461,76 @@ describe('DevolucaoEntregaComponent', () => {
         } finally {
           janela.remove();
           f.destroy();
+          envio.complete();
         }
       }));
 
       for (const evento of ['close', 'destroy']) {
-        it(`stops the timer on ${evento} while the operation continues`, fakeAsync(() => {
+        it(`stops polling and the timer on ${evento} and preserves the exact saved confirmation`, fakeAsync(() => {
           guardarConfirmacao();
+          const salvo = localStorage.getItem(storageKey);
           const consulta = new Subject<any>();
-          const { c, f, el } = tela({ itens: () => of(itens), devolverV2: () => of(aceita), aguardar: () => consulta });
+          const pendente = jasmine.createSpy('pendente').and.returnValue(of(null));
+          const { c, f, el } = tela({ pendente, itens: () => of(itens), devolverV2: () => of(aceita), aguardar: () => consulta });
+          const alert = TestBed.inject(AlertService);
+          const fim = jasmine.createSpy('concluida'); c.concluida.subscribe(fim);
           el.querySelector<HTMLButtonElement>('.retomar-confirmacao').click();
           tick(1000);
+          expect(consulta.observed).toBeTrue();
           if (evento === 'close') el.querySelector('app-modal').dispatchEvent(new Event('showChange'));
           else f.destroy();
+          expect(consulta.observed).toBeFalse();
+          consulta.next(concluida);
+          consulta.error({ status: 0 });
           tick(1000);
           expect(c.tempoDecorrido).toBe('0:01');
-          expect(c.executando).toBeTrue();
-          expect(consulta.observed).toBeTrue();
-          consulta.complete();
+          expect(c.executando).toBeFalse();
+          expect(c.resultado).toBeNull();
+          expect(fim).not.toHaveBeenCalled();
+          expect(alert.error).not.toHaveBeenCalled();
+          expect(pendente).toHaveBeenCalledTimes(1);
+          expect(localStorage.getItem(storageKey)).toBe(salvo);
+          const reaberta = evento === 'close' ? c : criar();
+          reaberta.abrir(658, 270040);
+          expect(reaberta.pendente?.chave).toBe('k');
+          expect(reaberta.aConcluir).toBeNull();
+        }));
+      }
+
+      for (const resposta of ['aceite', 'concluída', 'erro']) {
+        it(`lets the POST finish after leaving and ignores the late response (${resposta})`, fakeAsync(() => {
+          const envio = new Subject<any>();
+          const pendente = jasmine.createSpy('pendente').and.returnValue(of(null));
+          const devolverV2 = jasmine.createSpy('devolverV2').and.returnValue(envio);
+          const aguardar = jasmine.createSpy('aguardar');
+          const { c, f, el } = tela({ pendente, itens: () => of(itens), previaSelecao: () => of(previa), devolverV2, aguardar });
+          const alert = TestBed.inject(AlertService);
+          const fim = jasmine.createSpy('concluida'); c.concluida.subscribe(fim);
+          c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
+          el.querySelector<HTMLButtonElement>('.emitir-devolucao').click(); flushMicrotasks();
+          const contexto: HttpContext = devolverV2.calls.mostRecent().args[3];
+          expect(contexto.get(SILENT_ERRORS)).toBeFalse();
+          const salvo = localStorage.getItem(storageKey);
+          expect(salvo).not.toBeNull();
+          f.destroy();
+          expect(envio.observed).toBeTrue();
+          expect(contexto.get(SILENT_ERRORS)).toBeTrue();
+          if (resposta === 'erro') envio.error({ status: 409, error: { codigo: 'PREVIA_DIVERGENTE' } });
+          else envio.next(resposta === 'aceite' ? aceita : concluida);
+          envio.complete();
+          expect(aguardar).not.toHaveBeenCalled();
+          expect(pendente).toHaveBeenCalledTimes(1);
+          expect(alert.error).not.toHaveBeenCalled();
+          expect(alert.atencao).not.toHaveBeenCalled();
+          expect(c.resultado).toBeNull();
+          expect(fim).not.toHaveBeenCalled();
+          expect(localStorage.getItem(storageKey)).toBe(salvo);
+
+          const gravadaNoSap = { docEntry: 1, docNum: '2' };
+          const reaberta = criar({ pendente: () => of(gravadaNoSap) });
+          reaberta.abrir(658, 270040);
+          expect(reaberta.aConcluir).toEqual(gravadaNoSap);
+          expect(reaberta.pendente?.chave).toBe(JSON.parse(salvo).chave);
         }));
       }
     });
