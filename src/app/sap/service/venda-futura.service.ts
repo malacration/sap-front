@@ -22,6 +22,8 @@ export interface NegociacaoContrato {
   cliente : ClienteMinuta | null
 }
 
+export interface VendedorDaLista { codigo: number; nome: string }
+
 /** `cpfCnpj` como esta no cadastro; `logradouro` ja traz o tipo (RUA, AV). O endereco e o da localidade do contrato. */
 export interface ClienteMinuta {
   codigo : string | null
@@ -107,13 +109,17 @@ export class VendaFuturaService{
       );
     }
     
-    getAll(filialSelecionada : string, idContrato : string, status : string, cardCode : string = '-1'): Observable<Page<VendaFutura>> {
+    /** `status` "todos" = qualquer um. `situacoes`: o contrato precisa atender a todas (ver FILTROS_CONTRATO). */
+    getAll(filialSelecionada : string, idContrato : string, status : string, cardCode : string = '-1',
+           mais : { vendedor?: string | null, situacoes?: string[] } = {}): Observable<Page<VendaFutura>> {
       const parans = { params:
         {
           'filial' : filialSelecionada,
           'idContrato' : idContrato,
           'status' : status,
           'cliente' : cardCode,
+          ...(mais.vendedor && { 'vendedor' : mais.vendedor }),
+          ...(mais.situacoes?.length && { 'filtros' : mais.situacoes.join(',') }),
         },
         ...this.erroNaTela(),
       }
@@ -125,6 +131,11 @@ export class VendaFuturaService{
           return page;
         })
       );
+    }
+
+    /** Opcoes do filtro de vendedor; vazia para quem so ve a propria carteira. */
+    getVendedores(): Observable<VendedorDaLista[]> {
+      return aguardarPrevia(this.http.get<VendedorDaLista[]>(`${this.url}/vendedores`, this.erroNaTela()));
     }
 
     getAllItens(docEntry : number): Observable<Array<LinhaItem>> {

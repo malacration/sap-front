@@ -7,7 +7,7 @@
             <th>{{ actionsLabel }}</th>
           }
           @for (def of definition; track def) {
-            <th scope="col" [ngClass]="{ 'sticky-column': def.sticky }">
+            <th scope="col" [ngClass]="{ 'sticky-column': def.sticky }" [class.text-right]="def.alignRight">
               {{def.label}}
               @if (isEditable(def)) {
                 <button class="btn btn-link p-0 m-0 border-0 text-decoration-none" (click)="atualizaColuna(def)">
@@ -33,9 +33,11 @@
               <td scope="col"
                 [ngClass]="getCellClass(item, def)"
                 [class.table-cell-wrap]="def.wrap"
-                [class.text-nowrap]="def.nowrap">
-                @if (renderContent(item, def)) {
-                  <div [innerHTML]="renderContent(item, def)  | appSafeHtml"></div>
+                [class.text-nowrap]="def.nowrap"
+                [class.text-right]="def.alignRight">
+                @let conteudo = renderContent(item, def);
+                @if (conteudo) {
+                  <div [innerHTML]="conteudo | appSafeHtml"></div>
                 }
                 @if (def.clickable) {
                   <div>
