@@ -9,9 +9,11 @@
   }
   @if (homologacao && !isPublicRoute) {
     <div class="row content hmg">
-      <div class="rb-mp ribbon-wrapper ribbon-xl">
+      <!-- Selo no canto inferior esquerdo: o ribbon grande no canto superior direito cobria os
+      botoes do cabecalho dos cards (ex.: "Manual" da Venda Futura). -->
+      <div class="rb-mp" role="note" aria-label="Ambiente de homologação">
         <div class="ribbon bg-danger">
-          Homologacao
+          Homologação
         </div>
       </div>
     </div>

@@ -22,6 +22,8 @@ import { DocumentLines } from '../../model/markting/future-delivery-sales';
 export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
   nomeUsuario: string;
   loading = false;
+  /** Ja houve uma busca concluida: so entao a tabela vazia vira a mensagem de "nenhum contrato". */
+  carregado = false;
   pageContent: Page<VendaFutura> = new Page();
   selected: VendaFutura = null;
   all = false;
@@ -40,7 +42,7 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
     new Column('Nome', 'U_cardName').withWrap(),
     new Column('Vendedor', 'SalesEmployeeName'),
     new Column('Filial', 'filialFormatada'),
-    new Column('Produtos', 'U_valorProdutosCurrency'),
+    new Column('Valor dos produtos', 'U_valorProdutosCurrency'),
     // new Column('Frete', 'frete'),
     // new Column('Valor Total', 'totalCurrency'),
     new Column('Valor Entregue', 'valorEntregue'),
@@ -99,6 +101,10 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (it: Page<any>) => {
           this.pageContent = it;
+          this.carregado = true;
+        },
+        error: () => {
+          this.loading = false;
         },
         complete: () => {
           this.loading = false;
@@ -108,10 +114,15 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   changePageFunction(nextLink) {
     this.loading = true;
-    this.service.getNextLink(nextLink).subscribe((it) => {
-      it.content = [...this.pageContent.content, ...it.content];
-      this.pageContent = it;
-      this.loading = false;
+    this.service.getNextLink(nextLink).subscribe({
+      next: (it) => {
+        it.content = [...this.pageContent.content, ...it.content];
+        this.pageContent = it;
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+      },
     });
   }
 
@@ -126,9 +137,14 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   carregaEntregas(vendaFutura: VendaFutura) {
     vendaFutura.entregaLoading = true;
-    this.service.getEntregas(vendaFutura.DocEntry).subscribe((notas) => {
-      vendaFutura.entregas = notas;
-      vendaFutura.entregaLoading = false;
+    this.service.getEntregas(vendaFutura.DocEntry).subscribe({
+      next: (notas) => {
+        vendaFutura.entregas = notas;
+        vendaFutura.entregaLoading = false;
+      },
+      error: () => {
+        vendaFutura.entregaLoading = false;
+      },
     });
   }
 
@@ -139,6 +155,15 @@ export class VendaFuturaStatementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSubscriptions.forEach((it) => it.unsubscribe());
+  }
+
+  /** Com ID informado a busca ignora o status (o back tambem). */
+  get buscaPorId(): boolean {
+    return this.idContrato != null && String(this.idContrato).trim() !== '';
+  }
+
+  get semResultado(): boolean {
+    return this.carregado && !this.loading && !(this.pageContent?.content?.length > 0);
   }
 
   selectBranch($event) {
