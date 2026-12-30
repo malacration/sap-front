@@ -21,6 +21,7 @@ import { Subscription } from 'rxjs';
   selectedDocumentList: DocumentList = null;
   private routeSubscription: Subscription;
   private routeDocEntry: number = null;
+  private docEntryEmCarga: number = null;
   
   @Input()
   title = ''
@@ -111,11 +112,16 @@ import { Subscription } from 'rxjs';
     // filial "piscar" e sumir: selecionaDocumentoDaRota roda mais de uma vez e a listagem
     // nem sempre traz o nome da filial, sobrescrevendo o doc enriquecido.
     if (this.service.getById) {
+      // Uma resposta posterior trocaria o documento por um novo, com linhas cruas, e o filho
+      // (que só normaliza no ngOnInit) perderia quantidade/preço/total e o vendedor.
+      const docEntry = this.routeDocEntry;
+      if (this.docEntryEmCarga === docEntry || Number(this.selectedDocumentList?.DocEntry) === docEntry) return;
+      this.docEntryEmCarga = docEntry;
       this.loading = true;
-      this.service.getById(this.routeDocEntry).subscribe({
+      this.service.getById(docEntry).subscribe({
         next: (item) => { this.selectedDocumentList = item; },
-        complete: () => { this.loading = false; },
-        error: () => { this.loading = false; }
+        complete: () => { this.loading = false; this.docEntryEmCarga = null; },
+        error: () => { this.loading = false; this.docEntryEmCarga = null; }
       });
       return;
     }
