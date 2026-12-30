@@ -49,7 +49,7 @@ describe('ResumoContratoComponent', () => {
     for (const [situacao, frase] of [['FALTAM', 'Faltam R$ 1.234,56 em adiantamentos'], ['SOBRAM', 'Sobram R$ 1.234,56 em adiantamentos']] as const) {
       const { tela, ler } = montar(of(resumo({ situacao, diferenca: 1234.56 })));
       expect(ler('.situacao')).toBe(frase);
-      expect(tela.querySelector('.resumo-desbalanceado .situacao .fa-exclamation-triangle')).not.toBeNull();
+      expect(tela.querySelector('.resumo-desbalanceado .situacao .fa-balance-scale')).not.toBeNull();
       TestBed.resetTestingModule();
     }
   });
@@ -62,6 +62,11 @@ describe('ResumoContratoComponent', () => {
     expect(tela.querySelector('.nota')).toBeNull();
   });
 
+  it('sem nada entregue não fala do frete das notas', () => {
+    const { tela } = montar(of(resumo({ entregue: 0 })));
+    expect([...tela.querySelectorAll('dt')].map(texto)[2]).toBe('Total entregue');
+  });
+
   it('sem frete e sem adiantamento pago', () => {
     const { tela } = montar(of(resumo({ frete: 0, freteAEntregar: 0, recebido: 0 })));
     expect([...tela.querySelectorAll('dt')].map(texto)).toEqual(['Valor total do contrato sem frete', 'Total em adiantamentos nada pago ainda', 'Total entregue', 'A entregar']);
@@ -70,10 +75,10 @@ describe('ResumoContratoComponent', () => {
   it('avisa entrega sem cobertura e explica a conta que não fecha, sem virar desbalanceamento', () => {
     const { tela, ler } = montar(of(resumo({ entregueSemCobertura: 621.67, diferencaDasNotas: -621.67 })));
     expect(ler('.sem-cobertura')).toBe('Já foram entregues R$ 621,67 a mais do que os adiantamentos cobrem.');
-    expect(ler('.diferenca-das-notas')).toContain('somam R$ 621,67 a mais que o negociado');
+    expect(ler('.diferenca-das-notas')).toContain('dá R$ 621,67 a mais que o total');
     expect(tela.querySelector('.resumo-desbalanceado')).toBeNull();
     TestBed.resetTestingModule();
-    expect(montar(of(resumo({ diferencaDasNotas: 38925 }))).ler('.diferenca-das-notas')).toContain('somam R$ 38.925,00 a menos que o negociado');
+    expect(montar(of(resumo({ diferencaDasNotas: 38925 }))).ler('.diferenca-das-notas')).toContain('dá R$ 38.925,00 a menos que o total');
   });
 
   it('carregando e com falha não há valor nenhum; tentar de novo traz', () => {

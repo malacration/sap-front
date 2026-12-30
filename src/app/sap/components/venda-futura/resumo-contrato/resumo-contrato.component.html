@@ -10,10 +10,10 @@
     } @else {
       @switch (resumo.situacao) {
         @case ('FALTAM') {
-          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <strong>Faltam {{ moeda(resumo.diferenca) }} em adiantamentos</strong>
+          <i class="fas fa-balance-scale" aria-hidden="true"></i> <strong>Faltam {{ moeda(resumo.diferenca) }} em adiantamentos</strong>
         }
         @case ('SOBRAM') {
-          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <strong>Sobram {{ moeda(resumo.diferenca) }} em adiantamentos</strong>
+          <i class="fas fa-balance-scale" aria-hidden="true"></i> <strong>Sobram {{ moeda(resumo.diferenca) }} em adiantamentos</strong>
         }
         @case ('CANCELADO') {
           <i class="fas fa-ban" aria-hidden="true"></i> <span>Contrato cancelado: nada a entregar</span>
@@ -44,7 +44,7 @@
       <dl>
         <div class="linha">
           <dt>Total entregue
-            @if (resumo?.frete > 0) { <small>com o frete das notas</small> }
+            @if (resumo?.frete > 0 && resumo.entregue) { <small>com o frete das notas</small> }
           </dt>
           <dd class="entregue"><ng-container *ngTemplateOutlet="valor; context: { $implicit: resumo?.entregue }"></ng-container></dd>
         </div>
@@ -67,8 +67,8 @@
   @if (resumo?.diferencaDasNotas) {
     <p class="nota diferenca-das-notas">
       <i class="fas fa-info-circle" aria-hidden="true"></i>
-      <span>As notas de entrega somam {{ moeda(resumo.diferencaDasNotas) }} a {{ resumo.diferencaDasNotas > 0 ? 'menos' : 'mais' }} que o negociado,
-        por isso o entregue e o a entregar não fecham com o total. Essa diferença não entra na conta dos adiantamentos.</span>
+      <span>Entregue mais a entregar, com o frete, dá {{ moeda(resumo.diferencaDasNotas) }} a {{ resumo.diferencaDasNotas > 0 ? 'menos' : 'mais' }} que o total,
+        pelo valor das notas de entrega e devoluções. Essa diferença não entra na conta dos adiantamentos.</span>
     </p>
   }
 </section>
