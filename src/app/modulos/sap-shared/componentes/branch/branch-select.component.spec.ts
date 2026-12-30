@@ -187,4 +187,16 @@ describe('Branch select component', () => {
 
     expect(component.selectedBranch).toBe(filiais[1]);
   });
+
+  it('permiteTodas: "Todas" é a primeira opção e emite null; a filial fora da lista aparece pelo código', () => {
+    const emitidas: any[] = []; component.selectedOut.subscribe((it) => emitidas.push(it));
+    component.permiteTodas = true;
+    fixture.detectChanges();
+    expect(component.opcoes[0].description).toBe('Todas'); expect(component.selecaoDoFiltro).toBe(component.opcoes[0].value);
+    component.selected = '7'; expect(component.selecaoDoFiltro).toBe(filiais[1]); expect(component.opcoes.length).toBe(filiais.length + 1);
+    component.selected = '99'; expect(component.opcoes[1].description).toBe('Filial 99'); expect(component.selecaoDoFiltro).toBe('99');
+    component.onChange(component.opcoes[0].value); component.onChange(filiais[0]);
+    expect(emitidas).toEqual([null, filiais[0]]);
+    component.limpar(); expect(component.selecaoDoFiltro).toBe(component.opcoes[0].value);
+  });
 });

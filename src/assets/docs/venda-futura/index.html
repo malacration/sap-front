@@ -236,7 +236,8 @@
             <p>
               Clique em <span class="btnex btnex--success">Filtrar</span> para aplicar,
               ou <span class="btnex btnex--ghost">Limpar</span> para voltar ao padrão.
-              Os filtros em uso aparecem acima da tabela; clique em um deles para retirá-lo.
+              O formulário mostra os filtros da lista; para retirar um, mude o próprio campo ou botão e filtre de novo.
+              Enquanto a mudança não vale para a lista, aparece <strong>Há filtros não aplicados</strong> ao lado do botão.
               Ao abrir um contrato e voltar, eles continuam valendo.
             </p>
             <figure class="shot">
@@ -253,7 +254,8 @@
                 produtos. <strong>Entregue</strong> é o total das notas de entrega menos as
                 devoluções, com o frete; por isso os três podem não fechar entre si.
                 Contrato cancelado não tem nada a entregar: a coluna mostra <strong>—</strong>.</li>
-              <li>A <strong>Situação</strong> traz o status e os avisos do contrato:
+              <li>A <strong>Situação</strong> traz o status, com a mesma cor do contrato aberto, e
+                abaixo dele os avisos:
                 título vencido, desbalanceado e cada problema encontrado, com o número da nota.
                 Se a conferência demorar, a lista abre assim mesmo e a linha diz
                 <strong>Problemas não conferidos agora</strong>; clique em Filtrar para conferir de novo.</li>
@@ -946,10 +948,10 @@
           <thead><tr><th>Situação</th><th>O que significa</th></tr></thead>
           <tbody>
             <tr><td><span class="badge badge--aberto">Aberto</span></td><td>Parcela ainda <strong>não paga</strong>.</td></tr>
-            <tr><td><span class="badge badge--entregue">Parcialmente pago</span></td><td>O cliente pagou <strong>só uma parte</strong> do valor.</td></tr>
+            <tr><td><span class="badge badge--parcial">Parcialmente pago</span></td><td>O cliente pagou <strong>só uma parte</strong> do valor.</td></tr>
             <tr><td><span class="badge badge--ok">Pago</span></td><td>Parcela <strong>quitada</strong>.</td></tr>
-            <tr><td><span class="badge badge--entregue">Crédito de devolução</span></td><td>Adiantamento quitado <strong>sem pagamento do cliente</strong>: em geral, o crédito de uma mercadoria devolvida que voltou para o contrato.</td></tr>
-            <tr><td><span class="badge badge--cancelado">Devolvido</span></td><td>Adiantamento <strong>devolvido</strong> com nota de crédito (por exemplo, em uma troca que reduziu o valor). Não é mais cobrado.</td></tr>
+            <tr><td><span class="badge badge--parcial">Crédito de devolução</span></td><td>Adiantamento quitado <strong>sem pagamento do cliente</strong>: em geral, o crédito de uma mercadoria devolvida que voltou para o contrato.</td></tr>
+            <tr><td><span class="badge badge--devolvido">Devolvido</span></td><td>Adiantamento <strong>devolvido</strong> com nota de crédito (por exemplo, em uma troca que reduziu o valor). Não é mais cobrado.</td></tr>
           </tbody>
         </table>
         <p class="mt">Não há uma situação “Vencido”: para saber se uma parcela em aberto está atrasada,

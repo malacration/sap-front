@@ -7,6 +7,7 @@ import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { GrupoAlternadoresComponent } from './grupo-alternadores.component';
 import { VendaFuturaSingleComponent } from './single/single.component';
 import { ActionComponent } from '../../../shared/components/action/action.component';
 import { TableComponent } from '../../../shared/components/table/table.component';
@@ -87,7 +88,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
   it('limpa os componentes visuais e recarrega sem recriar inscrição de rota', () => {
     const c: any = novo();
     c.filialSelect = { limpar: jasmine.createSpy('filial') }; c.parceiroSearch = { limpar: jasmine.createSpy('cliente') };
-    c.nomes = {}; c.filtrar = jasmine.createSpy('carregar'); c.ngOnInit = jasmine.createSpy('inicializar');
+    c.filtrar = jasmine.createSpy('carregar'); c.ngOnInit = jasmine.createSpy('inicializar');
     c.limpar();
     expect(c.filialSelect.limpar).toHaveBeenCalled(); expect(c.parceiroSearch.limpar).toHaveBeenCalled();
     expect(c.filtrar).toHaveBeenCalled(); expect(c.filtros).toEqual(semFiltros()); expect(c.ngOnInit).not.toHaveBeenCalled();
@@ -233,7 +234,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const getAll = jasmine.createSpy('getAll').and.callFake(() => of(Object.assign(new Page<any>(), { content: linhas, total: 45 })));
       const getVendedores = jasmine.createSpy('getVendedores').and.returnValue(of([{ codigo: -1, nome: 'Sem vendedor' }, { codigo: 5, nome: 'Vendedor 5' }]));
       const updateParams = jasmine.createSpy('url');
-      TestBed.configureTestingModule({ imports: [FormsModule], declarations: [VendaFuturaStatementComponent, TableComponent, SafeHtmlDirective], schemas: [NO_ERRORS_SCHEMA], providers: [
+      TestBed.configureTestingModule({ imports: [FormsModule], declarations: [VendaFuturaStatementComponent, GrupoAlternadoresComponent, TableComponent, SafeHtmlDirective], schemas: [NO_ERRORS_SCHEMA], providers: [
         { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
         { provide: UsuarioAtualService, useValue: { get: () => of({ bussinesPlace: [2] }) } },
         { provide: VendaFuturaService, useValue: { getAll, getVendedores, ...service } },
@@ -246,18 +247,19 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       const textos = (css: string) => [...tela.querySelectorAll(css)].map(it => it.textContent.replace(/\s+/g, ' ').trim());
       return { f, c, tela, ver, textos, getAll, getVendedores, updateParams, ultima: () => getAll.calls.mostRecent().args, naUrl: () => updateParams.calls.mostRecent().args[1] };
     };
+    const naoAplicados = (t: ReturnType<typeof montar>) => t.textos('.nao-aplicados')[0];
     const SEM_URL: Record<string, null> = { status: null, contrato: null, filial: null, cliente: null, vendedor: null, filtros: null };
 
     it('marcar e filtrar: manda ao servidor, grava na URL e mostra o que está valendo', async () => {
       const t = montar(); await t.ver();
-      expect(t.ultima()).toEqual(['-1', '-1', 'aberto', '-1', { vendedor: '', situacoes: [] }]); expect(t.textos('.filtros-ativos button')).toEqual([]);
+      expect(t.ultima()).toEqual(['-1', '-1', 'aberto', '-1', { vendedor: '', situacoes: [] }]); expect(naoAplicados(t)).toBe('');
       t.tela.querySelector<HTMLInputElement>('#situacao-tituloVencido').click(); t.tela.querySelector<HTMLInputElement>('#situacao-desbalanceado').click();
       t.tela.querySelector<HTMLInputElement>('#status-todos').click(); await t.ver();
-      expect(t.getAll).toHaveBeenCalledTimes(1); expect(t.textos('.filtros-ativos button')).toEqual([]);
+      expect(t.getAll).toHaveBeenCalledTimes(1); expect(naoAplicados(t)).toBe('Há filtros não aplicados'); expect(t.tela.querySelector('button[type=submit]').classList).toContain('pendente');
       t.tela.querySelector<HTMLButtonElement>('button[type=submit]').click(); await t.ver();
-      expect(t.ultima()).toEqual(['-1', '-1', 'todos', '-1', { vendedor: '', situacoes: ['tituloVencido', 'desbalanceado'] }]);
-      expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos', filtros: 'tituloVencido,desbalanceado' });
-      expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos', 'Desbalanceados', 'Títulos vencidos']);
+      expect(t.ultima()).toEqual(['-1', '-1', 'todos', '-1', { vendedor: '', situacoes: ['desbalanceado', 'tituloVencido'] }]);
+      expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos', filtros: 'desbalanceado,tituloVencido' });
+      expect(naoAplicados(t)).toBe(''); expect(t.tela.querySelector('button[type=submit]').classList).not.toContain('pendente');
       expect(t.textos('.contagem')).toEqual(['Mostrando 1 de 45 contratos']);
     });
 
@@ -271,8 +273,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
         await tocar(t, 'cancelado', 'entregue'); expect(ligados(t)).toEqual(['aberto', 'entregue', 'cancelado']);
         await tocar(t, 'cancelado'); expect(ligados(t)).toEqual(['aberto', 'entregue']); expect(t.getAll).toHaveBeenCalledTimes(1);
         await filtrar(t); expect(t.ultima()[2]).toBe('aberto,entregue'); expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'aberto,entregue' });
-        expect(t.textos('.filtros-ativos button')).toEqual(['Status: Aberto, Entregue']);
-        t.tela.querySelector<HTMLButtonElement>('.filtros-ativos button').click(); await t.ver(); expect(ligados(t)).toEqual(['aberto']); expect(t.naUrl()).toEqual(SEM_URL);
+        t.c.limpar(); await t.ver(); expect(ligados(t)).toEqual(['aberto']); expect(t.naUrl()).toEqual(SEM_URL);
       });
       it('"Todos" liga os quatro, e fica ligado quando os quatro estão', async () => {
         const t = montar(); await t.ver(); const quatro = ['aberto', 'entregue', 'concluido', 'cancelado', 'todos'];
@@ -282,7 +283,8 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       });
       it('nenhum ligado vale "Todos", e a tela mostra isso', async () => {
         const t = montar(); await t.ver(); await tocar(t, 'aberto'); expect(ligados(t)).toEqual(['todos']);
-        await filtrar(t); expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()['status']).toBe('todos'); expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos']);
+        await filtrar(t); expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()['status']).toBe('todos'); expect(naoAplicados(t)).toBe('');
+        await tocar(t, 'todos'); expect(naoAplicados(t)).toBe(''); t.c.filtros.status = []; await t.ver();
         await tocar(t, 'entregue'); expect(ligados(t)).toEqual(['entregue']);
       });
       ([['aberto,entregue', ['aberto', 'entregue']], ['cancelado,x,aberto', ['aberto', 'cancelado']], ['concluido', ['concluido']], ['x', ['aberto']],
@@ -299,8 +301,8 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     it('a URL traz os filtros de volta, com os nomes que a lista souber', async () => {
       const t = montar({ id: '9', status: 'entregue', filial: '2', cliente: 'C1', vendedor: '5', filtros: 'problema,inventado' }); await t.ver();
       expect(t.getAll).toHaveBeenCalledOnceWith('2', '-1', 'entregue', 'C1', { vendedor: '5', situacoes: ['problema'] });
-      expect(t.textos('.filtros-ativos button')).toEqual(['Status: Entregue', 'Filial: Filial 2', 'Cliente: Cliente Um', 'Vendedor: Vendedor 5', 'Com problemas']);
-      expect(String(t.c.clienteInicial)).toBe('C1'); expect(t.updateParams).not.toHaveBeenCalled();
+      expect(t.c.filtros.filial).toBe('2'); expect(t.tela.querySelector('#situacao-problema').getAttribute('aria-pressed')).toBe('true'); expect(naoAplicados(t)).toBe('');
+      expect(String(t.c.clienteInicial)).toBe('Cliente Um'); expect(t.c.clienteInicial.CardCode).toBe('C1'); expect(t.updateParams).not.toHaveBeenCalled();
       expect(t.tela.querySelector<HTMLSelectElement>('#filtroVendedor').value).toBe('5');
     });
 
@@ -309,13 +311,31 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       expect(t.ultima()).toEqual(['-1', '-1', 'aberto', '-1', { vendedor: '', situacoes: [] }]);
     });
 
-    it('cada filtro ativo sai sozinho, e "Limpar" tira todos', async () => {
-      const t = montar({ status: 'todos', cliente: 'C1', filtros: 'desbalanceado,problema' }); await t.ver();
-      const tirar = async (texto: string) => { [...t.tela.querySelectorAll<HTMLButtonElement>('.filtros-ativos button')].find(it => it.textContent.includes(texto)).click(); await t.ver(); };
-      await tirar('Desbalanceados'); expect(t.ultima()).toEqual(['-1', '-1', 'todos', 'C1', { vendedor: '', situacoes: ['problema'] }]);
-      await tirar('Cliente'); expect(t.ultima()[3]).toBe('-1'); expect(t.c.clienteInicial).toBeNull();
-      await tirar('Status'); expect(t.ultima()[2]).toBe('aberto'); expect(t.naUrl()).toEqual({ ...SEM_URL, filtros: 'problema' });
-      t.c.limpar(); await t.ver(); expect(t.naUrl()).toEqual(SEM_URL); expect(t.textos('.filtros-ativos button')).toEqual([]);
+    it('cada filtro sai no próprio campo, e "Limpar" volta ao padrão', async () => {
+      const t = montar({ status: 'todos', filial: '2', cliente: 'C1', filtros: 'desbalanceado,problema' }); await t.ver();
+      t.tela.querySelector<HTMLButtonElement>('#situacao-desbalanceado').click(); t.c.selectBranch(null); t.c.selectParceiro(undefined); await t.ver();
+      expect(naoAplicados(t)).toBe('Há filtros não aplicados'); expect(t.c.clienteInicial).toBeNull();
+      t.c.filtrar(); await t.ver(); expect(t.ultima()).toEqual(['-1', '-1', 'todos', '-1', { vendedor: '', situacoes: ['problema'] }]);
+      t.c.limpar(); await t.ver(); expect(t.naUrl()).toEqual(SEM_URL); expect(naoAplicados(t)).toBe('');
+    });
+
+    it('cliente da URL sem contrato na lista continua à vista pelo código', async () => {
+      const t = montar({ cliente: 'C9' }, ['admin'], []); await t.ver(); expect(String(t.c.clienteInicial)).toBe('C9');
+    });
+
+    it('desfazer a mudança tira o aviso; com o ID, o status não conta', async () => {
+      const t = montar({ filtros: 'desbalanceado,problema' }); await t.ver();
+      const situacao = t.tela.querySelector<HTMLButtonElement>('#situacao-desbalanceado');
+      situacao.click(); await t.ver(); expect(naoAplicados(t)).not.toBe(''); situacao.click(); await t.ver(); expect(naoAplicados(t)).toBe('');
+      (t.c.filtros as any).contrato = 7; await t.ver(); expect(naoAplicados(t)).not.toBe('');
+      t.c.filtrar(); await t.ver(); expect(naoAplicados(t)).toBe(''); t.c.alternarStatus('entregue'); await t.ver(); expect(naoAplicados(t)).toBe('');
+      (t.c.filtros as any).contrato = null; await t.ver(); expect(naoAplicados(t)).not.toBe('');
+    });
+
+    it('vendedor da URL aparece no campo e pode sair, mesmo para quem não tem a lista', async () => {
+      const t = montar({ vendedor: '9' }, ['vendedor']); await t.ver();
+      expect(t.textos('#filtroVendedor option')).toEqual(['Todos', 'Vendedor 9']); expect(t.tela.querySelector<HTMLSelectElement>('#filtroVendedor').value).toBe('9');
+      t.c.filtros.vendedor = ''; await t.ver(); t.c.filtrar(); await t.ver(); expect(t.ultima()[4].vendedor).toBe(''); expect(t.tela.querySelector('.filtro-vendedor')).toBeNull();
     });
 
     it('explica a combinação que nunca traz contrato', async () => {
@@ -361,9 +381,9 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
 
     it('"Tentar novamente" leva para a URL o filtro mudado depois do erro', async () => {
       const t = montar(); t.getAll.and.returnValue(throwError(() => ({ status: 503 }))); t.c.loadInicial(); await t.ver();
-      t.getAll.and.returnValue(of(new Page<any>())); t.c.ligarTodos();
+      t.getAll.and.returnValue(of(new Page<any>())); t.c.alternarStatus('todos');
       t.tela.querySelector<HTMLButtonElement>('.erro-busca button').click(); await t.ver();
-      expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos' }); expect(t.textos('.filtros-ativos button')).toEqual(['Status: Todos']);
+      expect(t.ultima()[2]).toBe('todos'); expect(t.naUrl()).toEqual({ ...SEM_URL, status: 'todos' });
     });
 
     it('a linha mostra valores, avisos e diz qual é cada problema, sem interpretar HTML', async () => {
@@ -372,10 +392,13 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
         linha({ U_status: 'entregue', Problemas: null }), linha({ U_status: 'concluido' })]); await t.ver();
       const [a, b, c] = [...t.tela.querySelectorAll('tbody tr')]; const texto = (e: Element) => e.textContent.replace(/\s+/g, ' ').trim();
       expect([...a.querySelectorAll('td.text-right')].map(texto)).toEqual(['R$ 100,00', 'R$ 0,00', 'R$ 60,50']);
-      expect([...a.querySelectorAll('.badge')].map(texto)).toEqual(['Título vencido', 'Desbalanceado', '4 problemas']);
+      expect([...a.querySelectorAll('.badge')].map(texto)).toEqual(['Aberto']); expect(a.querySelector('.situacao-contrato').firstElementChild.className).toContain('status-contrato--aberto');
+      expect([...a.querySelectorAll('.aviso')].map(texto)).toEqual(['Título vencido', 'Desbalanceado', '4 problemas']); expect([...a.querySelectorAll('.aviso--urgente')].map(texto)).toEqual(['Título vencido']);
+      expect([...a.querySelectorAll('.aviso i')].map(it => it.className)).toEqual(['fas fa-calendar-times', 'fas fa-balance-scale', 'fas fa-exclamation-triangle']);
+      expect(texto(a.querySelector('.problemas > li'))).toBe('NF 1 <b>x</b>');
       expect(a.querySelector('.situacao-contrato b')).toBeNull(); expect(texto(a)).toContain('NF 1 <b>x</b>');
-      expect(a.querySelector('details').open).toBeFalse(); expect(texto(a.querySelector('summary'))).toBe('e mais 2'); expect(texto(a.querySelector('details'))).toContain('NF 4');
-      expect(texto(b)).toContain('Problemas não conferidos agora'); expect(b.querySelector('.badge')).toBeNull();
+      expect(a.querySelector('details').open).toBeFalse(); expect(texto(a.querySelector('summary'))).toBe('e mais 3'); expect(texto(a.querySelector('details'))).toContain('NF 4');
+      expect(texto(b)).toContain('Problemas não conferidos agora'); expect([...b.querySelectorAll('.badge')].map(texto)).toEqual(['Entregue']); expect(b.querySelector('.problemas')).toBeNull();
       expect(texto(c.querySelector('.situacao-contrato'))).toBe('Concluído');
     });
   });

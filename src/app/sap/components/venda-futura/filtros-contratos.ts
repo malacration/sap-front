@@ -1,4 +1,5 @@
 import { ParamMap } from '@angular/router';
+import { STATUS_CONTRATO } from '../../model/venda/venda-futura';
 
 export type SituacaoFiltro = 'desbalanceado' | 'entregaPendente' | 'tituloVencido' | 'problema';
 
@@ -10,10 +11,6 @@ export const FILTROS_CONTRATO: ReadonlyArray<{ valor: SituacaoFiltro; rotulo: st
   { valor: 'problema', rotulo: 'Com problemas', ajuda: 'Entrega ou devolução com lançamento que ficou sem acertar. O motivo aparece na linha do contrato.' },
 ];
 
-export const STATUS_CONTRATO = [
-  { valor: 'aberto', rotulo: 'Aberto' }, { valor: 'entregue', rotulo: 'Entregue' }, { valor: 'concluido', rotulo: 'Concluído' },
-  { valor: 'cancelado', rotulo: 'Cancelado' },
-] as const;
 export type StatusFiltro = typeof STATUS_CONTRATO[number]['valor'];
 
 export const todosOsStatus = (): StatusFiltro[] => STATUS_CONTRATO.map(it => it.valor);
@@ -30,6 +27,9 @@ export interface FiltrosContratos {
 }
 
 export const semFiltros = (): FiltrosContratos => ({ status: ['aberto'], contrato: '', filial: '', cliente: '', vendedor: '', situacoes: [] });
+
+/** Liga ou desliga um valor, sempre na ordem da tela, seja qual for a dos toques. */
+export const alternar = <T>(ordem: T[], ligados: T[], valor: T): T[] => ordem.filter(it => (it === valor) !== ligados.includes(it));
 
 export const valeTodos = (status: StatusFiltro[]): boolean => !status.length || status.length === STATUS_CONTRATO.length;
 
@@ -61,6 +61,12 @@ export function filtrosParaUrl(f: FiltrosContratos): Record<string, string | nul
     status: status === 'aberto' ? null : status, contrato: f.contrato || null, filial: f.filial || null, cliente: f.cliente || null,
     vendedor: f.vendedor || null, filtros: f.situacoes.join(',') || null,
   };
+}
+
+/** Trazem a mesma lista. Com o numero do contrato o status nao vale. */
+export function mesmosFiltros(a: FiltrosContratos, b: FiltrosContratos): boolean {
+  const pedido = (f: FiltrosContratos) => JSON.stringify(filtrosParaUrl(f.contrato ? { ...f, status: [] } : f));
+  return pedido(a) === pedido(b);
 }
 
 /** Filtros que juntos nunca trazem contrato; nulo quando podem trazer. A busca por numero ignora o status. */
