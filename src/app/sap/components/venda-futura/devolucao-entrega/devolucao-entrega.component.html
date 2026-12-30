@@ -9,7 +9,7 @@
       </div>
       @if (executando) { <small class="d-block" role="timer" aria-live="off">Decorrido: {{ tempoDecorrido }}</small> }
     </div>
-    @if (carregando) { <p>Consultando itens e devoluções anteriores... <app-sap-lento></app-sap-lento></p> }
+    @if (carregando) { <p>Consultando itens e devoluções anteriores...</p> }
     @if (erroPrevia) {
       <div class="alert alert-danger d-flex align-items-center justify-content-between erro-itens">
         <span>{{ erroPrevia }}</span>
@@ -96,7 +96,6 @@
           @if (calculando) { <i class="fas fa-sync-alt fa-spin"></i> Calculando... } @else { Calcular prévia }
         </button>
       }
-      @if (calculando) { <app-sap-lento></app-sap-lento> }
       @if (previaDemorou) {
         <div class="alert alert-warning mt-2 previa-demorou" role="alert">
           O cálculo da prévia está demorando mais que o normal. Nada foi gravado.

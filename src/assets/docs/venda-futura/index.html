@@ -120,8 +120,8 @@
           <li class="flow__step">
             <span class="flow__dot">3</span>
             <div class="flow__body">
-              <h4>Emitir os boletos</h4>
-              <p>A cobrança do contrato é gerada em parcelas.</p>
+              <h4>Gerar adiantamentos</h4>
+              <p>O portal cria as parcelas no SAP. A cobrança emite os boletos manualmente.</p>
             </div>
           </li>
           <li class="flow__step">
@@ -152,7 +152,7 @@
           <p>
             O sistema cria o contrato, faz os lançamentos contábeis das entregas,
             abate o que já foi pago e muda o status do contrato sozinho. Você cuida
-            das ações principais: <strong>emitir boletos</strong>,
+            das ações principais: <strong>gerar adiantamentos</strong>,
             <strong>registrar as retiradas</strong> e, quando necessário,
             <strong>trocar produtos</strong>, <strong>registrar devoluções</strong>
             ou <strong>encerrar o contrato</strong>. (Veja a seção
@@ -336,8 +336,7 @@
               </ul>
               <p>O botão <strong>Produtos</strong> fica <strong>desabilitado</strong> enquanto o saldo do
                 contrato está carregando. Se o saldo não puder ser lido, ele continua desabilitado: use
-                <strong>Tentar novamente</strong> na aba Produtos. Quando aparecer <em>“O SAP está
-                lento; tentando de novo...”</em>, aguarde: o sistema repete a consulta sozinho.</p>
+                <strong>Tentar novamente</strong> na aba Produtos.</p>
             </div>
           </div>
         </article>
@@ -346,13 +345,13 @@
         <article class="step">
           <header class="step__head">
             <span class="step__badge">4</span>
-            <h3>Emitir os boletos</h3>
+            <h3>Gerar adiantamentos</h3>
           </header>
           <div class="step__body">
             <p>
-              “Gerar adiantamentos” é o ato de <strong>gerar a cobrança do contrato</strong>
-              — transformar o valor total em parcelas com vencimentos e gerar os boletos
-              correspondentes. O PIX é gerado depois, em <strong>Financeiro → Gerar PIX</strong>.
+              <strong>Gerar adiantamentos</strong> cria as parcelas do contrato no SAP.
+              A equipe de cobrança emite os boletos manualmente.
+              O PIX é gerado depois, em <strong>Financeiro → Gerar PIX</strong>.
               Só quem tem o perfil <code>pix</code> ou <code>pix_admin</code> vê esse botão, nem o
               administrador o vê sem um deles; os demais pedem o PIX a quem tem.
             </p>
@@ -362,7 +361,7 @@
               <li>Confira o total, os adiantamentos do contrato, o saldo e as parcelas a gerar, com vencimento e valor;
                 confirme somente se estiverem corretos.</li>
               <li>O sistema cria as parcelas conforme a <strong>condição de pagamento do
-                pedido</strong> e gera os boletos. Cada parcela vence <strong>um dia depois do prazo</strong>:
+                pedido</strong>. Cada parcela vence <strong>um dia depois do prazo</strong>:
                 à vista vence no dia seguinte à emissão, e 30 dias vencem 31 dias depois dela. Mensagem de sucesso:
                 <em>”Adiantamentos gerados com sucesso.”</em></li>
             </ol>
@@ -386,7 +385,7 @@
             <div class="callout callout--info">
               <div class="callout__title">A emissão marca o início do contrato</div>
               <p>
-                A emissão dos boletos é o marco que <strong>dá início ao contrato</strong>:
+                A geração dos adiantamentos é o marco que <strong>dá início ao contrato</strong>:
                 a partir dela, os <strong>prazos de vencimento já começam a contar</strong>,
                 mesmo que a primeira entrega ainda demore. Como costuma existir um intervalo
                 entre a emissão e a retirada da mercadoria,
@@ -402,9 +401,8 @@
                 <li>O valor total (produtos + frete) é dividido entre as parcelas, e os
                   centavos de arredondamento são ajustados para que a soma das parcelas
                   seja exatamente igual ao total do contrato.</li>
-                <li>Cada boleto fica visível na aba <strong>Adiantamentos</strong>, com número,
-                  vencimento, valor, situação e os dados de <strong>PIX</strong> (QR Code,
-                  copia-e-cola e link).</li>
+                <li>A aba <strong>Adiantamentos</strong> mostra o número, o vencimento, o valor e a situação de cada parcela.
+                  Quando o <strong>PIX</strong> é gerado, ela mostra o QR Code, o código copia e cola e o link.</li>
               </ul>
             </div>
           </div>
@@ -418,9 +416,9 @@
           </header>
           <div class="step__body">
             <p>
-              O cliente paga cada boleto por <strong>boleto bancário</strong> ou
+              O cliente paga cada parcela por <strong>boleto bancário</strong> ou
               <strong>PIX</strong>. À medida que os pagamentos entram, a situação de cada
-              boleto na aba <strong>Adiantamentos</strong> muda de <span class="badge badge--aberto">Aberto</span>
+              adiantamento na aba <strong>Adiantamentos</strong> muda de <span class="badge badge--aberto">Aberto</span>
               para <span class="badge badge--ok">Pago</span> (ou <strong>Parcialmente pago</strong>, se
               entrou só uma parte). Esse
               acompanhamento é <strong>automático</strong> — você não precisa dar baixa
@@ -469,16 +467,12 @@
               <li>Essa cotação segue o fluxo normal até virar <strong>nota fiscal de
                 saída</strong>.</li>
               <li>O saldo do contrato é atualizado e o valor é
-                <strong>abatido (conciliado) automaticamente</strong> contra os boletos
+                <strong>abatido (conciliado) automaticamente</strong> contra os adiantamentos
                 já pagos.</li>
             </ul>
             <div class="callout callout--warn">
-              <div class="callout__title">Emita os boletos antes do faturamento</div>
-              <p>A retirada <strong>é aceita</strong> mesmo sem os boletos do contrato, mas a
-                <strong>nota fiscal não sai</strong>: o SAP recusa o faturamento com
-                <em>“Contrato de venda futura … sem boletos emitidos. Emita os boletos do contrato
-                antes de faturar a retirada.”</em> Os boletos não precisam estar pagos, basta
-                existirem.</p>
+              <div class="callout__title">Adiantamento válido para a retirada</div>
+              <p>Para faturar a retirada, o contrato precisa ter um <strong>adiantamento válido</strong> no SAP.</p>
               <p>A retirada é recusada se o cliente tiver título deste contrato vencido há mais de
                 3 dias: <em>“Retirada não permitida: o cliente possui título deste contrato vencido há
                 mais de 3 dias.”</em></p>
@@ -902,7 +896,7 @@
           <tbody>
             <tr>
               <td><span class="badge badge--aberto">Aberto</span></td>
-              <td>Situação inicial. O contrato está ativo: é onde se emitem boletos e se
+              <td>Situação inicial. O contrato está ativo: é onde se geram adiantamentos e se
                 fazem retiradas e trocas.</td>
             </tr>
             <tr>
@@ -938,19 +932,19 @@
         <table class="tbl">
           <thead><tr><th>Situação</th><th>O que significa</th></tr></thead>
           <tbody>
-            <tr><td><span class="badge badge--aberto">Aberto</span></td><td>Boleto ainda <strong>não pago</strong>.</td></tr>
+            <tr><td><span class="badge badge--aberto">Aberto</span></td><td>Parcela ainda <strong>não paga</strong>.</td></tr>
             <tr><td><span class="badge badge--entregue">Parcialmente pago</span></td><td>O cliente pagou <strong>só uma parte</strong> do valor.</td></tr>
-            <tr><td><span class="badge badge--ok">Pago</span></td><td>Boleto <strong>quitado</strong>.</td></tr>
+            <tr><td><span class="badge badge--ok">Pago</span></td><td>Parcela <strong>quitada</strong>.</td></tr>
             <tr><td><span class="badge badge--entregue">Crédito de devolução</span></td><td>Adiantamento quitado <strong>sem pagamento do cliente</strong>: em geral, o crédito de uma mercadoria devolvida que voltou para o contrato.</td></tr>
             <tr><td><span class="badge badge--cancelado">Devolvido</span></td><td>Adiantamento <strong>devolvido</strong> com nota de crédito (por exemplo, em uma troca que reduziu o valor). Não é mais cobrado.</td></tr>
           </tbody>
         </table>
-        <p class="mt">Não há uma situação “Vencido”: para saber se um boleto em aberto está atrasado,
+        <p class="mt">Não há uma situação “Vencido”: para saber se uma parcela em aberto está atrasada,
           olhe a data de vencimento.</p>
-        <p class="mt">Cada boleto traz <strong>número, vencimento, valor</strong> e os
-          <strong>dados de PIX</strong> (QR Code, copia-e-cola e link) para facilitar o
-          pagamento. Ao lado do QR Code aparece o <strong>valor cobrado pelo PIX</strong>, com os juros. Ele
-          pode ser diferente do valor do boleto: um PIX emitido antes de um pagamento parcial continua
+        <p class="mt">Cada parcela mostra <strong>número, vencimento e valor</strong>.
+          Quando o PIX é gerado, aparecem o QR Code, o código copia e cola e o link.
+          Ao lado do QR Code aparece o <strong>valor cobrado pelo PIX</strong>, com os juros. Ele
+          pode ser diferente do saldo da parcela: um PIX emitido antes de um pagamento parcial continua
           cobrando o valor antigo. Se o sistema não souber quanto o PIX cobra, nenhum valor é mostrado.</p>
         <p class="mt">Ao consultar o pagamento de um PIX, <strong>Pago</strong> aparece quando a baixa no SAP foi confirmada.
           <em>“Pago no banco. A baixa no SAP ainda não foi confirmada.”</em>: consulte de novo mais tarde.
@@ -982,7 +976,7 @@
             <h4><span class="dot dot--blue"></span> Sua responsabilidade</h4>
             <ul>
               <li>Criar o Pedido de Venda de venda futura (o ponto de partida).</li>
-              <li>Emitir os boletos do contrato e gerar o PIX (ou pedir a quem tem o perfil), quando o cliente quiser.</li>
+              <li>Gerar adiantamentos. Peça os boletos à cobrança ou gere o PIX, se tiver o perfil.</li>
               <li>Registrar as retiradas quando o cliente buscar a mercadoria.</li>
               <li>Registrar a devolução quando houver.</li>
               <li>Fazer trocas de produto, quando necessário.</li>
@@ -1005,7 +999,7 @@
           <thead><tr><th>Situação</th><th>Regra / Mensagem</th></tr></thead>
           <tbody>
             <tr><td>Gerar adiantamentos novamente</td><td>O sistema considera os adiantamentos existentes e só gera o saldo restante; pode exigir equalização pelo administrador.</td></tr>
-            <tr><td>Faturar a retirada sem boletos</td><td>A retirada é aceita; a nota é recusada no SAP: <em>”Contrato de venda futura … sem boletos emitidos. Emita os boletos do contrato antes de faturar a retirada.”</em></td></tr>
+            <tr><td>Faturar a retirada</td><td>O SAP exige um adiantamento válido do contrato.</td></tr>
             <tr><td>Retirar com título do contrato vencido há mais de 3 dias</td><td><em>”Retirada não permitida: o cliente possui título deste contrato vencido há mais de 3 dias.”</em></td></tr>
             <tr><td>Quantidade maior que a disponível (retirada)</td><td><em>”Não é possível retirar … de …: disponível … (contratado …, entregue …).”</em></td></tr>
             <tr><td>Trocar com entregas em aberto</td><td><em>”Existem entregas programadas para este contrato; cancele-as antes de fazer a troca.”</em></td></tr>
@@ -1040,11 +1034,11 @@
         </details>
 
         <details class="faq">
-          <summary>Emiti os boletos errados. Posso emitir de novo?</summary>
-          <p>Pode, mas <strong>Gerar adiantamentos</strong> só cobra o <strong>saldo que
-            falta</strong>: enquanto os boletos errados valerem, não há o que gerar. Peça ao
-            financeiro para <strong>devolver</strong> o adiantamento errado que ainda não teve
-            pagamento (o boleto precisa estar cancelado no banco) e gere de novo. Se o problema for
+          <summary>Gerei adiantamentos errados. Posso gerar de novo?</summary>
+          <p><strong>Gerar adiantamentos</strong> considera apenas o <strong>saldo que falta</strong>.
+            Peça ao financeiro para <strong>devolver</strong> o adiantamento errado que ainda não teve
+            pagamento. Se houver boleto, cancele-o no banco antes da devolução. Depois, gere os
+            adiantamentos de novo. Se o problema for
             só a divisão das parcelas, o administrador pode usar <strong>Equalizar títulos
             financeiros</strong>.</p>
         </details>
