@@ -412,9 +412,9 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     const id = this.selected.DocEntry;
     // PIX antigo, gravado sem a validade: so o servidor sabe se venceu, e nesse caso ele gera outro
     const semValidade = this.boletos.filter(b => b.DocStatus === 'O' && b.StatusPagamento !== 'PAGO' && b.U_pix_reference && !b.U_pix_consultar_ate)
-      .map(b => `Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'}`).join('; ');
+      .map(b => `Nº ${b.DocNum}${b.InstallmentId == null ? '' : `, parcela ${b.InstallmentId}`}`).join('; ');
     this.perguntar(`Gerar PIX do contrato ${id}?\nModo: ${comJuros ? 'Com juros' : 'Sem juros'}\n\nParcelas sem PIX válido:\n` +
-      parcelas.map(b => `• Adiantamento Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'} · venc. ${this.dataCurta(b.DocDueDate)} · ${this.valorNominal(b)}`).join('\n') +
+      parcelas.map(b => `• Adiantamento Nº ${b.DocNum}${b.InstallmentId == null ? '' : `, parcela ${b.InstallmentId}`} · venc. ${this.dataCurta(b.DocDueDate)} · ${this.valorNominal(b)}`).join('\n') +
       '\n\nO SAP confere o saldo e calcula a cobrança ao gerar. ' +
       (comJuros ? 'O valor com juros é calculado ao gerar.' : 'Os juros por atraso não serão cobrados.') +
       (semValidade && `\n\nTambém recebe um novo PIX, se o atual já venceu: ${semValidade}.`),
@@ -424,6 +424,8 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   /** So o nominal: o recebido que a tela tem e do adiantamento inteiro, e quem le o saldo de cada parcela e o servidor. */
   private valorNominal(b: BoletoVf): string {
+    // sem parcela, o ValorTitulo que o servidor manda e o total do adiantamento
+    if (b.InstallmentId == null) return 'Sem parcela identificada no SAP';
     const valor = Number(b.ValorTitulo);
     return valor > 0 ? `Valor da parcela: ${valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : 'Valor da parcela indisponível';
   }

@@ -1074,6 +1074,13 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       const { c, texto } = montar([parcela({ ValorTitulo: undefined }), parcela({ InstallmentId: 2, ValorTitulo: 0 })]); c.confirmarGerarPix(true);
       expect(texto().match(/Valor da parcela indisponível/g).length).toBe(2); expect(texto()).not.toContain('R$');
     });
+    it('sem parcela no SAP, o valor que vem é o do adiantamento: diz isso e não mostra valor', () => {
+      for (const InstallmentId of [null, undefined]) {
+        const { c, texto } = montar([parcela({ InstallmentId, ValorTitulo: 1200 })]); c.confirmarGerarPix(true);
+        expect(texto()).toContain('• Adiantamento Nº 501 · venc. 15/01/2027 · Sem parcela identificada no SAP\n');
+        expect(texto()).not.toContain('R$'); expect(texto()).not.toContain('Valor da parcela');
+      }
+    });
     it('PIX sem validade gravada: avisa que o servidor pode gerar outro', () => {
       const { c, texto } = montar([parcela({}), parcela({ DocEntry: 2, DocNum: '502', U_pix_reference: 'r' })]); c.confirmarGerarPix(true);
       expect(texto()).toContain('Também recebe um novo PIX, se o atual já venceu: Nº 502, parcela 1.');
