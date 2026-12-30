@@ -2,10 +2,9 @@ import { discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { defer, of, throwError } from 'rxjs';
 import { SCREEN_SHOWS_ERRORS } from '../../../interceptors/error.interceptor';
 import { AutorizacaoService } from '../../../modulos/sap-shared/_services/autorizacao.service';
-import { sapLento } from '../../service/aguardar-operacao';
 import { AutorizacaoComponent } from './autorizacao.component';
 
-describe('AutorizacaoComponent - fila de pendentes com o SAP lento', () => {
+describe('AutorizacaoComponent - consultas com 409 EM_ANDAMENTO', () => {
   const ocupado = { status: 409, error: { codigo: 'EM_ANDAMENTO', mensagem: 'A consulta ainda está em andamento.' } };
   function criar(respostas: any[]) {
     const contextos: any[] = [];
@@ -17,11 +16,12 @@ describe('AutorizacaoComponent - fila de pendentes com o SAP lento', () => {
     return { c, contextos, alerta };
   }
 
-  it('EM_ANDAMENTO repete sozinho, com o aviso de SAP lento e sem alerta', fakeAsync(() => {
+  it('repete em silêncio, mantendo o carregamento até a resposta', fakeAsync(() => {
     const { c, contextos, alerta } = criar([ocupado, ocupado, [{ Code: 1 }]]);
-    c.carregar(); expect(c.loadingPendentes).toBeTrue(); expect(sapLento()).toBeTrue();
-    tick(500); expect(contextos.length).toBe(2); tick(2000);
-    expect(c.pendentes.map(p => p.Code)).toEqual([1]); expect(c.loadingPendentes).toBeFalse(); expect(sapLento()).toBeFalse();
+    c.carregar(); expect(c.loadingPendentes).toBeTrue(); expect(c.erroPendentes).toBe('');
+    tick(500); expect(contextos.length).toBe(2); expect(c.loadingPendentes).toBeTrue(); expect(c.erroPendentes).toBe('');
+    tick(2000);
+    expect(c.pendentes.map(p => p.Code)).toEqual([1]); expect(c.loadingPendentes).toBeFalse();
     expect(contextos.every(x => x.get(SCREEN_SHOWS_ERRORS))).toBeTrue(); expect(alerta.error).not.toHaveBeenCalled();
   }));
 
@@ -43,6 +43,6 @@ describe('AutorizacaoComponent - fila de pendentes com o SAP lento', () => {
   it('sair da tela para de repetir', fakeAsync(() => {
     const { c, contextos } = criar([ocupado, []]);
     c.carregar(); c.ngOnDestroy(); tick(5000);
-    expect(contextos.length).toBe(1); expect(sapLento()).toBeFalse(); discardPeriodicTasks();
+    expect(contextos.length).toBe(1); discardPeriodicTasks();
   }));
 });

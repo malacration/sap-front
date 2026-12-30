@@ -1,7 +1,6 @@
 import { VendaFuturaStatementComponent } from './venda-futura-statement.component';
-import { defer, of, Subject, throwError } from 'rxjs';
+import { defer, Observable, of, Subject, throwError } from 'rxjs';
 import { aguardarPrevia } from '../../service/aguardar-operacao';
-import { SapLentoComponent } from '../../../shared/components/sap-lento/sap-lento.component';
 import { VendaFutura } from '../../model/venda/venda-futura';
 import { Page } from '../../model/page.model';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
@@ -9,6 +8,7 @@ import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { VendaFuturaSingleComponent } from './single/single.component';
+import { ActionComponent } from '../../../shared/components/action/action.component';
 import { TableComponent } from '../../../shared/components/table/table.component';
 import { SafeHtmlDirective } from '../../../shared/directives/safe-html/safe-html.directive';
 import { Branch } from '../../model/branch';
@@ -97,7 +97,7 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
     /** Tela real com o seletor real; o /branch devolve as filiais 1, 2 e 3. */
     const montar = (papeis: string[], me: any, tabela: any[] = []) => {
       const get = jasmine.createSpy('me').and.returnValue(me);
-      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent, SapLentoComponent, ...tabela], schemas: [NO_ERRORS_SCHEMA], providers: [
+      TestBed.configureTestingModule({ declarations: [VendaFuturaStatementComponent, BranchSelectComponent, ...tabela], schemas: [NO_ERRORS_SCHEMA], providers: [
         { provide: AuthService, useValue: { getUser: () => '', hasRole: (p: string) => papeis.includes(p) } },
         { provide: UsuarioAtualService, useValue: { get } },
         { provide: BranchService, useValue: { get: () => of([1, 2, 3].map(id => Object.assign(new Branch(), { Bplid: String(id), Bplname: `Filial ${id}` }))) } },
@@ -168,16 +168,43 @@ describe('VendaFuturaStatementComponent - estados da listagem', () => {
       c.carregaEntregas(c.pageContent.content[1]); ver(); expect(tela.querySelector('.erro-entregas').textContent).toContain('contrato 2'); expect(c.pageContent.content[1].entregaLoading).toBeFalse();
       tela.querySelector<HTMLButtonElement>('.erro-entregas button').click(); ver(); expect(tela.querySelector('.erro-entregas')).toBeNull(); expect(c.pageContent.content[1].entregas).toEqual([]);
     });
-    it('SAP lento: a área de carregamento explica a demora, só depois da primeira resposta EM_ANDAMENTO', fakeAsync(() => {
-      const { f } = montar(['admin'], of({})); const c = f.componentInstance; const service: any = TestBed.inject(VendaFuturaService); const TEXTO = 'O SAP está lento; tentando de novo...';
-      const ver = (): string => { f.changeDetectorRef.markForCheck(); f.detectChanges(); return f.nativeElement.textContent; };
-      const lenta = (fim: any) => { const respostas = [new Subject<any>(), of(fim)]; const primeira = respostas[0] as Subject<any>;
-        return { leitura: aguardarPrevia(defer(() => respostas.shift())), demora: () => primeira.error({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }) }; };
-      const contrato = Object.assign(new VendaFutura(), { DocEntry: 1 }); const lista = lenta(Object.assign(new Page<any>(), { content: [contrato] })); const entregas = lenta([]);
-      service.getAll = () => lista.leitura; c.loadInicial(); expect(ver()).not.toContain(TEXTO);
-      lista.demora(); ver(); expect(f.nativeElement.querySelector('.overlay').textContent).toContain(TEXTO); tick(2000); expect(ver()).not.toContain(TEXTO);
-      service.getEntregas = () => entregas.leitura; c.carregaEntregas(contrato); expect(ver()).not.toContain(TEXTO);
-      entregas.demora(); expect(ver()).toContain(TEXTO); tick(2000); expect(ver()).not.toContain(TEXTO);
+    it('mantém os indicadores da lista e da linha enquanto as consultas repetem em silêncio', fakeAsync(() => {
+      const { f } = montar(['admin'], of({}), [TableComponent, SafeHtmlDirective, ActionComponent]);
+      const c = f.componentInstance;
+      const tela: HTMLElement = f.nativeElement;
+      const service = TestBed.inject(VendaFuturaService);
+      const ver = () => { f.changeDetectorRef.markForCheck(); f.detectChanges(); };
+      const leitura = <T>(fim: T) => {
+        const primeira = new Subject<T>();
+        const consulta = jasmine.createSpy<() => Observable<T>>('consulta').and.returnValues(primeira, of(fim));
+        return {
+          resposta: aguardarPrevia(defer(consulta)),
+          consulta,
+          emAndamento: () => primeira.error({ status: 409, error: { codigo: 'EM_ANDAMENTO' } }),
+        };
+      };
+      const contrato = Object.assign(new VendaFutura(), { DocEntry: 1 });
+      const lista = leitura(Object.assign(new Page<VendaFutura>(), { content: [contrato] }));
+      service.getAll = () => lista.resposta;
+      c.loadInicial(); ver();
+      expect(tela.querySelector('.overlay .fa-spin')).not.toBeNull();
+      lista.emAndamento(); ver();
+      expect(tela.querySelector('.overlay .fa-spin')).not.toBeNull();
+      expect(tela.querySelector('.erro-busca')).toBeNull();
+      tick(500); ver();
+      expect(lista.consulta).toHaveBeenCalledTimes(2);
+      expect(tela.querySelector('.overlay')).toBeNull();
+
+      const entregas = leitura([]);
+      service.getEntregas = () => entregas.resposta;
+      c.carregaEntregas(contrato); ver();
+      expect(tela.querySelector('tbody app-action .fa-spin')?.parentElement?.textContent).toContain('Carregando...');
+      entregas.emAndamento(); ver();
+      expect(tela.querySelector('tbody app-action .fa-spin')?.parentElement?.textContent).toContain('Carregando...');
+      expect(tela.querySelector('.erro-entregas')).toBeNull();
+      tick(500); ver();
+      expect(entregas.consulta).toHaveBeenCalledTimes(2);
+      expect(tela.querySelector('tbody app-action .fa-spin')).toBeNull();
     }));
     it('o carregamento cobre o cabeçalho fixo da tabela, sem passar por cima do menu', () => {
       const { f } = montar(['admin'], of({}), [TableComponent, SafeHtmlDirective]); const c = f.componentInstance; const tela: HTMLElement = f.nativeElement;

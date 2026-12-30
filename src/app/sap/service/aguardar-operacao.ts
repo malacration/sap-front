@@ -1,31 +1,21 @@
-import { computed, signal } from '@angular/core';
-import { defer, Observable, throwError, timer } from 'rxjs';
-import { exhaustMap, filter, finalize, retry, take, timeout } from 'rxjs/operators';
+import { Observable, throwError, timer } from 'rxjs';
+import { exhaustMap, filter, retry, take, timeout } from 'rxjs/operators';
 import { OperacaoContrato } from './adiantamento-contrato.service';
 
 /** O servidor respondeu antes do limite do proxy e continua lendo o SAP. */
 export const emAndamento = (err: any): boolean => err?.error?.codigo === 'EM_ANDAMENTO';
 
-const repetindo = signal(0);
-/** Alguma leitura ja recebeu EM_ANDAMENTO e ainda repete: a area de carregamento explica a demora (app-sap-lento). */
-export const sapLento = computed(() => repetindo() > 0);
-
 /** O corpo de uma previa repetida: o formulario pode mudar entre uma tentativa e outra, e o pedido tem de ser o mesmo. */
 export const copiaDoPedido = <T>(pedido: T): T => JSON.parse(JSON.stringify(pedido));
 
 /** Repetir o mesmo pedido espera pela mesma leitura; so EM_ANDAMENTO repete, qualquer outro erro segue para a tela. */
-export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> => defer(() => {
-  let contada = false;
-  return consulta.pipe(
+export const aguardarPrevia = <T>(consulta: Observable<T>): Observable<T> =>
+  consulta.pipe(
     retry({ count: 5, delay: (err, vez) => {
       if (!emAndamento(err)) return throwError(() => err);
-      if (!contada) { contada = true; repetindo.update(n => n + 1); }
       // a maioria das leituras lentas passa pouco do limite: a primeira repeticao vem logo
       return timer(vez === 1 ? 500 : 2000);
-    } }),
-    // resposta, erro ou cancelamento
-    finalize(() => { if (contada) repetindo.update(n => n - 1); }));
-});
+    } }));
 
 /**
  * Consulta a operacao ate ela terminar (CONCLUIDO ou ERRO); desiste com erro depois de `limiteMs`.

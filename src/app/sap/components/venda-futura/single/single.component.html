@@ -175,13 +175,11 @@
         @if (consultandoEqualizacao) {
           <div class="alert alert-info consulta-equalizacao" role="status">
             <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando os títulos do contrato...
-            <app-sap-lento></app-sap-lento>
           </div>
         }
         @if (consultandoEncerramento) {
           <div class="alert alert-info consulta-encerramento" role="status">
             <i class="fas fa-sync-alt fa-spin mr-1"></i> Consultando se o contrato pode ser cancelado...
-            <app-sap-lento></app-sap-lento>
           </div>
         }
         @if (encerramentoDemorou) {
@@ -254,7 +252,6 @@
           <dd class="col-sm-9">
             @if (selected.itensLoading) {
               <i class="fas fa-sync-alt fa-spin text-secondary mr-1"></i>
-              <app-sap-lento></app-sap-lento>
             }
             @if (!selected.itensLoading) {
               <span>{{ selected.totalCurrency }}</span>
@@ -272,7 +269,6 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando produtos...</p>
-                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
                 @if (!loadingSaldo && !erroSaldo) {
@@ -290,7 +286,6 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando pedidos...</p>
-                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
                 @if (!loadingPedidos && !erroPedidos) {
@@ -308,7 +303,6 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando adiantamentos...</p>
-                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
 
@@ -461,7 +455,6 @@
                   <div class="tab-loading">
                     <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                     <p class="mt-2 text-muted small">Carregando entregas...</p>
-                    <app-sap-lento></app-sap-lento>
                   </div>
                 }
                 @if (!loadingEntregas && !erroEntregas) {
@@ -481,7 +474,6 @@
                     <div class="tab-loading">
                       <i class="fas fa-2x fa-sync-alt fa-spin text-secondary"></i>
                       <p class="mt-2 text-muted small">Carregando pendências...</p>
-                      <app-sap-lento></app-sap-lento>
                     </div>
                   }
                   @if (!loadingPendentes && !erroPendentes) {
@@ -521,8 +513,6 @@
         <div class="overlay overlay-emissao d-flex align-items-center justify-content-center flex-column">
           <i class="fas fa-3x fa-sync-alt fa-spin"></i>
           <p class="mt-3">{{ faseEmissao === 'GERANDO' ? 'Gerando adiantamentos, aguarde...' : 'Conferindo os adiantamentos do contrato...' }}</p>
-          <!-- so na previa: depois do envio, "tentando de novo" pareceria repetir a geracao -->
-          @if (faseEmissao === 'PREVIA') { <app-sap-lento></app-sap-lento> }
         </div>
       }
       @if (gerarPixLoading) {
@@ -633,7 +623,6 @@
           <i class="fas" [ngClass]="gerarPdfComponent?.gerandoPdf || gerarPdfComponent?.carregandoNegociacao ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>
           {{ gerarPdfComponent?.gerandoPdf ? 'Gerando PDF...' : (gerarPdfComponent?.carregandoNegociacao ? 'Carregando dados...' : 'Baixar PDF') }}
         </button>
-        @if (gerarPdfComponent?.carregandoNegociacao) { <app-sap-lento></app-sap-lento> }
         @if (gerarPdfComponent?.erroNegociacao) {
           <small class="d-block text-danger erro-negociacao-minuta" role="status">
             {{ gerarPdfComponent.motivoErro }} Forma de pagamento, parcelamento, endereço e CPF/CNPJ saem em branco na minuta.

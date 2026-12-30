@@ -6,7 +6,6 @@ import { Observable } from 'rxjs';
 import { ConfigService } from '../../core/services/config.service';
 import { ErrorInterceptor } from '../../interceptors/error.interceptor';
 import { AlertService } from '../../shared/service/alert.service';
-import { sapLento } from './aguardar-operacao';
 import { DownPaymentService } from './DownPaymentService';
 import { FutureDeliverySalesService } from './FutureDeliverySales.service';
 import { VendaFuturaService } from './venda-futura.service';
@@ -16,7 +15,7 @@ import { HistoricoContratoService } from './historico-contrato.service';
 import { SobraAdiantamentoService } from './sobra-adiantamento.service';
 import { TrocaContratoService } from './troca-contrato.service';
 
-describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
+describe('leituras do contrato com 409 EM_ANDAMENTO', () => {
   const VF = 'http://b/contrato-venda-futura';
   const vf = () => TestBed.inject(VendaFuturaService);
   const leituras: [string, () => Observable<any>, string, any][] = [
@@ -50,11 +49,19 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
   });
   afterEach(() => http.verify());
 
-  it('com duas leituras lentas, o aviso fica até a última responder', fakeAsync(() => {
-    vf().get('7').subscribe(); vf().getAllItens(7).subscribe();
+  it('duas leituras repetem de forma independente e sem alerta', fakeAsync(() => {
+    const contrato = jasmine.createSpy('contrato');
+    const produtos = jasmine.createSpy('produtos');
+    vf().get('7').subscribe(contrato);
+    vf().getAllItens(7).subscribe(produtos);
     for (const url of [`${VF}/7`, `${VF}/7/produtos`]) http.expectOne(url).flush(LENTO, { status: 409, statusText: 'Conflict' });
-    tick(2000); http.expectOne(`${VF}/7`).flush({}); expect(sapLento()).toBeTrue();
-    http.expectOne(`${VF}/7/produtos`).flush([]); expect(sapLento()).toBeFalse();
+    tick(500);
+    http.expectOne(`${VF}/7`).flush({});
+    expect(contrato).toHaveBeenCalledTimes(1);
+    expect(produtos).not.toHaveBeenCalled();
+    http.expectOne(`${VF}/7/produtos`).flush([]);
+    expect(produtos).toHaveBeenCalledTimes(1);
+    expect(alerta.error).not.toHaveBeenCalled();
   }));
 
   it('prévias por POST repetem o corpo do primeiro pedido, mesmo que o formulário mude no meio', fakeAsync(() => {
@@ -79,19 +86,20 @@ describe('leituras do contrato com o SAP lento (409 EM_ANDAMENTO)', () => {
     const lento = () => { const r = http.expectOne(url); r.flush(LENTO, { status: 409, statusText: 'Conflict' }); return r.request; };
     it(`${nome}: repete o mesmo pedido em 0,5 s e depois a cada 2 s até a resposta, sem alerta`, fakeAsync(() => {
       const next = jasmine.createSpy('next'); const error = jasmine.createSpy('error'); ler().subscribe({ next, error });
-      expect(sapLento()).toBeFalse(); const primeiro = lento(); expect(sapLento()).toBeTrue(); tick(499); http.expectNone(url); tick(1);
+      const primeiro = lento(); tick(499); http.expectNone(url); tick(1);
       lento(); tick(1999); http.expectNone(url); tick(1);
       const segundo = http.expectOne(url); expect([segundo.request.method, segundo.request.body]).toEqual([primeiro.method, primeiro.body]);
-      expect(next).not.toHaveBeenCalled(); segundo.flush(resposta); expect(sapLento()).toBeFalse(); tick(10000);
+      expect(next).not.toHaveBeenCalled(); segundo.flush(resposta); tick(10000);
       expect(next).toHaveBeenCalledTimes(1); expect(error).not.toHaveBeenCalled(); expect(alerta.error).not.toHaveBeenCalled();
     }));
     it(`${nome}: desiste depois de cinco repetições; outro erro não repete; sair cancela`, fakeAsync(() => {
       const error = jasmine.createSpy('error'); ler().subscribe({ error });
       for (let i = 0; i < 5; i++) { lento(); expect(error).not.toHaveBeenCalled(); tick(2000); }
-      expect(sapLento()).toBeTrue(); lento(); expect(error).toHaveBeenCalledTimes(1); expect(sapLento()).toBeFalse(); tick(10000);
+      lento(); expect(error).toHaveBeenCalledTimes(1); tick(10000);
       ler().subscribe({ error }); http.expectOne(url).flush({ mensagem: 'x', codigo: 'OUTRO' }, { status: 409, statusText: 'Conflict' }); tick(10000);
       expect(error).toHaveBeenCalledTimes(2); expect(alerta.error).not.toHaveBeenCalled();
-      const s = ler().subscribe({ error }); lento(); expect(sapLento()).toBeTrue(); s.unsubscribe(); expect(sapLento()).toBeFalse(); tick(10000); expect(error).toHaveBeenCalledTimes(2);
+      const s = ler().subscribe({ error }); lento(); s.unsubscribe(); tick(10000);
+      http.expectNone(url); expect(error).toHaveBeenCalledTimes(2);
     }));
   });
 });
