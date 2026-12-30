@@ -1,5 +1,14 @@
-<app-modal #modal [title]="titulo" [fechamentoBloqueado]="executando" (showChange)="cancelarLeituras()">
+<app-modal #modal [title]="titulo" [fechamentoBloqueado]="executando" (showChange)="aoFechar()">
   <div class="p-2">
+    <div class="sticky-top" [class.alert]="executando" [class.alert-info]="executando" [class.progresso-devolucao]="executando">
+      <div role="status" aria-live="polite">
+        @if (executando) {
+          <i class="fas fa-sync-alt fa-spin mr-1" aria-hidden="true"></i>
+          {{ rotuloProgresso }} a devolução no SAP. Isso pode levar alguns minutos. Não feche esta janela.
+        }
+      </div>
+      @if (executando) { <small class="d-block" role="timer" aria-live="off">Decorrido: {{ tempoDecorrido }}</small> }
+    </div>
     @if (carregando) { <p>Consultando itens e devoluções anteriores... <app-sap-lento></app-sap-lento></p> }
     @if (erroPrevia) {
       <div class="alert alert-danger d-flex align-items-center justify-content-between erro-itens">
@@ -16,20 +25,24 @@
         Conclua essa devolução; outra não será emitida.
       </div>
       <button class="btn btn-warning mr-2 concluir-devolucao" [disabled]="executando" (click)="concluir()">
-        @if (executando) { <i class="fas fa-sync-alt fa-spin"></i> Concluindo... } @else { Concluir devolução }
+        @if (acaoEmCurso === 'Concluir') { <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Concluindo... } @else { Concluir devolução }
       </button>
     }
-    @if (pendente && !aConcluir && !carregando) {
-      <div class="alert alert-warning">
-        Há uma confirmação pendente para esta nota{{ pendenteEm ? ', enviada em ' + (pendenteEm | date:'dd/MM/yyyy HH:mm') : '' }}.
-        @if (nadaNoSap) {
-          O SAP não tem devolução desta nota por concluir: ou ela já terminou, ou não foi gravada.
-          Retome para conferir: se ela não foi gravada, será emitida agora. Ou descarte para começar de novo.
-        } @else {
-          Retome a mesma operação para verificar o resultado.
-        }
-      </div>
-      <button class="btn btn-warning" [disabled]="executando" (click)="enviarPendente()">Retomar confirmação</button>
+    @if (pendente && !aConcluir && !carregando && (!executando || acaoEmCurso === 'Retomar')) {
+      @if (!executando) {
+        <div class="alert alert-warning confirmacao-pendente">
+          Há uma confirmação pendente para esta nota{{ pendenteEm ? ', enviada em ' + (pendenteEm | date:'dd/MM/yyyy HH:mm') : '' }}.
+          @if (nadaNoSap) {
+            O SAP não tem devolução desta nota por concluir: ou ela já terminou, ou não foi gravada.
+            Retome para conferir: se ela não foi gravada, será emitida agora. Ou descarte para começar de novo.
+          } @else {
+            Retome a mesma operação para verificar o resultado.
+          }
+        </div>
+      }
+      <button class="btn btn-warning retomar-confirmacao" [disabled]="executando" (click)="enviarPendente()">
+        @if (acaoEmCurso === 'Retomar') { <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Retomando... } @else { Retomar confirmação }
+      </button>
       @if (podeDescartar) {
         <button class="btn btn-outline-secondary ml-2 descartar-pendente" (click)="descartarConfirmacao()">Descartar e recomeçar</button>
       }
@@ -137,7 +150,9 @@
         }
       }
       @if (!nadaADevolver) {
-        <button class="btn btn-danger mr-2" [disabled]="!podeConfirmar" (click)="confirmar()">Emitir devolução</button>
+        <button class="btn btn-danger mr-2 emitir-devolucao" [disabled]="!podeConfirmar" (click)="confirmar()">
+          @if (acaoEmCurso === 'Emitir') { <i class="fas fa-sync-alt fa-spin" aria-hidden="true"></i> Emitindo... } @else { Emitir devolução }
+        </button>
       }
     }
     @if (resultado) {
