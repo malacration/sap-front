@@ -1037,11 +1037,11 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
     it('só pergunta: nada é enviado antes do "Gerar PIX", e "Voltar" não envia', async () => {
       const { c, gerar, responder, texto } = montar([parcela({})]);
       c.confirmarGerarPix(true); expect(gerar).not.toHaveBeenCalled();
-      expect(texto()).toContain('Modo: Com juros'); expect(texto()).toContain('Adiantamento Nº 501, parcela 1 · venc. 15/01/2027 · R$ 1.000,00');
+      expect(texto()).toContain('Modo: Com juros'); expect(texto()).toContain('Adiantamento Nº 501, parcela 1 · venc. 15/01/2027 · Valor da parcela: R$ 1.000,00');
       expect(texto()).toContain('O valor com juros é calculado ao gerar');
       expect(c.alertService.confirm.calls.mostRecent().args.slice(1)).toEqual(['Gerar PIX', false, 'Voltar', true]);
       await responder(false); expect(gerar).not.toHaveBeenCalled();
-      c.confirmarGerarPix(false); expect(texto()).toContain('Modo: Sem juros'); expect(texto()).not.toContain('calculado ao gerar');
+      c.confirmarGerarPix(false); expect(texto()).toContain('Modo: Sem juros'); expect(texto()).not.toContain('O valor com juros'); expect(texto()).toContain('Os juros por atraso não serão cobrados.');
       await responder(true); expect(gerar).toHaveBeenCalledOnceWith(700, false);
     });
     it('clique duplo: uma pergunta e um envio só', async () => {
@@ -1051,14 +1051,28 @@ describe('VendaFuturaSingleComponent - recusa ao baixar nota e vincular devoluç
       expect(gerar).toHaveBeenCalledTimes(1); expect(c.alertService.confirm).toHaveBeenCalledTimes(1);
       resposta.next([]); resposta.complete(); expect(c.gerarPixLoading).toBeFalse();
     });
-    it('lista só as parcelas que recebem PIX, e só valores que a tela sabe', () => {
-      const { c, texto } = montar([parcela({ PaidToDate: 400 }), parcela({ DocEntry: 2, DocNum: '502', PaidToDate: 300 }), parcela({ DocEntry: 2, DocNum: '502', InstallmentId: 2, PaidToDate: 300 }),
-        parcela({ DocEntry: 3, DocNum: '503', U_pix_reference: 'r', U_pix_consultar_ate: '2999-01-01T00:00:00-04:00' }), parcela({ DocEntry: 4, DocNum: '504', DocStatus: 'C' }),
-        parcela({ DocEntry: 5, DocNum: '505', ValorTitulo: undefined }), parcela({ DocEntry: 6, DocNum: '506', StatusPagamento: 'PAGO', PaidToDate: 999.99 })]);
+    it('lista só as parcelas sem PIX válido', () => {
+      const { c, texto } = montar([parcela({}), parcela({ DocEntry: 3, DocNum: '503', U_pix_reference: 'r', U_pix_consultar_ate: '2999-01-01T00:00:00-04:00' }), parcela({ DocEntry: 4, DocNum: '504', DocStatus: 'C' }),
+        parcela({ DocEntry: 6, DocNum: '506', StatusPagamento: 'PAGO', PaidToDate: 999.99 })]);
       c.confirmarGerarPix(true);
-      expect(texto()).toContain('R$ 600,00 (falta pagar de R$ 1.000,00)');
-      expect(texto()).toContain('Nº 502, parcela 2 · venc. 15/01/2027 · parcela de R$ 1.000,00; o adiantamento já recebeu R$ 300,00 e o PIX cobra só o que falta');
-      expect(texto()).not.toContain('503'); expect(texto()).not.toContain('504'); expect(texto()).not.toContain('506'); expect(texto()).not.toContain('se o atual já venceu'); expect(texto()).toContain('Nº 505, parcela 1 · venc. 15/01/2027 · valor calculado ao gerar');
+      expect(texto()).toContain('Nº 501'); for (const fora of ['503', '504', '506', 'se o atual já venceu']) expect(texto()).not.toContain(fora);
+    });
+    it('todo valor é o nominal da parcela, nunca quanto falta: o saldo é do SAP', () => {
+      const casos: [string, Partial<BoletoVf>[]][] = [
+        ['pagamento e status desconhecidos', [{ PaidToDate: undefined, StatusPagamento: null }]],
+        ['parcela única paga em parte', [{ PaidToDate: 400, StatusPagamento: 'PARCIAL' }]],
+        ['uma parcela já paga num adiantamento pago em parte', [{ PaidToDate: 1000, StatusPagamento: 'PARCIAL' }, { InstallmentId: 2, PaidToDate: 1000, StatusPagamento: 'PARCIAL' }]],
+      ];
+      for (const [caso, parcelas] of casos) for (const comJuros of [true, false]) {
+        const { c, texto } = montar(parcelas.map(parcela)); c.confirmarGerarPix(comJuros);
+        expect(texto().match(/R\$ [\d.,]+/g)).withContext(caso).toEqual(parcelas.map(() => 'R$ 1.000,00'));
+        expect(texto().match(/Valor da parcela: R\$/g).length).withContext(caso).toBe(parcelas.length);
+        expect(texto()).withContext(caso).toContain('O SAP confere o saldo e calcula a cobrança ao gerar.'); expect(texto()).withContext(caso).not.toContain('falta');
+      }
+    });
+    it('sem o valor da parcela (ausente ou zero), diz que não tem', () => {
+      const { c, texto } = montar([parcela({ ValorTitulo: undefined }), parcela({ InstallmentId: 2, ValorTitulo: 0 })]); c.confirmarGerarPix(true);
+      expect(texto().match(/Valor da parcela indisponível/g).length).toBe(2); expect(texto()).not.toContain('R$');
     });
     it('PIX sem validade gravada: avisa que o servidor pode gerar outro', () => {
       const { c, texto } = montar([parcela({}), parcela({ DocEntry: 2, DocNum: '502', U_pix_reference: 'r' })]); c.confirmarGerarPix(true);

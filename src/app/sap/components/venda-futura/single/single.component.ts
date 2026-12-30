@@ -413,22 +413,19 @@ export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
     // PIX antigo, gravado sem a validade: so o servidor sabe se venceu, e nesse caso ele gera outro
     const semValidade = this.boletos.filter(b => b.DocStatus === 'O' && b.StatusPagamento !== 'PAGO' && b.U_pix_reference && !b.U_pix_consultar_ate)
       .map(b => `Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'}`).join('; ');
-    this.perguntar(`Gerar PIX do contrato ${id}?\nModo: ${comJuros ? 'Com juros' : 'Sem juros'}\n\n` +
-      parcelas.map(b => `• Adiantamento Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'} · venc. ${this.dataCurta(b.DocDueDate)} · ${this.valorNoPix(b)}`).join('\n') +
-      (comJuros ? '\n\nOs valores acima são sem juros. O valor com juros é calculado ao gerar.' : '\n\nOs juros por atraso não serão cobrados.') +
+    this.perguntar(`Gerar PIX do contrato ${id}?\nModo: ${comJuros ? 'Com juros' : 'Sem juros'}\n\nParcelas sem PIX válido:\n` +
+      parcelas.map(b => `• Adiantamento Nº ${b.DocNum}, parcela ${b.InstallmentId ?? '-'} · venc. ${this.dataCurta(b.DocDueDate)} · ${this.valorNominal(b)}`).join('\n') +
+      '\n\nO SAP confere o saldo e calcula a cobrança ao gerar. ' +
+      (comJuros ? 'O valor com juros é calculado ao gerar.' : 'Os juros por atraso não serão cobrados.') +
       (semValidade && `\n\nTambém recebe um novo PIX, se o atual já venceu: ${semValidade}.`),
       'Gerar PIX', false, 'Voltar', true)
       .then(res => { if (this.confirmou(res, id)) this.gerarPixContrato(comJuros); });
   }
 
-  /** O recebido e do adiantamento inteiro: com varias parcelas a tela nao sabe quanto falta em cada uma, e so o servidor le isso. */
-  private valorNoPix(b: BoletoVf): string {
-    const moeda = (valor: number) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    if (b.ValorTitulo == null) return 'valor calculado ao gerar';
-    const recebido = Number(b.PaidToDate ?? 0);
-    if (!(recebido > 0)) return moeda(b.ValorTitulo);
-    if (this.boletos.filter(it => it.DocEntry === b.DocEntry).length === 1) return `${moeda(b.ValorTitulo - recebido)} (falta pagar de ${moeda(b.ValorTitulo)})`;
-    return `parcela de ${moeda(b.ValorTitulo)}; o adiantamento já recebeu ${moeda(recebido)} e o PIX cobra só o que falta`;
+  /** So o nominal: o recebido que a tela tem e do adiantamento inteiro, e quem le o saldo de cada parcela e o servidor. */
+  private valorNominal(b: BoletoVf): string {
+    const valor = Number(b.ValorTitulo);
+    return valor > 0 ? `Valor da parcela: ${valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : 'Valor da parcela indisponível';
   }
 
   gerarPixContrato(comJuros: boolean = true): void {
