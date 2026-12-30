@@ -5,6 +5,7 @@
       As rotinas automáticas pulam estes contratos até alguém decidir o que fazer. Depois de resolver o caso, registre a decisão:
       o contrato volta para as rotinas em até cinco minutos, se não faltar nenhuma correção.
       Correção feita à mão no SAP precisa ser conferida e marcada aqui.
+      Os mantidos fora por decisão não voltam, e os que uma correção resolve não precisam de decisão.
     </p>
     <button type="button" class="btn btn-primary" [disabled]="ocupado" (click)="consultar()">
       <i class="fas fa-search" [class.fa-spin]="carregando"></i>
@@ -47,13 +48,13 @@
                   @if (c.resolvidoPor && !c.liberado) {
                     <div><small>Será liberado pela correção {{c.resolvidoPor}}, na lista de correções; não precisa de decisão.</small></div>
                   }
-                  @if (c.correcoesPendentes.length) {
+                  @if (c.correcoesPendentes.length && !c.mantidoFora) {
                     <div><small>Correções que faltam: {{c.correcoesPendentes.join(', ')}}</small></div>
                   }
                   @if (c.correcoesSemRegistro?.length) {
                     <div><small class="text-muted">Já concluídas no SAP, nada a fazer; o sistema ainda vai registrar no histórico: {{c.correcoesSemRegistro.join(', ')}}</small></div>
                   }
-                  @if (c.decisao) {
+                  @if (c.decisao && !c.mantidoFora) {
                     <div class="text-break">{{c.decisao.motivo}}</div>
                     <small class="text-muted">{{c.decisao.nome || 'Autor não informado'}}{{quando(c) ? ' · ' + quando(c) : ''}}</small>
                   }

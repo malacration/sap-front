@@ -103,12 +103,14 @@ describe('ContratosExcluidosComponent', () => {
   });
 
   it('contrato mantido fora por decisão: diz isso e não oferece nada, nem aceitar correção', async () => {
-    service.contratosExcluidos.and.returnValue(of([excluido(5, { decisao: decisao(5), liberado: true }), excluido(369, { mantidoFora: true }),
+    service.contratosExcluidos.and.returnValue(of([excluido(5, { decisao: decisao(5), liberado: true }), excluido(369, { mantidoFora: true, decisao: decisao(369) }),
       excluido(474, { mantidoFora: true, correcoesPendentes: ['C3-9'], correcoesDivergentes: ['C3-9'] }), excluido(1, { mantidoFora: null })]));
     await c.consultar();
     expect(linhas().map(l => l.querySelector('.badge')!.textContent)).toEqual(['Aguardando decisão', 'Mantido fora por decisão', 'Mantido fora por decisão', 'Liberado']);
     for (const n of [369, 474]) {
       expect(linha(n).querySelector('button, input')).toBeNull();
+      // decisão antiga, que o servidor ignora: pareceria o motivo de o contrato ficar fora
+      expect(linha(n).textContent).not.toMatch(/Sobra devolvida|Pessoa Exemplo|Correções que faltam/);
       await c.registrar(c.contratos.find(x => x.contrato === n)!);
     }
     expect(alert.confirmWithInput).not.toHaveBeenCalled(); expect(linha(1).querySelector('button')).not.toBeNull();
