@@ -12,6 +12,8 @@ import { mensagemErroVendaFutura, semSessao } from '../mensagem-erro';
 import { emAndamento, resultadoDesconhecido } from '../../../service/aguardar-operacao';
 import { AcaoDevolucao, DocumentLines } from '../../../model/markting/future-delivery-sales';
 
+type AcaoEmCurso = 'Emitir' | 'Retomar' | 'Concluir';
+
 @Component({
   selector: 'app-devolucao-entrega', templateUrl: './devolucao-entrega.component.html',
   changeDetection: ChangeDetectionStrategy.Eager, standalone: false,
@@ -28,7 +30,10 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   lotesDisponiveis: Record<number, BatchStock[]> = {};
   /** Lendo a previa: nada e gravado, entao a tela continua livre para mudar ou fechar. */
   calculando = false; previaDemorou = false;
-  carregando = false; executando = false; erroPrevia: string | null = null; erroItens = false;
+  carregando = false; erroPrevia: string | null = null; erroItens = false;
+  acaoEmCurso: AcaoEmCurso | null = null;
+  tempoDecorrido = '0:00';
+  private cronometro?: ReturnType<typeof setInterval>;
   resultado: OperacaoContrato | null = null;
   pendente: PedidoDevolucaoV2 | null = null;
   /** A última tentativa da operação pendente terminou em erro: oferece descartar. */
@@ -43,8 +48,6 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   private revisao = 0;
   /** O botao que abriu o dialogo. */
   private acao: AcaoDevolucao = 'Emitir';
-  /** O envio em curso saiu do formulario agora, e nao de uma confirmacao guardada. */
-  private envioNovo = false;
 
   constructor(private service: DevolucaoEntregaService, private alertService: AlertService,
               private authService: AuthService, private ref: ChangeDetectorRef) {}
@@ -59,8 +62,41 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   /** Sair da tela fecha a pergunta aberta, e a resposta que ainda chegar vale como nao. */
   ngOnDestroy(): void {
     this.saiu = true;
-    this.cancelarLeituras();
+    this.aoFechar();
     if (this.perguntaAberta) this.alertService.fechar();
+  }
+
+  get executando(): boolean { return this.acaoEmCurso !== null; }
+
+  get rotuloProgresso(): string {
+    return this.acaoEmCurso ? { Emitir: 'Emitindo', Retomar: 'Retomando', Concluir: 'Concluindo' }[this.acaoEmCurso] : '';
+  }
+
+  private iniciarExecucao(acao: AcaoEmCurso): void {
+    this.acaoEmCurso = acao;
+    this.tempoDecorrido = '0:00';
+    const inicio = Date.now();
+    this.cronometro = setInterval(() => {
+      const segundos = Math.max(0, Math.floor((Date.now() - inicio) / 1000));
+      this.tempoDecorrido = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
+      this.ref.markForCheck();
+    }, 1000);
+    this.ref.markForCheck();
+  }
+
+  private pararCronometro(): void {
+    clearInterval(this.cronometro);
+    this.cronometro = undefined;
+  }
+
+  private terminarExecucao(): void {
+    this.acaoEmCurso = null;
+    this.pararCronometro();
+  }
+
+  aoFechar(): void {
+    this.pararCronometro();
+    this.cancelarLeituras();
   }
 
   private leituraItens: Subscription;
@@ -88,7 +124,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
 
   /** Comeca pelo botao clicado; o que o SAP responder corrige, porque a lista pode estar velha. */
   get titulo(): string {
-    const retomar = !!this.aConcluir || (!!this.pendente && !(this.executando && this.envioNovo));
+    const retomar = !!this.aConcluir || (!!this.pendente && this.acaoEmCurso !== 'Emitir');
     const acao = retomar ? 'Retomar' : !this.itens || this.itens.bloqueios.length ? this.acao : this.nadaADevolver ? 'Conferir' : 'Emitir';
     return `${acao} devolução da entrega`;
   }
@@ -246,14 +282,13 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
   enviarPendente(novo = false): void {
     if (!this.pendente || this.executando) return;
-    this.envioNovo = novo;
     this.leituraItens?.unsubscribe();
     this.erroPendente = false; this.nadaNoSap = false;
-    this.executando = true;
+    this.iniciarExecucao(novo ? 'Emitir' : 'Retomar');
     this.service.devolverV2(this.contrato, this.nota, this.pendente).subscribe({
       next: op => this.acompanhar(op),
       error: err => {
-        this.executando = false;
+        this.terminarExecucao();
         if (err?.status === 409 && err?.error?.codigo === 'PREVIA_DIVERGENTE') this.descartarPendente();
         else this.erroPendente = err?.error?.codigo === 'NADA_GRAVADO';
         if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível confirmar o resultado. Repita com a mesma confirmação.'));
@@ -265,11 +300,11 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   /** Termina no SAP a devolução já gravada, sem emitir outra. */
   concluir(): void {
     if (!this.aConcluir || this.executando) return;
-    this.executando = true;
+    this.iniciarExecucao('Concluir');
     this.service.concluir(this.contrato, this.nota).subscribe({
       next: op => this.acompanhar(op),
       error: err => {
-        this.executando = false;
+        this.terminarExecucao();
         if (!semSessao(err)) this.alertService.error(mensagemErroVendaFutura(err, 'Não foi possível concluir a devolução. Tente novamente.'));
         // ja nao ha o que concluir, ou o contrato esta ocupado: o SAP diz qual
         if (err?.status === 409) this.conferir();
@@ -279,7 +314,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
   }
   private acompanhar(op: OperacaoContrato): void {
     const terminar = (final: OperacaoContrato) => {
-      this.executando = false;
+      this.terminarExecucao();
       if (final.situacao === 'CONCLUIDO') {
         this.esquecerChave(); this.pendente = null;
         this.resultado = final; this.concluida.emit(final);
@@ -301,7 +336,7 @@ export class DevolucaoEntregaComponent implements OnInit, OnDestroy {
     };
     if (op.situacao === 'CONCLUIDO' || op.situacao === 'ERRO') return terminar(op);
     this.service.aguardar(this.contrato, op).subscribe({ next: terminar, error: err => {
-      this.executando = false;
+      this.terminarExecucao();
       if (!semSessao(err)) {
         this.alertService.error('A operação ainda não foi confirmada. Use “Concluir devolução” ou “Retomar confirmação”, a que aparecer na tela.');
         if (!this.aConcluir) this.procurarPendente();

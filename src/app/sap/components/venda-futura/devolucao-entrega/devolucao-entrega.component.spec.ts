@@ -1,6 +1,6 @@
 import { chaveGuardada } from '../../../../core/guardados-por-usuario';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { of, Subject, throwError } from 'rxjs';
 import { BatchStockService } from '../../../../modulos/sap-shared/_services/BatchStockService';
@@ -325,12 +325,141 @@ describe('DevolucaoEntregaComponent', () => {
     const naoVerificado = { codigo: 'DEVOLVIDO_NAO_VERIFICADO', mensagem: 'Não foi possível conferir quanto desta nota já foi devolvido.' };
     function tela(service: any) {
       TestBed.configureTestingModule({ declarations: [DevolucaoEntregaComponent], imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
-        { provide: DevolucaoEntregaService, useValue: { pendente: () => of(null), ...service } }, { provide: AlertService, useValue: {} }, { provide: AuthService, useValue: { hasRole: () => true } }] });
+        { provide: DevolucaoEntregaService, useValue: { pendente: () => of(null), ...service } },
+        { provide: AlertService, useValue: { confirm: () => Promise.resolve({ isConfirmed: true }), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') } },
+        { provide: AuthService, useValue: { hasRole: () => true } }] });
       const f = TestBed.createComponent(DevolucaoEntregaComponent); const c = f.componentInstance;
       c.modal = { openModal: () => {}, closeModal: () => {} } as any; f.detectChanges();
       c.abrir(658, 270040); f.detectChanges();
       return { c, f, el: f.nativeElement as HTMLElement };
     }
+
+    describe('progresso da devolução', () => {
+      const aceita = { id: 'op', situacao: 'PENDENTE' };
+      const concluida = { id: 'op', situacao: 'CONCLUIDO', documentos: [] };
+      const guardarConfirmacao = () => localStorage.setItem(storageKey, JSON.stringify({ chave: 'k', linhas: [] }));
+      const progresso = (el: HTMLElement) => el.querySelector('.progresso-devolucao');
+      const expectBotaoEmCurso = (botao: HTMLButtonElement, rotulo: string) => {
+        expect(botao.disabled).toBeTrue();
+        expect(botao.textContent.trim()).toBe(rotulo);
+        expect(botao.querySelector('.fa-spin')).not.toBeNull();
+      };
+
+      it('appears only after confirming, tracks elapsed time through polling, and clears on success', fakeAsync(() => {
+        const envio = new Subject<any>();
+        const consulta = new Subject<any>();
+        const { c, f, el } = tela({ itens: () => of(itens), previaSelecao: () => of(previa),
+          devolverV2: () => envio, aguardar: () => consulta });
+        c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
+        const botao = el.querySelector<HTMLButtonElement>('.emitir-devolucao');
+        botao.click();
+        expect(progresso(el)).toBeNull();
+        flushMicrotasks(); f.detectChanges();
+        expectBotaoEmCurso(botao, 'Emitindo...');
+        const status = progresso(el).querySelector('[role="status"][aria-live="polite"]');
+        const relogio = progresso(el).querySelector('[role="timer"][aria-live="off"]');
+        expect(status.textContent).toContain('Emitindo a devolução no SAP.');
+        expect(status.querySelector('.fa-spin')).not.toBeNull();
+        expect(status.contains(relogio)).toBeFalse();
+        expect(relogio.textContent).toContain('Decorrido: 0:00');
+        expect(el.querySelector('.confirmacao-pendente')).toBeNull();
+        tick(35000); envio.next(aceita);
+        f.detectChanges();
+        expect(relogio.textContent).toContain('Decorrido: 0:35');
+        tick(30000); f.detectChanges();
+        expect(relogio.textContent).toContain('Decorrido: 1:05');
+        consulta.next(concluida); f.detectChanges();
+        expect(progresso(el)).toBeNull();
+        expect(el.querySelector('.confirmacao-pendente')).toBeNull();
+        expect(el.querySelector('.alert-success').textContent).toContain('Devolução emitida.');
+        tick(1000);
+        expect(c.tempoDecorrido).toBe('1:05');
+      }));
+
+      it('shows progress on resume and brings the pending alert back after an uncertain result', fakeAsync(() => {
+        guardarConfirmacao();
+        const consulta = new Subject<any>();
+        const { c, f, el } = tela({ itens: () => of(itens), devolverV2: () => of(aceita), aguardar: () => consulta });
+        expect(el.querySelector('.confirmacao-pendente')).not.toBeNull();
+        el.querySelector<HTMLButtonElement>('.retomar-confirmacao').click(); f.detectChanges();
+        expect(progresso(el).textContent).toContain('Retomando a devolução no SAP.');
+        expectBotaoEmCurso(el.querySelector('.retomar-confirmacao'), 'Retomando...');
+        expect(el.querySelector('.emitir-devolucao .fa-spin')).toBeNull();
+        expect(el.querySelector('.confirmacao-pendente')).toBeNull();
+        tick(1000);
+        consulta.next({ id: 'op', situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO' }); f.detectChanges();
+        expect(progresso(el)).toBeNull();
+        expect(el.querySelector('.confirmacao-pendente').textContent).toContain('Há uma confirmação pendente');
+        expect(el.querySelector<HTMLButtonElement>('.retomar-confirmacao').disabled).toBeFalse();
+        expect(JSON.parse(localStorage.getItem(storageKey)).chave).toBe('k');
+        tick(1000);
+        expect(c.tempoDecorrido).toBe('0:01');
+      }));
+
+      it('shows progress on conclude and clears it if polling fails', fakeAsync(() => {
+        const consulta = new Subject<any>();
+        const { c, f, el } = tela({ pendente: () => of({ docEntry: 1 }), concluir: () => of(aceita), aguardar: () => consulta });
+        const botao = el.querySelector<HTMLButtonElement>('.concluir-devolucao');
+        botao.click(); f.detectChanges();
+        expect(progresso(el).textContent).toContain('Concluindo a devolução no SAP.');
+        expectBotaoEmCurso(botao, 'Concluindo...');
+        tick(1000);
+        consulta.error({ status: 0 }); f.detectChanges();
+        expect(progresso(el)).toBeNull();
+        expect(botao.disabled).toBeFalse();
+        expect(botao.textContent.trim()).toBe('Concluir devolução');
+        tick(1000);
+        expect(c.tempoDecorrido).toBe('0:01');
+      }));
+
+      it('keeps progress in view at the bottom of a long item table on a small screen', fakeAsync(() => {
+        const linhas = Array.from({ length: 40 }, (_, linha) => ({ ...itens.linhas[0], linha }));
+        const { c, f, el } = tela({ itens: () => of({ ...itens, linhas }), previaSelecao: () => of(previa), devolverV2: () => new Subject() });
+        c.quantidades[0] = 25; c.consultarPrevia(); f.detectChanges();
+        el.querySelector<HTMLButtonElement>('.emitir-devolucao').click();
+        flushMicrotasks(); f.detectChanges();
+
+        const janela = document.createElement('iframe');
+        janela.style.width = '390px'; janela.style.height = '350px';
+        document.body.appendChild(janela);
+        try {
+          const doc = janela.contentDocument;
+          const estilo = doc.createElement('style');
+          estilo.textContent = Array.from(document.styleSheets).flatMap(folha => Array.from(folha.cssRules).map(regra => regra.cssText)).join('\n');
+          doc.head.appendChild(estilo);
+          doc.body.className = 'modal-open';
+          doc.body.innerHTML = '<div class="modal show d-block"><div class="modal-dialog modal-xl"><div class="modal-content"><div class="modal-body"></div></div></div></div>';
+          doc.querySelector('.modal-body').innerHTML = el.querySelector('app-modal').innerHTML;
+          const modal = doc.querySelector('.modal');
+          modal.scrollTop = modal.scrollHeight;
+          expect(modal.scrollTop).toBeGreaterThan(350);
+          const bloco = progresso(doc.body).getBoundingClientRect();
+          expect(bloco.top).toBeGreaterThanOrEqual(0);
+          expect(bloco.bottom).toBeLessThanOrEqual(modal.clientHeight);
+        } finally {
+          janela.remove();
+          f.destroy();
+        }
+      }));
+
+      for (const evento of ['close', 'destroy']) {
+        it(`stops the timer on ${evento} while the operation continues`, fakeAsync(() => {
+          guardarConfirmacao();
+          const consulta = new Subject<any>();
+          const { c, f, el } = tela({ itens: () => of(itens), devolverV2: () => of(aceita), aguardar: () => consulta });
+          el.querySelector<HTMLButtonElement>('.retomar-confirmacao').click();
+          tick(1000);
+          if (evento === 'close') el.querySelector('app-modal').dispatchEvent(new Event('showChange'));
+          else f.destroy();
+          tick(1000);
+          expect(c.tempoDecorrido).toBe('0:01');
+          expect(c.executando).toBeTrue();
+          expect(consulta.observed).toBeTrue();
+          consulta.complete();
+        }));
+      }
+    });
+
     it('a quantidade a devolver diz de qual produto é', () => {
       const { el } = tela({ itens: () => of(itens) }); const linha: any = (itens as any).linhas[0];
       expect(el.querySelector('input[type=number]').getAttribute('aria-label')).toContain(`Quantidade a devolver de ${linha.item}`);
