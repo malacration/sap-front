@@ -103,6 +103,7 @@ describe('VincularAdiantamentoComponent', () => {
     component.alternarSubstituicao(component.previa.adiantamentos[0]);
     component.escolher(component.previa.candidatos[0]);
     expect(component.descricaoConfirmacao()).toContain('devolver (nota de crédito, sequência Cancelado)');
+    expect(component.descricaoConfirmacao()).toContain('Depois de vincular, não é possível desfazer pelo portal.');
     alert.confirm.and.resolveTo({ isConfirmed: true });
     service.vincular.and.returnValue(of(operacao('PENDENTE')));
     service.aguardar.and.returnValue(of(operacao('CONCLUIDO', { documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] })));

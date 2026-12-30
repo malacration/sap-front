@@ -143,7 +143,7 @@ export class VincularAdiantamentoComponent implements OnDestroy {
     if (antigos.length)
       texto += `; devolver (nota de crédito, sequência Cancelado) e desvincular os adiantamentos ` +
         antigos.map(a => `Nº ${a.docNum} (DocEntry ${a.docEntry})`).join(', ');
-    return texto + '. Confirmar?';
+    return texto + '. Depois de vincular, não é possível desfazer pelo portal. Confirmar?';
   }
 
   confirmar(): void {
