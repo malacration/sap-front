@@ -155,6 +155,7 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.alertService.error.and.resolveTo({});
     c.adiantamentoContratoService = jasmine.createSpyObj('AdiantamentoContratoService', ['devolver', 'aguardar']);
     c.carregarBoletos = jasmine.createSpy('carregarBoletos');
+    c.recarregarBoletosBackground = jasmine.createSpy('recarregarBoletosBackground');
     return c;
   };
 
@@ -190,6 +191,8 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     c.devolverAdiantamento(boleto({}));
     await Promise.resolve(); await Promise.resolve();
     expect(c.alertService.error).toHaveBeenCalledWith('PIX ainda valido');
+    expect(c.carregarBoletos).not.toHaveBeenCalled();
+    expect(c.recarregarBoletosBackground).toHaveBeenCalled();
 
     const d = montar();
     d.alertService.confirm.and.resolveTo({ isConfirmed: false });

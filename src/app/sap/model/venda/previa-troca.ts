@@ -85,7 +85,7 @@ export interface LiberacaoEmitida {
 
 export const DESCRICAO_LIBERACAO: Record<RegraLiberacao, string> = {
   FRETE_TROCA: 'Frete digitado na troca',
-  INADIMPLENCIA_CONTRATO: 'Contrato com boleto vencido',
+  INADIMPLENCIA_CONTRATO: 'Contrato com adiantamento vencido',
   DESCONTO_CONTRATO: 'Desconto acima do limite da comissão',
 }
 

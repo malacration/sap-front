@@ -27,6 +27,23 @@ export interface BoletoVf {
   ValorTotal?: number;
 }
 
+/** Boleto no banco (BankPlus) de um adiantamento do contrato. */
+export interface BoletoBanco {
+  id: number;
+  adiantamento: number;
+  adiantamentoNum: number | null;
+  parcela: number | null;
+  nossoNumero: string | null;
+  vencimento: string | null;
+  valor: number | null;
+  status: string | null;
+  situacao: string | null;
+  ocorrencia: string | null;
+  adiantamentoDesfeito: boolean;
+  /** Adiantamento devolvido/cancelado no SAP com o boleto ainda no banco. */
+  alerta: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -40,6 +57,10 @@ export class DownPaymentService {
 
   getByContrato(id: number): Observable<BoletoVf[]> {
     return this.hppCliente.get<BoletoVf[]>(`${this.url}/contrato-venda-futura/${id}`);
+  }
+
+  getBoletosBanco(id: number): Observable<BoletoBanco[]> {
+    return this.hppCliente.get<BoletoBanco[]>(`${this.url}/contrato-venda-futura/${id}`, { params: { banco: 'true' } });
   }
 
   gerarPixContrato(contratoId: number, comJuros: boolean = true): Observable<BoletoVf[]> {
