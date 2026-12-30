@@ -282,10 +282,10 @@
                 }
                 <ul class="pl-4 my-1">
                   @for (boleto of alertas; track boleto.id) {
-                    <li>Boleto nº {{ boleto.nossoNumero || boleto.id }} · adiantamento nº {{ boleto.adiantamentoNum ?? boleto.adiantamento }}@if (boleto.parcela != null) { · parcela {{ boleto.parcela }} }</li>
+                    <li>Boleto nº {{ boleto.nossoNumero || boleto.id }} · adiantamento nº {{ boleto.adiantamentoNum ?? boleto.adiantamento }}@if (boleto.parcela != null) { · parcela {{ boleto.parcela }} }@if (cancelamentoPedido(boleto)) { · cancelamento já pedido, aguardando a confirmação do banco }</li>
                   }
                 </ul>
-                <p class="mb-0">Peça à cobrança para cancelar esses boletos.</p>
+                @if (pedidoDeCancelamento(alertas); as pedido) { <p class="mb-0">{{ pedido }}</p> }
               </div>
             }
             <app-tabs>
@@ -330,6 +330,11 @@
                     @if (boletos.length) { A lista abaixo é da última consulta. }
                     <button type="button" class="btn btn-sm btn-light" (click)="carregarBoletos()">Tentar novamente</button>
                   </div>
+                }
+                @if (atualizandoBoletos) {
+                  <p class="small text-muted mb-2 atualizando-adiantamentos" role="status">
+                    <i class="fas fa-sync-alt fa-spin mr-1" aria-hidden="true"></i> Atualizando...
+                  </p>
                 }
                 @if (loadingBoletos) {
                   <div class="tab-loading">
@@ -386,23 +391,25 @@
                             <div class="small text-muted">
                               Venc.: {{ boleto.DocDueDate | date:'dd/MM/yyyy':'':'pt-BR' }}
                             </div>
-                            @if (boletoComPdf(boleto); as boletoBanco) {
-                              <span class="d-inline-block mt-1 mr-1">
-                                <ng-container *ngTemplateOutlet="botaoBoletoPdf; context: { adiantamento: boleto, boletoBanco }"></ng-container>
-                              </span>
-                            }
-                            @if (!erroBoletos && podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
-                              <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
-                                [disabled]="devolvendoAdiantamento === boleto.DocEntry"
-                                (click)="devolverAdiantamento(boleto)">
-                                @if (devolvendoAdiantamento === boleto.DocEntry) {
-                                  <i class="fas fa-sync-alt fa-spin"></i>
-                                } @else {
-                                  <i class="fa-solid fa-rotate-left"></i>
-                                }
-                                Devolver
-                              </button>
-                            }
+                            <div class="acoes-adiantamento">
+                              @if (boletoComPdf(boleto); as boletoBanco) {
+                                <span class="d-flex mt-1">
+                                  <ng-container *ngTemplateOutlet="botaoBoletoPdf; context: { adiantamento: boleto, boletoBanco }"></ng-container>
+                                </span>
+                              }
+                              @if (!erroBoletos && podeGerirAdiantamentos && podeDevolverAdiantamento(boleto, i)) {
+                                <button type="button" class="btn btn-xs btn-outline-danger mt-1 devolver-adiantamento"
+                                  [disabled]="devolvendoAdiantamento === boleto.DocEntry"
+                                  (click)="devolverAdiantamento(boleto)">
+                                  @if (devolvendoAdiantamento === boleto.DocEntry) {
+                                    <i class="fas fa-sync-alt fa-spin"></i>
+                                  } @else {
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                  }
+                                  Devolver
+                                </button>
+                              }
+                            </div>
                           </div>
                         </div>
                       </div>

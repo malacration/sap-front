@@ -137,6 +137,13 @@ app-tabs { display: block; isolation: isolate; }
 }
 .tab-content { overflow-x: auto; }
 
+.acoes-adiantamento {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 .25rem;
+}
+
 .boletos-banco {
     padding: .5rem;
     overflow-wrap: anywhere;

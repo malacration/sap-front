@@ -1,5 +1,5 @@
 import { forkJoin, finalize, Subscription } from 'rxjs';
-import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject } from '@angular/core';
 import { BoletoBanco, BoletoVf, DownPaymentService } from '../../../service/DownPaymentService';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { Column } from '../../../../shared/components/table/column.model';
@@ -27,6 +27,7 @@ import { rotuloClasseAdiantamento } from '../classe-adiantamento';
 import { AcaoContrato, podeEmitirAdiantamentos, podeVincularAdiantamentos, respondePeloContrato, podeNoContrato, QuemUsa } from '../papeis-contrato';
 import { UsuarioAtualService } from '../../../../modulos/sap-shared/_services/usuario-atual.service';
 
+type Avisos = Pick<AlertService, 'info' | 'atencao' | 'error'>;
 interface EmissaoPendente { chave: string; valorConferido: number; tentativas: number; em?: number; incerto?: true; }
 
 
@@ -38,7 +39,7 @@ interface EmissaoPendente { chave: string; valorConferido: number; tentativas: n
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy {
+export class VendaFuturaSingleComponent implements OnInit, OnDestroy {
 
   readonly icons = Icons;
 
@@ -212,7 +213,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
     // a leitura pode levar varios segundos: ate la as abas mostram que estao carregando, e nao o que valia antes
     this.cancelarLeiturasContrato();
     this.erroContrato = false;
-    this.loadingSaldo = this.loadingBoletos = this.loadingEntregas = this.loadingPedidos = this.loadingPendentes = true;
+    this.loadingSaldo = this.loadingBoletos = this.loadingBoletosBanco = this.loadingEntregas = this.loadingPedidos = this.loadingPendentes = true;
     this.leituraContrato = forkJoin({ contrato: this.vendaFuturaService.get(String(id)), itens: this.vendaFuturaService.getAllItens(id) }).subscribe({
       next: ({ contrato, itens }) => {
         Object.assign(this.selected, contrato, { AR_CF_LINHACollection: itens });
@@ -232,7 +233,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
 
   /** Uma leitura que ainda repete nao pode responder por cima da nova, nem continuar depois de sair. */
   private cancelarLeiturasContrato(): void {
-    [this.leituraContrato, this.leituraSaldo, this.leituraBoletos, this.leituraEntregas, this.leituraPedidos, this.leituraPendentes]
+    [this.leituraContrato, this.leituraSaldo, this.leituraBoletos, this.leituraBoletosBanco, this.leituraEntregas, this.leituraPedidos, this.leituraPendentes]
       .forEach(it => it?.unsubscribe());
   }
 
@@ -256,15 +257,6 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
       this.carregarPendentesBaixa();
     else
       this.loadingPendentes = false;
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    const contrato = changes['selected'];
-    if (!contrato || contrato.firstChange || contrato.previousValue?.DocEntry === contrato.currentValue?.DocEntry) return;
-    this.cancelarLeiturasContrato();
-    this.downloadBoleto?.unsubscribe();
-    this.boletosBanco = null;
-    if (this.selected) this.ngOnInit(); else this.leituraBoletosBanco?.unsubscribe();
   }
 
   /** Envios sem confirmacao que venceram neste navegador; cada aviso fica na tela ate o usuario dizer que viu. */
@@ -397,6 +389,18 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
     return /^(baixado|baixa|cancelado|rejeitado|liquidado)\b/i.test(boleto.status?.trim() ?? '');
   }
 
+  /** A cobranca ja pediu o cancelamento e o banco ainda nao confirmou: segue em risco, mas nao vai mais para o cliente. */
+  cancelamentoPedido(boleto: BoletoBanco): boolean {
+    return /^aguardando cancelamento\b/i.test(boleto.status?.trim() ?? '');
+  }
+
+  /** O que o aviso pede a cobranca: so vale para os boletos sem pedido de cancelamento. */
+  pedidoDeCancelamento(alertas: BoletoBanco[]): string {
+    const faltam = alertas.filter(it => !this.cancelamentoPedido(it)).length;
+    if (!faltam) return '';
+    return faltam === alertas.length ? 'Peça à cobrança para cancelar esses boletos.' : 'Peça à cobrança para cancelar os que ainda não têm pedido de cancelamento.';
+  }
+
   boletoCancelado(boleto: BoletoBanco): boolean {
     return boleto.status?.trim().toLowerCase() === 'cancelado';
   }
@@ -408,7 +412,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
   adiantamentoDoPdf(boleto: BoletoBanco): BoletoVf | undefined {
     if (this.loadingBoletos || this.erroBoletos || this.loadingBoletosBanco || this.erroBoletosBanco ||
         boleto.adiantamentoDesfeito || boleto.alerta ||
-        boleto.parcela == null || !boleto.status?.trim() || this.boletoEncerrado(boleto)) return;
+        boleto.parcela == null || !boleto.status?.trim() || this.boletoEncerrado(boleto) || this.cancelamentoPedido(boleto)) return;
 
     // O servidor entrega o boleto mais recente da parcela. So ofereca no boleto que a rota vai trazer.
     if (this.boletosBanco?.some(outro => outro.id > boleto.id && outro.adiantamento === boleto.adiantamento &&
@@ -560,10 +564,16 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
     });
   }
 
+  /** Relendo com a lista anterior na tela. */
+  atualizandoBoletos = false;
+
   private recarregarBoletosBackground(): void {
     if (this.loadingBoletos) { this.carregarBoletos(); return; }
     this.leituraBoletos?.unsubscribe();
-    this.leituraBoletos = this.downPaymentService.getByContrato(this.selected.DocEntry).subscribe({
+    this.atualizandoBoletos = true;
+    this.leituraBoletos = this.downPaymentService.getByContrato(this.selected.DocEntry).pipe(
+      finalize(() => this.atualizandoBoletos = false),
+    ).subscribe({
       next: (it) => { this.boletos = it; this.erroBoletos = false; },
       // a lista na tela e de antes da consulta do pagamento
       error: () => { this.erroBoletos = true; },
@@ -806,14 +816,14 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
    * Recusa que o servidor garante que nao gravou nada e aviso; o resto e falha. Resultado que ninguem sabe tambem e aviso:
    * `confira` diz o que olhar antes de repetir.
    */
-  private avisarFalha(op: OperacaoContrato, padrao: string, confira: string): void {
+  private avisarFalha(op: OperacaoContrato, padrao: string, confira: string, alerta: Avisos = this.alertService): void {
     if (resultadoDesconhecido(op)) {
-      this.alertService.atencao(`Não foi possível confirmar o resultado: parte da operação pode ter sido gravada. ${confira}`, 'Resultado não confirmado');
+      alerta.atencao(`Não foi possível confirmar o resultado: parte da operação pode ter sido gravada. ${confira}`, 'Resultado não confirmado');
       return;
     }
     const mensagem = this.mensagemOperacao(op, padrao);
-    if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'RESULTADO_INCERTO') this.alertService.atencao(mensagem);
-    else this.alertService.error(mensagem);
+    if (op.codigo === 'NADA_GRAVADO' || op.codigo === 'RESULTADO_INCERTO') alerta.atencao(mensagem);
+    else alerta.error(mensagem);
   }
 
   private enviarEmissao(id: number, pedido: EmissaoPendente): void {
@@ -915,6 +925,16 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
 
   // ── Equalizar títulos financeiros (só admin) ─────────────────────────────
 
+  /** O resultado chega mesmo depois de sair do contrato; ai o texto diz de qual contrato ele e. */
+  private avisosDe(id: number): Avisos {
+    const texto = (t: string) => this.saiu || this.selected?.DocEntry !== id ? `Contrato ${id}: ${t}` : t;
+    return {
+      info: (t, ...resto) => this.alertService.info(texto(t), ...resto),
+      atencao: (t, ...resto) => this.alertService.atencao(texto(t), ...resto),
+      error: (t, ...resto) => this.alertService.error(texto(t), ...resto),
+    };
+  }
+
   equalizando = false;
   consultandoEqualizacao = false;
   /** A previa nao veio: a tela diz o motivo e oferece consultar de novo. */
@@ -965,13 +985,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
                 next: fim => this.terminarEqualizacao(id, fim),
                 error: () => {
                   this.equalizando = false;
-                  this.alertService.info('A equalização continua em andamento. Atualize a tela em instantes para conferir.');
+                  this.avisosDe(id).info('A equalização continua em andamento. Atualize a tela em instantes para conferir.');
                 },
               });
             },
             error: err => {
               this.equalizando = false;
-              if (avisarFalhaNoEnvio(this.alertService, err, 'A equalização foi recusada.')) this.atualizarAdiantamentos(id, false);
+              if (avisarFalhaNoEnvio(this.avisosDe(id), err, 'A equalização foi recusada.')) this.atualizarAdiantamentos(id, false);
             },
           });
         });
@@ -994,20 +1014,20 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
    */
   private terminarEqualizacao(id: number, op: OperacaoContrato): void {
     this.equalizando = false;
-    if (this.saiu || this.selected?.DocEntry !== id) return;
+    const alerta = this.avisosDe(id);
     if (op.codigo === 'PREVIA_DIVERGENTE') {
-      Promise.resolve(this.alertService.atencao(this.mensagemOperacao(op, 'Os títulos mudaram desde a prévia. Confira a nova prévia.')))
+      Promise.resolve(alerta.atencao(this.mensagemOperacao(op, 'Os títulos mudaram desde a prévia. Confira a nova prévia.')))
         .then(() => { if (!this.saiu && this.selected?.DocEntry === id) this.equalizarTitulos(); });
     } else if (op.codigo === 'GRAVADO_PARCIAL') {
       const feitos = (op.documentos ?? []).map(d => `• ${d.tipo === 'DEVOLUCAO' ? 'Devolução' : 'Adiantamento'} Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join('\n');
-      this.alertService.atencao([
+      alerta.atencao([
         this.mensagemOperacao(op, 'A equalização foi interrompida antes de terminar.'),
         feitos && `Documentos já gravados (devoluções, só as desta tentativa):\n${feitos}`,
         'Execute “Equalizar títulos financeiros” de novo para concluir.',
       ].filter(Boolean).join('\n'), 'Equalização incompleta');
     } else if (op.situacao !== 'CONCLUIDO') {
       this.avisarFalha(op, 'Não foi possível equalizar os títulos.',
-        'Confira os adiantamentos antes de repetir; “Equalizar títulos financeiros” mostra numa prévia nova o que falta.');
+        'Confira os adiantamentos antes de repetir; “Equalizar títulos financeiros” mostra numa prévia nova o que falta.', alerta);
     } else {
       const doc = (d: { docNum: number | null; docEntry: number }) => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`;
       const de = (tipo: string) => op.documentos.filter(d => d.tipo === tipo).map(doc).join(', ');
@@ -1016,7 +1036,7 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
         de('ADIANTAMENTO') && `Adiantamentos novos: ${de('ADIANTAMENTO')}.`,
         semBoleto && `Sem boleto. Peça a emissão à cobrança: ${semBoleto}.`,
         op.documentos.length && 'Adiantamentos do plano e devoluções feitas nesta tentativa. Todos os documentos estão na aba Histórico.'].filter(Boolean).join('\n');
-      if (semBoleto) this.alertService.atencao(msg); else this.alertService.info(msg);
+      if (semBoleto) alerta.atencao(msg); else alerta.info(msg);
     }
     this.atualizarAdiantamentos(id, op.situacao === 'CONCLUIDO');
   }
@@ -1066,13 +1086,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
       this.devolvendoAdiantamento = boleto.DocEntry;
       const terminar = (op: OperacaoContrato) => {
         this.devolvendoAdiantamento = null;
-        if (this.saiu || this.selected?.DocEntry !== id) return;
+        const alerta = this.avisosDe(id);
         if (op.situacao === 'CONCLUIDO') {
           const notas = op.documentos.map(d => `Nº ${d.docNum ?? '-'} (DocEntry ${d.docEntry})`).join(', ');
-          this.alertService.info(`Adiantamento devolvido.${notas ? ' Nota de crédito: ' + notas + '.' : ''}`);
+          alerta.info(`Adiantamento devolvido.${notas ? ' Nota de crédito: ' + notas + '.' : ''}`);
         } else {
           this.avisarFalha(op, 'Não foi possível devolver o adiantamento.',
-            'Confira na aba Adiantamentos se ele ainda está no contrato antes de repetir.');
+            'Confira na aba Adiantamentos se ele ainda está no contrato antes de repetir.', alerta);
         }
         this.atualizarAdiantamentos(id, op.situacao === 'CONCLUIDO');
       };
@@ -1083,13 +1103,13 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
             next: terminar,
             error: () => {
               this.devolvendoAdiantamento = null;
-              this.alertService.info('A devolução continua em andamento. Atualize a tela em instantes para conferir.');
+              this.avisosDe(id).info('A devolução continua em andamento. Atualize a tela em instantes para conferir.');
             },
           });
         },
         error: err => {
           this.devolvendoAdiantamento = null;
-          if (avisarFalhaNoEnvio(this.alertService, err, 'A devolução do adiantamento foi recusada.')) this.atualizarAdiantamentos(id, false);
+          if (avisarFalhaNoEnvio(this.avisosDe(id), err, 'A devolução do adiantamento foi recusada.')) this.atualizarAdiantamentos(id, false);
         },
       });
     });
@@ -1299,7 +1319,6 @@ export class VendaFuturaSingleComponent implements OnInit, OnChanges, OnDestroy 
     this.saiu = true;
     if (this.perguntaAberta) this.alertService.fechar();
     this.cancelarLeiturasContrato();
-    this.leituraBoletosBanco?.unsubscribe();
     this.downloadBoleto?.unsubscribe();
     this.consultaEqualizacao?.unsubscribe();
     this.consultaEncerramento?.unsubscribe();

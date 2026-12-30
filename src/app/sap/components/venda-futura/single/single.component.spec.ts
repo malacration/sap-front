@@ -623,6 +623,25 @@ describe('VendaFuturaSingleComponent - devolver adiantamento', () => {
     expect(c.devolvendoAdiantamento).toBeNull();
   });
 
+  it('sair do contrato durante a devolução não perde o resultado: o aviso cita o contrato e nada é relido', async () => {
+    const casos: [any, 'info' | 'error' | 'atencao', string][] = [
+      [{ situacao: 'CONCLUIDO', documentos: [{ tipo: 'DEVOLUCAO', docEntry: 90, docNum: 900 }] }, 'info', 'Contrato 1: Adiantamento devolvido. Nota de crédito: Nº 900 (DocEntry 90).'],
+      [{ situacao: 'ERRO', mensagem: 'PIX ainda valido', documentos: [] }, 'error', 'Contrato 1: PIX ainda valido'],
+      [{ situacao: 'ERRO', codigo: 'RESULTADO_DESCONHECIDO', documentos: [] }, 'atencao', 'Contrato 1: Não foi possível confirmar o resultado'],
+    ];
+    for (const [op, tipo, texto] of casos) {
+      const c = montar(); const fim = new Subject<any>();
+      c.alertService = { ...c.alertService, confirm: () => Promise.resolve({ isConfirmed: true }), info: jasmine.createSpy('info'), error: jasmine.createSpy('error'), atencao: jasmine.createSpy('atencao') };
+      c.adiantamentoContratoService.devolver.and.returnValue(of({ id: 'd', situacao: 'PENDENTE', documentos: [] }));
+      c.adiantamentoContratoService.aguardar.and.returnValue(fim);
+      c.devolverAdiantamento(boleto({})); await Promise.resolve(); await Promise.resolve();
+      Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); fim.next(op);
+      expect(c.alertService[tipo]).withContext(texto).toHaveBeenCalledTimes(1);
+      expect(c.alertService[tipo].calls.mostRecent().args[0]).toContain(texto);
+      for (const leitura of ['carregarBoletos', 'recarregarBoletosBackground', 'carregarBoletosBanco']) expect(c[leitura]).withContext(leitura).not.toHaveBeenCalled();
+    }
+  });
+
   it('erro mostra a mensagem do backend; cancelar nao envia', async () => {
     const c = montar();
     c.alertService.confirm.and.resolveTo({ isConfirmed: true });
@@ -843,6 +862,27 @@ describe('Equalização - resultado do servidor', () => {
     expect(c.alertService.atencao).toHaveBeenCalledWith('Os títulos mudaram.');
     expect(c.adiantamentoContratoService.previaEqualizacao).toHaveBeenCalledTimes(2);
     expect(c.equalizando).toBeFalse();
+  });
+  it('sair do contrato durante a equalização não perde o resultado, nem reabre a prévia ou relê a tela', async () => {
+    const casos: [any, 'info' | 'error' | 'atencao', string[]][] = [
+      [{ codigo: 'GRAVADO_PARCIAL', mensagem: 'Parou no meio.', documentos: [{ tipo: 'DEVOLUCAO', docNum: 50, docEntry: 5 }] }, 'atencao', ['Contrato 1: Parou no meio.', 'Devolução Nº 50 (DocEntry 5)', 'de novo para concluir']],
+      [{ codigo: 'RESULTADO_DESCONHECIDO' }, 'atencao', ['Contrato 1: Não foi possível confirmar o resultado']],
+      [{ codigo: 'PREVIA_DIVERGENTE', mensagem: 'Os títulos mudaram.' }, 'atencao', ['Contrato 1: Os títulos mudaram.']],
+      [{ mensagem: 'Recusado.' }, 'error', ['Contrato 1: Recusado.']],
+      [{ situacao: 'CONCLUIDO' }, 'info', ['Contrato 1: Títulos equalizados.']],
+    ];
+    for (const [op, tipo, textos] of casos) {
+      const c = montar({}, {}); const fim = new Subject<any>(); c.alertService.info = jasmine.createSpy('info');
+      c.adiantamentoContratoService.equalizar.and.returnValue(of({ id: 'e', situacao: 'PENDENTE', documentos: [] })); c.adiantamentoContratoService.aguardar = () => fim;
+      await new Promise(r => setTimeout(r));
+      Object.defineProperty(c, 'dialogosBloqueados', { value: [] }); c.ngOnDestroy(); fim.next({ id: 'e', situacao: 'ERRO', documentos: [], ...op });
+      await new Promise(r => setTimeout(r));
+      expect(c.alertService[tipo]).withContext(textos[0]).toHaveBeenCalledTimes(1);
+      for (const texto of textos) expect(c.alertService[tipo].calls.mostRecent().args[0]).toContain(texto);
+      expect(c.adiantamentoContratoService.previaEqualizacao).withContext(textos[0]).toHaveBeenCalledTimes(1);
+      for (const leitura of ['carregarBoletos', 'recarregarBoletosBackground', 'carregarBoletosBanco']) expect(c[leitura]).withContext(leitura).not.toHaveBeenCalled();
+      expect(c.equalizando).toBeFalse();
+    }
   });
   it('sem resposta ao pedido: pode ter entrado na fila, avisa e relê os adiantamentos; recusa mostra o motivo', async () => {
     for (const [erro, texto, releituras] of [[{ status: 0 }, 'pode ter sido enfileirada', 1], [{ status: 503, error: { mensagem: 'x' } }, 'antes de repetir', 1],

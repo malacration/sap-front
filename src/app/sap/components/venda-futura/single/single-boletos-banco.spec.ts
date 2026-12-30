@@ -219,31 +219,65 @@ describe('VendaFuturaSingleComponent - aba Boletos', () => {
     expect(tela.querySelector('.erro-boletos-banco button').textContent).toContain('Tentar novamente');
   });
 
-  it('cancela a consulta trocada, limpa o alerta anterior e cancela a leitura atual ao sair', () => {
+  it('relendo o contrato, os boletos antigos saem da aba, o aviso diz que é da última consulta, e sair cancela a leitura', () => {
     const antiga = new Subject<BoletoBanco[]>();
     const nova = new Subject<BoletoBanco[]>();
-    const contratoAntigo = new Subject<VendaFutura>();
+    const relido = new Subject<VendaFutura>();
     const { fixture, tela, abrir, getBoletosBanco } = montar(of([boleto({ alerta: true })]), antiga, nova);
-    spyOn(TestBed.inject(VendaFuturaService), 'get').and.returnValue(contratoAntigo);
+    spyOn(TestBed.inject(VendaFuturaService), 'get').and.returnValue(relido);
     abrir('Boletos');
+    expect(tela.querySelector('.boleto-banco-card')).not.toBeNull();
     tela.querySelector<HTMLButtonElement>('.atualizar-boletos-banco').click();
     expect(antiga.observed).toBeTrue();
-    fixture.componentInstance.recarregar();
-    expect(contratoAntigo.observed).toBeTrue();
-    fixture.componentRef.setInput('selected', contrato(701));
-    fixture.detectChanges();
-    expect(getBoletosBanco).toHaveBeenCalledWith(701);
+    fixture.componentInstance.recarregar(); fixture.detectChanges();
     expect(antiga.observed).toBeFalse();
-    expect(contratoAntigo.observed).toBeFalse();
-    antiga.next([boleto({ alerta: true })]);
-    contratoAntigo.next(contrato(700));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.selected.DocEntry).toBe(701);
-    expect(tela.querySelector('.avisos-boletos-banco')).toBeNull();
     expect(tela.querySelector('.boleto-banco-card')).toBeNull();
+    expect(tela.querySelector('.boletos-banco [role="status"]').textContent).toContain('Carregando boletos');
+    expect(tela.querySelector('.avisos-boletos-banco').textContent).toContain('Identificados na última consulta');
+    expect(getBoletosBanco).toHaveBeenCalledTimes(2);
+    relido.next(contrato(700)); relido.complete(); fixture.detectChanges();
+    expect(getBoletosBanco).toHaveBeenCalledTimes(3);
     expect(nova.observed).toBeTrue();
     fixture.destroy();
     expect(nova.observed).toBeFalse();
+  });
+
+  it('aguardando cancelamento: sem PDF nas duas abas, mesmo com um boleto anterior ativo na parcela', () => {
+    const { tela, abrir } = montar(of([boleto(), boleto({ id: 2, nossoNumero: '001032', status: 'Aguardando Cancelamento' })]));
+    abrir('Adiantamentos');
+    expect(tela.querySelector('.boleto-card')).not.toBeNull();
+    expect(tela.querySelector('.boleto-pdf')).toBeNull();
+    abrir('Boletos');
+    expect(tela.querySelectorAll('.boleto-banco-card').length).toBe(2);
+    expect(tela.querySelector('.boleto-pdf')).toBeNull();
+  });
+
+  it('o aviso diz que o cancelamento já pedido aguarda o banco e só pede à cobrança os que faltam', () => {
+    const pedido = boleto({ id: 1, nossoNumero: 'A', status: ' aguardando cancelamento ', adiantamentoDesfeito: true, alerta: true });
+    const ativo = boleto({ id: 2, nossoNumero: 'B', adiantamentoDesfeito: true, alerta: true });
+    const aviso = (...boletos: BoletoBanco[]) => {
+      TestBed.resetTestingModule();
+      return montar(of(boletos)).tela.querySelector('.avisos-boletos-banco');
+    };
+    const so = aviso(pedido);
+    expect(so.querySelector('li').textContent).toContain('cancelamento já pedido, aguardando a confirmação do banco');
+    expect(so.textContent).not.toContain('Peça à cobrança');
+    const misto = aviso(pedido, ativo);
+    expect([...misto.querySelectorAll('li')].map(li => li.textContent.includes('já pedido'))).toEqual([true, false]);
+    expect(misto.textContent).toContain('Peça à cobrança para cancelar os que ainda não têm pedido de cancelamento.');
+    expect(aviso(ativo).textContent).toContain('Peça à cobrança para cancelar esses boletos.');
+  });
+
+  it('a releitura de fundo dos adiantamentos mantém a lista e mostra que está atualizando', () => {
+    const { fixture, tela, abrir, getByContrato } = montar(of([]), of([]), of([]));
+    abrir('Adiantamentos');
+    expect(tela.querySelector('.atualizando-adiantamentos')).toBeNull();
+    const releitura = new Subject<BoletoVf[]>(); getByContrato.and.returnValue(releitura);
+    (fixture.componentInstance as any).atualizarAdiantamentos(700, false); fixture.detectChanges();
+    expect(tela.querySelector('.atualizando-adiantamentos[role="status"]').textContent).toContain('Atualizando...');
+    expect(tela.querySelector('.boleto-card').textContent).toContain('#100');
+    releitura.next([adiantamento]); releitura.complete(); fixture.detectChanges();
+    expect(tela.querySelector('.atualizando-adiantamentos')).toBeNull();
   });
 
   it('deixa o 401 a cargo do interceptor sem renderizar uma lista vazia', () => {
